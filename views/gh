@@ -1,0 +1,82 @@
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Fecha de hoy
+  const opciones = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-VE', opciones);
+
+  // Stats
+  const estudiantes = DB.getEstudiantes();
+  const planillas   = DB.getPlanillas();
+  const lapsos      = DB.getLapsos();
+  const profesores  = DB.getProfesores ? DB.getProfesores() : [];
+  const egresos     = planillas.filter(p => p.egresado).length;
+
+  document.getElementById('stat-estudiantes').textContent = estudiantes.length;
+  document.getElementById('stat-planillas').textContent   = planillas.length;
+  document.getElementById('stat-lapsos').textContent      = lapsos.length;
+  document.getElementById('stat-egresos').textContent     = egresos;
+
+  // Últimas inscripciones
+  const tbody  = document.getElementById('recent-body');
+  const recent = [...planillas].reverse().slice(0, 8);
+  if (recent.length) {
+    tbody.innerHTML = recent.map(p => {
+      const est    = DB.getEstudiante(p.cedula);
+      const nombre = est ? `${est.nombres} ${est.apellidos}` : p.cedula;
+      const bClass = p.egresado ? 'badge-danger' : 'badge-success';
+      const bTxt   = p.egresado ? 'Egresado' : 'Activo';
+      return `<tr>
+        <td>${nombre}</td>
+        <td><small class="text-muted">${p.curso}</small></td>
+        <td><small class="text-muted">${p.lapso || '—'}</small></td>
+        <td><span class="badge ${bClass}" style="border-radius:20px;padding:4px 10px">${bTxt}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Lapsos activos
+  const hoy    = new Date().toISOString().slice(0, 10);
+  const activos = lapsos.filter(l => l.fechaInicio <= hoy && l.fechaFin >= hoy);
+  if (activos.length) {
+    const cont = document.getElementById('lapsos-activos-container');
+    cont.innerHTML = `<div class="row">` + activos.map(l => `
+      <div class="col-md-4 mb-3">
+        <div class="card mb-0" style="background:linear-gradient(135deg,#43a047,#66bb6a);border:none;border-radius:10px;color:#fff">
+          <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong style="font-size:1rem">${l.codigoLapso}</strong>
+              <span class="badge badge-light" style="border-radius:20px;color:#43a047">
+                <i class="mdi mdi-check-circle"></i> Activo
+              </span>
+            </div>
+            <p class="mb-1" style="font-size:.85rem;opacity:.9">
+              <i class="mdi mdi-calendar mr-1"></i>${l.fechaInicio} → ${l.fechaFin}
+            </p>
+            <p class="mb-0" style="font-size:.85rem;opacity:.85">
+              <i class="mdi mdi-account-group mr-1"></i>
+              ${DB.getPlanillas().filter(p => p.lapso === l.codigoLapso && !p.egresado).length} inscritos activos
+            </p>
+          </div>
+        </div>
+      </div>`).join('') + `</div>`;
+  }
+
+  // Profesores widget
+  if (profesores.length) {
+    const pw = document.getElementById('profesores-widget');
+    // Agrupar por curso
+    const byCurso = {};
+    profesores.forEach(pr => {
+      const c = pr.curso || 'Sin asignar';
+      if (!byCurso[c]) byCurso[c] = [];
+      byCurso[c].push(pr);
+    });
+    pw.innerHTML = `<div class="row">` + Object.entries(byCurso).slice(0,4).map(([curso, profs]) => `
+      <div class="col-md-3 mb-2">
+        <div style="background:#f8f9fa;border-radius:8px;padding:12px 14px">
+          <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;color:#888;margin-bottom:4px">${curso}</div>
+          ${profs.map(p => `<div style="font-size:.87rem;color:#2c3e50">${p.nombres} ${p.apellidos}</div>`).join('')}
+        </div>
+      </div>`).join('') + `</div>`;
+  }
+});

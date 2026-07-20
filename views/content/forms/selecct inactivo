@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="es">
+<?php include __DIR__ . '/../include/head.php'; ?>
+<body>
+<div class="container-scroller">
+  <?php include __DIR__ . '/../include/navbar.php'; ?>
+
+  <div class="container-fluid page-body-wrapper">
+    <?php include __DIR__ . '/../include/sidebar.php'; ?>
+
+    <div class="main-panel">
+      <div class="content-wrapper">
+
+        <!-- PAGE HEADER -->
+        <div class="page-header-band">
+          <div class="header-icon"><i class="mdi mdi-file-document-edit"></i></div>
+          <div>
+            <h2>Planilla de Inscripción</h2>
+            <p>Complete los datos para registrar a un estudiante en un curso</p>
+
+
+        <div id="main-tabs">
+          <div class="cp-tabs">
+            <button class="cp-tab-btn" data-tab="tab-nueva">
+              <i class="mdi mdi-plus-circle"></i> Nueva Inscripción
+            </button>
+            <button class="cp-tab-btn" data-tab="tab-lista">
+              <i class="mdi mdi-format-list-bulleted"></i> Planillas Registradas
+            </button>
+          </div>
+
+          <!-- ══════════════════════════════════════════════
+               TAB: NUEVA PLANILLA
+          ══════════════════════════════════════════════ -->
+          <div class="cp-tab-pane" id="tab-nueva">
+            <!-- ─── SECCIÓN 2: DATOS DEL ESTUDIANTE ─── -->
+            <div class="cp-card">
+              <div class="cp-card-header">
+                <i class="mdi mdi-account" style="font-size:1.3rem;color:var(--cp-primary)"></i>
+                <h5>2. Datos del Estudiante (Sección A)</h5>
+                <span class="section-badge">Paso 4</span>
+              </div>
+
+              <!-- Búsqueda rápida por cédula -->
+
+                  <div class="d-flex" style="gap:8px">
+                    <input class="cp-input" id="buscar-cedula" type="text"
+                           placeholder="V-12345678" style="flex:1">
+                    <button class="cp-btn cp-btn-secondary" onclick="buscarEstudiante()" style="white-space:nowrap">
+                      <i class="mdi mdi-magnify"></i> Buscar
+                    </button>
+                  </div>
+                  <small class="text-muted">Si no existe, complete los campos manualmente</small>
+                </div>
+                <div class="col-md-7" id="est-found-banner" style="display:none">
+                  <div class="stat-mini" style="margin-top:20px">
+                    <div class="stat-mini-icon" style="background:linear-gradient(135deg,#43a047,#66bb6a)">
+                      <i class="mdi mdi-account-check"></i>
+                    </div>
+                    <div>
+                      <div class="stat-mini-value" style="font-size:1rem" id="est-found-name">—</div>
+                      <div class="stat-mini-label">Estudiante encontrado</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Apellidos <span class="required-star">*</span></label>
+                  <input class="cp-input" id="p-apellidos" type="text" required placeholder="Apellidos">
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Nombres <span class="required-star">*</span></label>
+                  <input class="cp-input" id="p-nombres" type="text" required placeholder="Nombres">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Cédula <span class="required-star">*</span></label>
+                  <input class="cp-input" id="p-cedula" type="text" required placeholder="V-12345678">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Fecha de Nacimiento</label>
+                  <input class="cp-input" id="p-fechaNacimiento" type="date">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Sexo</label>
+                  <select class="cp-select" id="p-sexo">
+                    <option value="">—</option>
+                    <option>Masculino</option>
+                    <option>Femenino</option>
+                    <option>Otro</option>
+                  </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Lugar de Nacimiento</label>
+                  <input class="cp-input" id="p-lugarNacimiento" type="text" placeholder="Ciudad, Estado">
+                </div>
+                <div class="col-md-3 mb-3">
+                  <label class="cp-label">Teléfono</label>
+                  <input class="cp-input" id="p-telefono" type="tel" placeholder="0412-1234567">
+                </div>
+                <div class="col-md-3 mb-3">
+                  <label class="cp-label">Correo</label>
+                  <input class="cp-input" id="p-correo" type="email" placeholder="@correo.com">
+                </div>
+                <div class="col-md-12 mb-3">
+                  <label class="cp-label">Dirección de Habitación</label>
+                  <input class="cp-input" id="p-direccionHabitacion" type="text" placeholder="Calle, Urb., Municipio…">
+                </div>
+              </div>
+            </div>
+
+            <!-- ─── SECCIÓN 3: DATOS ADICIONALES PLANILLA ─── -->
+            <div class="cp-card">
+              <div class="cp-card-header">
+                <i class="mdi mdi-clipboard-text" style="font-size:1.3rem;color:var(--cp-primary)"></i>
+                <h5>3. Datos Adicionales de la Planilla (Sección B)</h5>
+                <span class="section-badge">Paso 5</span>
+              </div>
+              <div class="row">
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Profesión u Oficio</label>
+                  <input class="cp-input" id="p-profesion" type="text" placeholder="Ej: Técnico, Obrero…">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">¿Trabaja?</label>
+                  <select class="cp-select" id="p-trabaja">
+                    <option value="">—</option>
+                    <option>Sí</option>
+                    <option>No</option>
+                  </select>
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Lugar de Trabajo</label>
+                  <input class="cp-input" id="p-lugarTrabajo" type="text" placeholder="Empresa / Institución">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Carga Familiar (N.º de dependientes)</label>
+                  <input class="cp-input" id="p-cargaFamiliar" type="number" min="0" placeholder="0">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Religión</label>
+                  <input class="cp-input" id="p-religion" type="text" placeholder="Ej: Católica, Evangélica…">
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">¿Estudia Actualmente?</label>
+                  <select class="cp-select" id="p-estudia">
+                    <option value="">—</option>
+                    <option>Sí</option>
+                    <option>No</option>
+                  </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Institución Educativa</label>
+                  <input class="cp-input" id="p-institucion" type="text" placeholder="Nombre de la institución">
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Grado de Instrucción</label>
+                  <select class="cp-select" id="p-gradoInstruccion">
+                    <option value="">—</option>
+                    <option>Sin instrucción</option>
+                    <option>Primaria incompleta</option>
+                    <option>Primaria completa</option>
+                    <option>Secundaria incompleta</option>
+                    <option>Secundaria completa</option>
+                    <option>Técnico Superior</option>
+                    <option>Universitario</option>
+                    <option>Postgrado</option>
+                  </select>
+                </div>
+                <div class="col-md-4 mb-3">
+                  <label class="cp-label">Fecha de Inscripción <span class="required-star">*</span></label>
+                  <input class="cp-input" id="p-fechaInscripcion" type="date" required>
+                </div>
+              </div>
+            </div>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Sistema de Capacitación - Motores Productivos (Venezuela)</title>
+    <!-- Bootstrap 5 + Material Icons + Estilos personalizados -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Material Design Icons (opcional pero elegante) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.2.96/css/materialdesignicons.min.css">
+    <style>
+        body {
+            background: #f4f7fc;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+        .cp-card {
+            border: none;
+            border-radius: 28px;
+            background: white;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+        .cp-header {
+            background: linear-gradient(135deg, #0B3B3F 0%, #1C6E6F 100%);
+            border-radius: 28px 28px 28px 28px;
+            padding: 1.5rem 2rem;
+            margin-bottom: 1.8rem;
+            color: white;
+        }
+        .cp-header h2 {
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            margin-bottom: 0.3rem;
+        }
+        .cp-header p {
+            opacity: 0.85;
+            margin-bottom: 0;
+            font-size: 0.95rem;
+        }
+        .cp-label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #1e4a4b;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+        .required-star {
+            color: #dc3545;
+            margin-left: 3px;
+        }
+        .cp-select, .cp-select:focus {
+            background-color: #ffffff;
+            border: 1.5px solid #dee2e6;
+            border-radius: 18px;
+            padding: 0.7rem 1rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #1f2e3a;
+            transition: 0.2s;
+            appearance: none;
+            width: 100%;
+        }
+        .cp-select:focus {
+            border-color: #2c8e8f;
+            box-shadow: 0 0 0 3px rgba(44,142,143,0.2);
+            outline: none;
+        }
+        .select-wrapper {
+            position: relative;
+        }
+        .select-wrapper .cp-select {
+            padding-right: 2.4rem;
+        }
+        .select-lock-icon {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.2rem;
+            color: #9aa6af;
+            pointer-events: none;
+        }
+        .cp-pill {
+            display: inline-block;
+            background: #e9ecef;
+            padding: 0.25rem 1rem;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .cp-pill-primary {
+            background: #e1f0f0;
+            color: #155f5f;
+        }
+        .text-muted {
+            font-size: 0.8rem;
+        }
+        .info-panel {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 1rem 1.2rem;
+            border-left: 5px solid #2c8e8f;
+            margin-top: 1rem;
+        }
+        footer {
+            font-size: 0.75rem;
+            border-top: 1px solid #dee2e6;
+            margin-top: 2rem;
+            padding-top: 1.2rem;
+            text-align: center;
+            color: #6c757d;
+        }
+        @media (max-width: 768px) {
+            .cp-header {
+                padding: 1rem 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container py-4 py-md-5">
+    <div class="cp-card p-3 p-md-5">
+        <div class="cp-header">
+            <h2><i class="mdi mdi-chart-bell-curve-cumulative me-2"></i> Catálogo Nacional de Capacitación</h2>
+            <p>Motores productivos, programas por perfil y cursos específicos · Datos oficiales</p>
+        </div>
+
+        <!-- Selectores en cascada -->
+        <div class="row g-4">
+            <!-- MOTOR ASOCIADO -->
+            <div class="col-md-4 mb-3">
+                <label class="cp-label">
+                    Motor Asociado <span class="required-star">*</span>
+                </label>
+                <div class="select-wrapper">
+                    <select class="cp-select" id="sel-motor" required>
+                        <option value="">— Seleccione Motor —</option>
+                    </select>
+                </div>
+                <div id="motor-desc" class="mt-2" style="display:none">
+                    <div class="cp-pill cp-pill-primary mt-2" id="motor-codigo-pill"></div>
+                    <p class="text-muted mt-2 mb-0" id="motor-desc-txt" style="font-size:.82rem"></p>
+                </div>
+            </div>
+
+            <!-- PROGRAMA POR PERFIL PRODUCTIVO -->
+            <div class="col-md-4 mb-3">
+                <label class="cp-label">
+                    Programa por Perfil Productivo <span class="required-star">*</span>
+                </label>
+                <div class="select-wrapper">
+                    <select class="cp-select" id="sel-programa" disabled required>
+                        <option value="">— Seleccione Programa —</option>
+                    </select>
+                    <i class="mdi mdi-lock select-lock-icon" id="sel-programa_lock"></i>
+                </div>
+            </div>
+
+            <!-- PERFIL ESPECÍFICO (CURSO) -->
+            <div class="col-md-4 mb-3">
+                <label class="cp-label">
+                    Perfil Específico (Curso) <span class="required-star">*</span>
+                </label>
+                <div class="select-wrapper">
+                    <select class="cp-select" id="sel-curso" disabled required>
+                        <option value="">— Seleccione Curso —</option>
+                    </select>
+                    <i class="mdi mdi-lock select-lock-icon" id="sel-curso_lock"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel mt-3" id="infoPreview" style="display: none;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="mdi mdi-information-outline text-primary" style="font-size: 1.5rem;"></i>
+                <span><strong>Selección actual:</strong> <span id="preview-text">—</span></span>
+            </div>
+        </div>
+        <footer>
+            <i class="mdi mdi-database-outline"></i> Base de datos integral: Agroalimentario · Farmacéutico · Industrial · Construcción · Forestal · Telecomunicaciones · Turismo · Banca y Finanzas · Automotriz · Fortalecimiento del Poder Popular
+        </footer>
+    </div>
+</div>
+
+<script>
+    // --------------------------------------------------------------
+    // DATOS COMPLETOS EXTRAÍDOS DE LAS IMÁGENES (MOTORES PRODUCTIVOS)
+    // --------------------------------------------------------------
+    const motoresData = [
+        {
+            id: "agroalimentario",
+            nombre: "Agroalimentario",
+            descripcion: "Fortalecer los procesos agro productivos para acelerar el tránsito hacia la seguridad alimentaria y dinamizar la producción nacional, desde la producción de los campos y el desarrollo de la agricultura urbana y la industria agropecuaria.",
+            programas: [
+                { nombre: "Artes Culinarias", cursos: ["Cocina Básica", "Cocina Nacional", "Cocina Internacional", "Cocina Alternativa", "Cocina Vegetariana", "Dulcería Criolla", "Panadería y Pastelería", "Repostería", "Cocteles y Pasapalos", "Cocina Avanzada", "Cocina para Eventos", "Conservación de Alimentos", "Confitería", "Elaboración de Productos Lácteos", "Elaboración de Embutidos", "Bartender"] },
+                { nombre: "Agroecología", cursos: ["Biofertilizantes y Biocontroladores (bioinsumos para la agroecología)", "Siembra Urbana (cultivos protegidos y casa de cultivos)", "Viveros", "Cultivos Organopónicos", "Patios Productivos", "Producción de Semillas Orgánicas", "Siembra de Ciclo Corto", "Siembra de Ciclo Largo"] },
+                { nombre: "Pecuaria", cursos: ["Pesca Tradicional", "Canículas", "Piscicultura"] }
+            ]
+        },
+        {
+            id: "farmaceutico",
+            nombre: "Motor Farmacéutico",
+            descripcion: "Fortalecer la producción de medicamentos a fin de satisfacer la demanda nacional con productividad interna.",
+            programas: [
+                { nombre: "Fórmulas Artesanales", cursos: ["Cosmetología", "Perfumería Artesanal", "Elaboración de Aceites Artesanales", "Elaboración de Productos de Limpieza", "Elaboración de Productos de Higiene Personal"] },
+                { nombre: "Plantas Medicinales", cursos: ["Herbalia", "Fitoterapia"] }
+            ]
+        },
+        {
+            id: "industrial",
+            nombre: "Motor Industrial",
+            descripcion: "Dirigido a dinamizar las actividades industriales de las pequeñas y medianas industrias derivadas del petróleo, acero, plástico, acero, aluminio, hierro, cemento, alimentación, bebidas, textil, calzado, fabricación de bienes a escala industrial, para satisfacer las necesidades de la industria.",
+            programas: [
+                { nombre: "Mantenimiento y Reparación de Equipos Electrodomésticos", cursos: ["Reparación y Mantenimiento de Artefactos Eléctricos (televisores, lavadoras, radios, microondas, entre otros)"] },
+                { nombre: "Mecánica de Refrigeración", cursos: ["Mecánica de Máquinas de Coser", "Mantenimiento de Equipos de Uso Personal y Domestico"] },
+                { nombre: "Electrónica (Refrigeración Doméstica/Industrial)", cursos: ["Instalación, Mantenimiento y Reparación de Equipos de Refrigeración Doméstica e Industrial"] },
+                { nombre: "Electrónica (Básica y Avanzada)", cursos: ["Electrónica Básica", "Electrónica Avanzada", "Reparación de Bombillos", "Reparación de Celulares"] },
+                { nombre: "Zapatería y Talabartería", cursos: ["Elaboración y Reparación de Calzado y Carteras", "Talabartería", "Tenería (Tratamiento de las Pieles, Curtido y Preservación)", "Diseño de Accesorios en Cuero y Pieles"] },
+                { nombre: "Salud y Belleza Integral", cursos: ["Maquillaje", "Cuidado de Manos y Pies (Manicure y Pedicure)", "Sistema de Uñas", "Peluquería", "Barbería", "Estética Facial y Corporal", "Colorimetría", "Técnicas de Visajismo"] },
+                { nombre: "Terapias Alternativas y Complementarias", cursos: ["Masajes Descontracturante", "Masajes Relajantes", "Masajes Reductivo", "Reflexología", "Maderoterapia", "Bambuterapia", "Drenaje Linfático", "Vaciado Venoso", "Terapia de par Biomagnético (Biomagnetismo)", "Masaje con Piedras Calientes", "Acupuntura"] },
+                { nombre: "Primeros Auxilios", cursos: ["Primeros Auxilios"] },
+                { nombre: "Arte Creativo (Artesanía y Manualidades)", cursos: ["Repujado", "Bisutería", "Orfebrería", "Alambrismo", "Arreglos y Decoraciones de Fiesta", "Piñatería", "Pintura Sobre Tela y en Madera", "Pirografiado", "Masa Flexible", "Arcilla", "Confección y Elaboración de Juguetes Artesanales", "Muñequería", "Diseño y Decoración con Reciclaje", "Creaciones con Madera", "Dibujo y Pintura Artística", "Vitrales", "Puntillismo", "Cerámica"] },
+                { nombre: "Artes Gráficas", cursos: ["Encuadernación", "Restauración de Libros", "Diseño Gráfico", "Estampado", "Serigrafía", "Dibujo Computarizado (Autocad)"] }
+            ]
+        },
+        {
+            id: "construccion",
+            nombre: "Construcción",
+            descripcion: "Tiene como alcance desarrollar las capacidades nacionales venezolanas para construir nuestras viviendas y construir todas las obras públicas que necesita el país. Rehabilitación, mantenimiento preventivo y correctivo de las viviendas para el pueblo venezolano.",
+            programas: [
+                { nombre: "Mantenimiento General de Viviendas", cursos: ["Reparaciones Eléctricas", "Albañilería", "Plomería", "Instalaciones Sanitarias", "Cerrajería", "Tornería"] },
+                { nombre: "Herrería", cursos: ["Soldadura General", "Elaboración de Puertas", "Elaboración Ventanas", "Elaboración de Rejas"] }
+            ]
+        },
+        {
+            id: "forestal",
+            nombre: "Forestal",
+            descripcion: "Desarrolla la actividad de los aserraderos y del sector carpintería, papel y carbón. Mecanismo capaz de sustituir las importaciones de muebles y piezas de madera con producción nacional.",
+            programas: [
+                { nombre: "Diseño de Jardines y Paisajes", cursos: ["Ornamento de Jardines y Áreas Verdes", "Jardinería", "Floristería", "Paisajes Ornamentales", "Plantas Ornamentales"] },
+                { nombre: "Carpintería", cursos: ["Diseño y Fabricación de Muebles", "Ebanistería", "Restauración de Muebles (tapizado, Laqueado)", "Creaciones con Madera", "Tallado en Madera"] }
+            ]
+        },
+        {
+            id: "telecom",
+            nombre: "Telecomunicaciones e Informática",
+            descripcion: "Su propósito es desarrollar y democratizar los servicios de telecomunicación e informática para ponerlas al servicio del pueblo, con el cual se promoverá el desarrollo de programas, aplicaciones, software, producción de equipos informáticos.",
+            programas: [
+                { nombre: "Comunicación Alternativa y Comunitaria", cursos: ["Radio Web", "Cine", "Teatro", "Fotografía", "Televisora Comunal", "Operadores de Audio", "Locución", "Producción Radial", "Uso de Redes Sociales", "Oratoria", "Marketing Digital"] },
+                { nombre: "Informática", cursos: ["Diseño de Página Web", "Software", "Reparación de Hardware", "Mantenimiento de Software", "Informática y Ofimática", "Soporte Técnico"] }
+            ]
+        },
+        {
+            id: "turismo",
+            nombre: "Turismo",
+            descripcion: "Para diversificar la economía nacional, con diversos planes que buscan fortalecer el desarrollo del turístico local, además de seguir proyectando el país como una excelente opción para los venezolanos y turistas extranjeros.",
+            programas: [
+                { nombre: "Turismo", cursos: ["Hotelería y Turismo Regional", "Camarero", "Recreadores", "Animadores", "Promotor de Eventos", "Guía Turístico", "Promotor de Viajes", "Protocolo", "Organización de Eventos"] }
+            ]
+        },
+        {
+            id: "banca",
+            nombre: "Motor Banca y Finanza Pública y Privada",
+            descripcion: "Pretende conformar un engranaje financiero que dinamice la economía promoviendo estrategias financieras que apalancen la economía al sector productivo del país el cual está integrado por cuatro sectores: Bancario, Afianzadoras, Seguros y Valores.",
+            programas: [
+                { nombre: "Servicios Administrativo", cursos: ["Asistente Administrativo", "Asistente Contable", "Asistente de Oficina", "Contabilidad"] }
+            ]
+        },
+        {
+            id: "automotriz",
+            nombre: "Motor Automotriz",
+            descripcion: "Responsable de impulsar el desarrollo del parque vehicular, además, de estudiar y analizar los componentes del vehículo y que tienen como principal fin la transmisión y generación de movimiento.",
+            programas: [
+                { nombre: "Mecánica Automotriz", cursos: ["Electricidad Automotriz", "Frenos", "Mecánica Básica"] },
+                { nombre: "Mecánica de Moto", cursos: ["Mantenimiento y Reparación de Moto"] }
+            ]
+        },
+        {
+            id: "poderpopular",
+            nombre: "Fortalecimiento del Poder Popular",
+            descripcion: "Área social orientada al arte, cultura, acción comunitaria, gestión pública, idiomas, deporte, ambiente y ecología para consolidar el poder popular y la formación integral.",
+            programas: [
+                { nombre: "Arte y Patrimonio Cultural", cursos: ["Servicios Creativos", "Promoción y Difusión de las Artes", "Gestión y Gerencia Cultural"] },
+                { nombre: "Artes Visuales", cursos: ["Técnicas de Expresión Plástica", "Técnicas de Expresión Gráfica", "Dibujo", "Pintura", "Dibujo Manga", "Dibujo Artístico", "Origami", "Marquetería", "Fotografía"] },
+                { nombre: "Artes Literarias", cursos: ["Crónica y Poesía", "Teatro", "Cuenta Cuentos", "Oratoria"] },
+                { nombre: "Artes Escénicas", cursos: ["Teatro", "Danza"] },
+                { nombre: "Artes Musicales", cursos: ["Ejecución de Instrumentos", "Iniciación al Canto", "Canto Popular", "Coral", "Lenguaje Musical (teoría y solfeo)"] },
+                { nombre: "Acción Comunitaria", cursos: ["Cartografía Social"] },
+                { nombre: "Gestión Pública", cursos: ["Gobierno Electrónico"] },
+                { nombre: "Idiomas", cursos: ["Inglés", "Francés", "Lengua de Señas Venezolanas (básico, intermedio y avanzado)"] },
+                { nombre: "Actividad Física, Deporte, Recreación y Salud", cursos: ["Bailoterapia", "Salsa Casino", "Yoga", "Ajedrez", "Juegos Ecológicos", "Juegos Tradicionales"] },
+                { nombre: "Ambiente y Ecología", cursos: ["Seguridad, Higiene y Ambiente", "Ecología Urbana y Cambio Climático", "Legislación Ambiental"] }
+            ]
+        }
+    ];
+
+    // Elementos DOM
+    const selectMotor = document.getElementById('sel-motor');
+    const selectPrograma = document.getElementById('sel-programa');
+    const selectCurso = document.getElementById('sel-curso');
+    const motorDescDiv = document.getElementById('motor-desc');
+    const motorCodigoPill = document.getElementById('motor-codigo-pill');
+    const motorDescTxt = document.getElementById('motor-desc-txt');
+    const previewTextSpan = document.getElementById('preview-text');
+    const infoPreviewDiv = document.getElementById('infoPreview');
+    const lockProgramaIcon = document.getElementById('sel-programa_lock');
+    const lockCursoIcon = document.getElementById('sel-curso_lock');
+
+    // Variables de estado
+    let currentMotorObj = null;
+    let currentProgramaObj = null;
+
+    // Cargar motores en el select principal
+    function populateMotores() {
+        selectMotor.innerHTML = '<option value="">— Seleccione Motor —</option>';
+        motoresData.forEach(motor => {
+            const option = document.createElement('option');
+            option.value = motor.id;
+            option.textContent = motor.nombre;
+            selectMotor.appendChild(option);
+        });
+    }
+
+    // Reset programa y curso con locks/bloqueos
+    function resetProgramas(enable = false, keepProgramDisabled = true) {
+        selectPrograma.innerHTML = '<option value="">— Seleccione Programa —</option>';
+        selectPrograma.disabled = !enable || keepProgramDisabled;
+        if (!enable || keepProgramDisabled) {
+            selectPrograma.disabled = true;
+            lockProgramaIcon.style.display = 'block';
+        } else {
+            lockProgramaIcon.style.display = 'none';
+        }
+        resetCursos(true);
+        currentProgramaObj = null;
+    }
+
+    function resetCursos(forceDisable = true) {
+        selectCurso.innerHTML = '<option value="">— Seleccione Curso —</option>';
+        selectCurso.disabled = forceDisable;
+        if (forceDisable) {
+            lockCursoIcon.style.display = 'block';
+        } else {
+            lockCursoIcon.style.display = 'none';
+        }
+        // Actualizar preview si estaba vacío
+        updatePreviewText();
+    }
+
+    function updatePreviewText() {
+        const motorSelected = selectMotor.options[selectMotor.selectedIndex]?.text || '';
+        const programaSelected = selectPrograma.options[selectPrograma.selectedIndex]?.text || '';
+        const cursoSelected = selectCurso.options[selectCurso.selectedIndex]?.text || '';
+        if (motorSelected && !motorSelected.includes('Seleccione') && programaSelected && !programaSelected.includes('Seleccione') && cursoSelected && !cursoSelected.includes('Seleccione')) {
+            infoPreviewDiv.style.display = 'block';
+            previewTextSpan.innerText = `${motorSelected} → ${programaSelected} → ${cursoSelected}`;
+        } else if (motorSelected && !motorSelected.includes('Seleccione') && programaSelected && !programaSelected.includes('Seleccione')) {
+            infoPreviewDiv.style.display = 'block';
+            previewTextSpan.innerText = `${motorSelected} → ${programaSelected} → (seleccione curso)`;
+        } else if (motorSelected && !motorSelected.includes('Seleccione')) {
+            infoPreviewDiv.style.display = 'block';
+            previewTextSpan.innerText = `${motorSelected} → seleccione programa y curso`;
+        } else {
+            infoPreviewDiv.style.display = 'none';
+        }
+    }
+
+    // Cargar programas según motor seleccionado
+    function cargarProgramas(motorId) {
+        const motor = motoresData.find(m => m.id === motorId);
+        if (!motor) {
+            resetProgramas(false, true);
+            motorDescDiv.style.display = 'none';
+            currentMotorObj = null;
+            return;
+        }
+        currentMotorObj = motor;
+        // Mostrar descripción y pill
+        motorDescDiv.style.display = 'block';
+        motorCodigoPill.innerText = motor.nombre;
+        motorDescTxt.innerText = motor.descripcion;
+
+        // Llenar programas
+        selectPrograma.innerHTML = '<option value="">— Seleccione Programa —</option>';
+        motor.programas.forEach((prog, idx) => {
+            const option = document.createElement('option');
+            option.value = `${motor.id}|${idx}`;
+            option.textContent = prog.nombre;
+            selectPrograma.appendChild(option);
+        });
+        selectPrograma.disabled = false;
+        lockProgramaIcon.style.display = 'none';
+        resetCursos(true);
+        currentProgramaObj = null;
+        updatePreviewText();
+    }
+
+    // Cargar cursos según programa seleccionado (basado en el índice y motor actual)
+    function cargarCursos(programaValue) {
+        if (!programaValue || !currentMotorObj) {
+            resetCursos(true);
+            currentProgramaObj = null;
+            updatePreviewText();
+            return;
+        }
+        const parts = programaValue.split('|');
+        if (parts.length !== 2) {
+            resetCursos(true);
+            currentProgramaObj = null;
+            updatePreviewText();
+            return;
+        }
+        const progIndex = parseInt(parts[1], 10);
+        if (isNaN(progIndex) || progIndex >= currentMotorObj.programas.length) {
+            resetCursos(true);
+            currentProgramaObj = null;
+            updatePreviewText();
+            return;
+        }
+        const programaSeleccionado = currentMotorObj.programas[progIndex];
+        currentProgramaObj = programaSeleccionado;
+        // Llenar cursos
+        selectCurso.innerHTML = '<option value="">— Seleccione Curso —</option>';
+        programaSeleccionado.cursos.forEach(curso => {
+            const option = document.createElement('option');
+            option.value = curso;
+            option.textContent = curso;
+            selectCurso.appendChild(option);
+        });
+        selectCurso.disabled = false;
+        lockCursoIcon.style.display = 'none';
+        updatePreviewText();
+    }
+
+    // Eventos
+    selectMotor.addEventListener('change', function(e) {
+        const motorId = e.target.value;
+        if (!motorId) {
+            resetProgramas(false, true);
+            motorDescDiv.style.display = 'none';
+            currentMotorObj = null;
+            resetCursos(true);
+            updatePreviewText();
+            return;
+        }
+        cargarProgramas(motorId);
+    });
+
+    selectPrograma.addEventListener('change', function(e) {
+        const programaVal = e.target.value;
+        if (!programaVal || !currentMotorObj) {
+            resetCursos(true);
+            currentProgramaObj = null;
+            updatePreviewText();
+            return;
+        }
+        cargarCursos(programaVal);
+    });
+
+    selectCurso.addEventListener('change', function() {
+        updatePreviewText();
+    });
+
+    // Inicializar estructura
+    populateMotores();
+    resetProgramas(false, true);
+    resetCursos(true);
+    motorDescDiv.style.display = 'none';
+    infoPreviewDiv.style.display = 'none';
+
+    // (Opcional) mostrar mensaje de bienvenida
+    console.log('Sistema de capacitación cargado con todos los motores, programas y cursos desde las imágenes');
+</script>
+</body>
+</html>
+            <!-- ─── SECCIÓN 4: LAPSO ─── -->
+            <div class="cp-card">
+              <div class="cp-card-header">
+                <i class="mdi mdi-calendar-range" style="font-size:1.3rem;color:var(--cp-primary)"></i>
+                <h5>4. Asignar a Lapso</h5>
+                <span class="section-badge">Paso 6</span>
+              </div>
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="cp-label">Lapso <span class="required-star">*</span></label>
+                  <select class="cp-select" id="p-lapso" required>
+                    <option value="">— Seleccione Lapso —</option>
+                  </select>
+                  <small class="text-muted">
+                    Si no hay lapsos disponibles, <a href="lapso.php">cree uno primero</a>.
+                  </small>
+                </div>
+                <div class="col-md-6 mb-3" id="lapso-info-box" style="display:none">
+                  <div class="cp-pill cp-pill-success mt-4" id="lapso-pill-info">
+                    <i class="mdi mdi-calendar-check"></i> Lapso seleccionado
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ACTIONS -->
+            <div class="d-flex gap-2 mb-4" style="gap:12px">
+              <button class="cp-btn cp-btn-primary" onclick="guardarPlanilla()">
+                <i class="mdi mdi-content-save"></i> Guardar Planilla de Inscripción
+              </button>
+              <button class="cp-btn cp-btn-secondary" onclick="limpiarPlanilla()">
+                <i class="mdi mdi-refresh"></i> Limpiar
+              </button>
+            </div>
+          </div><!-- /tab-nueva -->
+
+          <!-- ══════════════════════════════════════════════
+               TAB: LISTA DE PLANILLAS
+          ══════════════════════════════════════════════ -->
+          <div class="cp-tab-pane" id="tab-lista">
+            <div class="cp-card">
+              <div class="cp-search-bar">
+                <div class="cp-search-input-wrap">
+                  <i class="mdi mdi-magnify"></i>
+                  <input class="cp-input" id="search-plan" type="text"
+                         placeholder="Buscar por cédula, nombre, curso, lapso…"
+                         oninput="filterTable('search-plan','tabla-planillas')">
+                </div>
+                <select class="cp-select" id="filter-lapso-list" style="max-width:200px"
+                        onchange="filterPlanillasByLapso()">
+                  <option value="">Todos los lapsos</option>
+                </select>
+                <button class="cp-btn cp-btn-secondary" onclick="exportarPlanillas()">
+                  <i class="mdi mdi-file-export"></i> CSV
+                </button>
+              </div>
+
+              <div class="table-responsive">
+                <table class="cp-table" id="tabla-planillas">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Cédula</th>
+                      <th>Apellidos y Nombres</th>
+                      <th>Motor</th>
+                      <th>Programa</th>
+                      <th>Curso</th>
+                      <th>Lapso</th>
+                      <th>F. Inscripción</th>
+                      <th>Estado</th>
+                      <th class="actions-cell">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-planillas">
+                    <tr><td colspan="10" class="text-center text-muted py-4">
+                      <i class="mdi mdi-file-document-outline mr-1"></i>Sin planillas registradas
+                    </td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div><!-- /tab-lista -->
+        </div><!-- /main-tabs -->
+
+      </div>
+      <?php include __DIR__ . '/../include/footer.php'; ?>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Detail planilla -->
+<div class="cp-modal-overlay" id="modal-plan-detail" style="display:none">
+  <div class="cp-modal cp-modal-lg">
+    <div class="cp-modal-header">
+      <h5><i class="mdi mdi-file-document mr-2"></i>Detalle de Planilla</h5>
+      <button class="cp-modal-close" onclick="closeModal('modal-plan-detail')">
+        <i class="mdi mdi-close"></i>
+      </button>
+    </div>
+    <div class="cp-modal-body" id="modal-plan-body"></div>
+    <div class="cp-modal-footer">
+      <button class="cp-btn cp-btn-secondary cp-btn-sm" onclick="closeModal('modal-plan-detail')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<?php include __DIR__ . '/../include/script.php'; ?>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    initTabs('#main-tabs');
+
+    // Default date
+    document.getElementById('p-fechaInscripcion').value = new Date().toISOString().slice(0,10);
+
+    // Init cascade
+    initCascade({ motorSel:'sel-motor', programaSel:'sel-programa', cursoSel:'sel-curso' });
+
+    // Motor description
+    document.getElementById('sel-motor').addEventListener('change', function() {
+      const m = CATALOGO.find(x => x.codigo === this.value);
+      const box = document.getElementById('motor-desc');
+      if (m) {
+        document.getElementById('motor-codigo-pill').textContent = `[${m.codigo}] ${m.nombre}`;
+        document.getElementById('motor-desc-txt').textContent = m.descripcion;
+        box.style.display = 'block';
+      } else {
+        box.style.display = 'none';
+      }
+    });
+
+    // Lapso select on programa page
+    document.getElementById('sel-programa').addEventListener('change', updateWizard);
+    document.getElementById('sel-curso').addEventListener('change', updateWizard);
+
+    // Lapso info
+    document.getElementById('p-lapso').addEventListener('change', function() {
+      const l = DB.getLapso(this.value);
+      const box = document.getElementById('lapso-info-box');
+      if (l) {
+        document.getElementById('lapso-pill-info').innerHTML =
+          `<i class="mdi mdi-calendar-check mr-1"></i>${l.codigoLapso}: ${l.fechaInicio} → ${l.fechaFin}`;
+        box.style.display = 'block';
+      } else {
+        box.style.display = 'none';
+      }
+    });
+
+    populateLapsos();
+    renderPlanillas();
+  });
+
+  function updateWizard() {
+    const motor   = document.getElementById('sel-motor').value;
+    const programa = document.getElementById('sel-programa').value;
+    const curso   = document.getElementById('sel-curso').value;
+    const steps = ['sw-1','sw-2','sw-3'];
+    const vals  = [motor, programa, curso];
+    steps.forEach((id, i) => {
+      const el = document.getElementById(id);
+      el.className = 'step-item';
+      if (vals[i]) el.classList.add('done');
+    });
+  }
+
+  function populateLapsos() {
+    const sel = document.getElementById('p-lapso');
+    const filterSel = document.getElementById('filter-lapso-list');
+    const lapsos = DB.getLapsos();
+    sel.innerHTML = '<option value="">— Seleccione Lapso —</option>';
+    filterSel.innerHTML = '<option value="">Todos los lapsos</option>';
+    lapsos.forEach(l => {
+      sel.appendChild(new Option(`${l.codigoLapso} (${l.fechaInicio} → ${l.fechaFin})`, l.codigoLapso));
+      filterSel.appendChild(new Option(l.codigoLapso, l.codigoLapso));
+    });
+  }
+
+  function buscarEstudiante() {
+    const cedula = document.getElementById('buscar-cedula').value.trim();
+    const e = DB.getEstudiante(cedula);
+    const banner = document.getElementById('est-found-banner');
+    if (e) {
+      document.getElementById('est-found-name').textContent = `${e.nombres} ${e.apellidos}`;
+      banner.style.display = 'block';
+      // Auto-fill
+      document.getElementById('p-cedula').value = e.cedula;
+      document.getElementById('p-nombres').value = e.nombres;
+      document.getElementById('p-apellidos').value = e.apellidos;
+      document.getElementById('p-fechaNacimiento').value = e.fechaNacimiento || '';
+      document.getElementById('p-sexo').value = e.sexo || '';
+      document.getElementById('p-lugarNacimiento').value = e.lugarNacimiento || '';
+      document.getElementById('p-telefono').value = e.telefono || '';
+      document.getElementById('p-correo').value = e.correo || '';
+      document.getElementById('p-direccionHabitacion').value = e.direccionHabitacion || '';
+    } else {
+      banner.style.display = 'none';
+      toast('Estudiante no encontrado', 'Complete los datos manualmente', 'warning');
+    }
+  }
+
+  function guardarPlanilla() {
+    const motor   = document.getElementById('sel-motor').value;
+    const programa = document.getElementById('sel-programa').value;
+    const curso   = document.getElementById('sel-curso').value;
+    const cedula  = document.getElementById('p-cedula').value.trim();
+    const apellidos = document.getElementById('p-apellidos').value.trim();
+    const nombres   = document.getElementById('p-nombres').value.trim();
+    const lapso   = document.getElementById('p-lapso').value;
+    const fechaInsc = document.getElementById('p-fechaInscripcion').value;
+
+    if (!motor)    { toast('Seleccione el Motor Asociado', '', 'warning'); return; }
+    if (!programa) { toast('Seleccione el Programa', '', 'warning'); return; }
+    if (!curso)    { toast('Seleccione el Curso', '', 'warning'); return; }
+    if (!cedula || !nombres || !apellidos) {
+      toast('Complete los datos del estudiante', '', 'warning'); return;
+    }
+    if (!lapso)    { toast('Seleccione un Lapso', 'Cree uno si no existe', 'warning'); return; }
+
+    const planilla = {
+      id: DB.generateId('PL'),
+      motor,
+      motorNombre: CATALOGO.find(m=>m.codigo===motor)?.nombre || motor,
+      programa,
+      programaNombre: CATALOGO.find(m=>m.codigo===motor)?.programas.find(p=>p.codigo===programa)?.nombre || programa,
+      curso,
+      cedula,
+      apellidos,
+      nombres,
+      fechaNacimiento: document.getElementById('p-fechaNacimiento').value,
+      sexo:            document.getElementById('p-sexo').value,
+      lugarNacimiento: document.getElementById('p-lugarNacimiento').value.trim(),
+      direccionHabitacion: document.getElementById('p-direccionHabitacion').value.trim(),
+      telefono:        document.getElementById('p-telefono').value.trim(),
+      correo:          document.getElementById('p-correo').value.trim(),
+      profesion:       document.getElementById('p-profesion').value.trim(),
+      trabaja:         document.getElementById('p-trabaja').value,
+      lugarTrabajo:    document.getElementById('p-lugarTrabajo').value.trim(),
+      cargaFamiliar:   document.getElementById('p-cargaFamiliar').value,
+      religion:        document.getElementById('p-religion').value.trim(),
+      estudia:         document.getElementById('p-estudia').value,
+      institucion:     document.getElementById('p-institucion').value.trim(),
+      gradoInstruccion: document.getElementById('p-gradoInstruccion').value,
+      fechaInscripcion: fechaInsc,
+      lapso,
+      egresado: false,
+      lapsoEgreso: null,
+    };
+
+    /* Also auto-save estudiante if not exists */
+    if (!DB.getEstudiante(cedula)) {
+      DB.saveEstudiante({ cedula, nombres, apellidos,
+        fechaNacimiento: planilla.fechaNacimiento, sexo: planilla.sexo,
+        lugarNacimiento: planilla.lugarNacimiento, direccionHabitacion: planilla.direccionHabitacion,
+        telefono: planilla.telefono, correo: planilla.correo });
+    }
+
+    DB.savePlanilla(planilla);
+    toast('Planilla guardada correctamente', `${nombres} ${apellidos} → ${curso}`, 'success');
+    limpiarPlanilla();
+    renderPlanillas();
+    document.querySelector('[data-tab="tab-lista"]').click();
+  }
+
+  function limpiarPlanilla() {
+    ['sel-motor','sel-programa','sel-curso','p-cedula','p-nombres','p-apellidos',
+     'p-fechaNacimiento','p-sexo','p-lugarNacimiento','p-direccionHabitacion','p-telefono',
+     'p-correo','p-profesion','p-trabaja','p-lugarTrabajo','p-cargaFamiliar','p-religion',
+     'p-estudia','p-institucion','p-gradoInstruccion','p-lapso','buscar-cedula'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    document.getElementById('p-fechaInscripcion').value = new Date().toISOString().slice(0,10);
+    document.getElementById('est-found-banner').style.display = 'none';
+    document.getElementById('motor-desc').style.display = 'none';
+    document.getElementById('lapso-info-box').style.display = 'none';
+    document.getElementById('sel-programa').disabled = true;
+    document.getElementById('sel-curso').disabled = true;
+    ['sw-1','sw-2','sw-3'].forEach(id => document.getElementById(id).className = 'step-item');
+  }
+
+  function renderPlanillas() {
+    const tbody = document.getElementById('tbody-planillas');
+    const list  = DB.getPlanillas();
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-4">
+        <i class="mdi mdi-file-document-outline mr-1"></i>Sin planillas registradas</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = list.map(p => `
+      <tr class="${p.egresado?'egreso-row':''}">
+        <td><small>${p.id}</small></td>
+        <td>${p.cedula}</td>
+        <td>${p.apellidos}, ${p.nombres}</td>
+        <td><small>${p.motorNombre || p.motor}</small></td>
+        <td><small>${p.programaNombre || p.programa}</small></td>
+        <td><small>${p.curso}</small></td>
+        <td><span class="cp-pill cp-pill-primary">${p.lapso}</span></td>
+        <td><small>${p.fechaInscripcion || '—'}</small></td>
+        <td>
+          ${p.egresado
+            ? `<span class="cp-pill cp-pill-danger"><i class="mdi mdi-transfer"></i> Egresado (→${p.lapsoEgreso||''})</span>`
+            : `<span class="cp-pill cp-pill-success"><i class="mdi mdi-check-circle"></i> Activo</span>`}
+        </td>
+        <td class="actions-cell">
+          <button class="cp-btn cp-btn-primary cp-btn-sm mr-1" onclick="verPlanilla('${p.id}')">
+            <i class="mdi mdi-eye"></i>
+          </button>
+          <button class="cp-btn cp-btn-danger cp-btn-sm" onclick="eliminarPlanilla('${p.id}')">
+            <i class="mdi mdi-delete"></i>
+          </button>
+        </td>
+      </table>`).join('');
+  }
+
+  function verPlanilla(id) {
+    const p = DB.getPlanilla(id);
+    if (!p) return;
+    document.getElementById('modal-plan-body').innerHTML = `
+      <div class="row">
+        <div class="col-12 mb-3">
+          <div class="page-header-band" style="margin:0;padding:16px 20px">
+            <div><h5 style="margin:0">${p.nombres} ${p.apellidos}</h5>
+            <small>Cédula: ${p.cedula}</small></div>
+            <div class="ml-auto">
+              <span class="cp-pill ${p.egresado?'cp-pill-danger':'cp-pill-success'}">
+                ${p.egresado?'Egresado':'Activo'}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Motor</div>${p.motorNombre||p.motor}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Programa</div>${p.programaNombre||p.programa}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Curso</div><strong>${p.curso}</strong></div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Lapso</div>${p.lapso}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">F. Inscripción</div>${p.fechaInscripcion||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Sexo</div>${p.sexo||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">F. Nacimiento</div>${p.fechaNacimiento||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Teléfono</div>${p.telefono||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Correo</div>${p.correo||'—'}</div>
+        <div class="col-12 mb-2"><div class="cp-label">Dirección</div>${p.direccionHabitacion||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Profesión</div>${p.profesion||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Trabaja</div>${p.trabaja||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Lugar Trabajo</div>${p.lugarTrabajo||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Carga Familiar</div>${p.cargaFamiliar||'0'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Religión</div>${p.religion||'—'}</div>
+        <div class="col-md-4 mb-2"><div class="cp-label">Estudia</div>${p.estudia||'—'}</div>
+        <div class="col-md-6 mb-2"><div class="cp-label">Institución</div>${p.institucion||'—'}</div>
+        <div class="col-md-6 mb-2"><div class="cp-label">Grado Instrucción</div>${p.gradoInstruccion||'—'}</div>
+      </div>`;
+    openModal('modal-plan-detail');
+  }
+
+  function eliminarPlanilla(id) {
+    if (!confirm('¿Eliminar esta planilla?')) return;
+    DB.deletePlanilla(id);
+    toast('Planilla eliminada', '', 'warning');
+    renderPlanillas();
+  }
+
+  function filterPlanillasByLapso() {
+    const lapso = document.getElementById('filter-lapso-list').value;
+    const tbody = document.querySelector('#tabla-planillas tbody');
+    tbody.querySelectorAll('tr').forEach(tr => {
+      if (!lapso || tr.textContent.includes(lapso)) tr.style.display = '';
+      else tr.style.display = 'none';
+    });
+  }
+
+  function exportarPlanillas() {
+    exportToCSV(DB.getPlanillas(), 'planillas_inscripcion.csv');
+  }
+</script>
+</body>
+</html>
+
+                  <div class="d-flex align-items-center">
+                    <select class="form-control mr-3" id="filter-lapso-list" style="max-width:200px" onchange="filterPlanillasByLapso()">
+                      <option value="">Todos los lapsos</option>
+                    </select>
+                    <button class="btn btn-secondary font-weight-bold" onclick="exportarPlanillas()">
+                      <i class="mdi mdi-file-export mr-1"></i> Exportar CSV
+                    </button>
+                  </div>
+                </div>
+
+                <div class="table-responsive p-3">
+                  <table class="table table-hover table-bordered" id="tabla-planillas">
+                    <thead class="thead-light">
+                      <tr>
+                        <th>ID</th>
+                        <th>Cédula</th>
+                        <th>Apellidos y Nombres</th>
+                        <th>Motor</th>
+                        <th>Programa</th>
+                        <th>Curso</th>
+                        <th>Lapso</th>
+                        <th>F. Inscripción</th>
+                        <th>Estado</th>
+                        <th class="text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbody-planillas">
+                      <tr><td colspan="10" class="text-center text-muted py-4">
+                        <i class="mdi mdi-file-document-outline mr-1"></i>Sin planillas registradas
+                      </td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div></div></div>
+
+
+
+                       <div class="card-body bg-light">
+                <div class="row form-row">
+                  <div class="col-md-4 mb-3">
+                    <label class="font-weight-bold text-dark">Motor Asociado <span class="text-danger">*</span></label>
+                    <select class="form-control" id="sel-motor" required>
+                      <option value="">— Seleccione Motor —</option>
+                    </select>
+                    <div id="motor-desc" class="mt-2" style="display:none">
+                      <span class="badge badge-info mt-2" id="motor-codigo-pill"></span>
+                      <p class="text-muted mt-2 mb-0" id="motor-desc-txt" style="font-size:0.85rem"></p>
+                    </div>
+                  </div>
+
+                  <div class="col-md-4 mb-3">
+                    <label class="font-weight-bold text-dark">Programa por Perfil Productivo <span class="text-danger">*</span></label>
+                    <select class="form-control" id="sel-programa" disabled required>
+                      <option value="">— Seleccione Programa —</option>
+                    </select>
+                  </div>
+
+                  <div class="col-md-4 mb-3">
+                    <label class="font-weight-bold text-dark">Perfil Específico (Curso) <span class="text-danger">*</span></label>
+                    <select class="form-control" id="sel-curso" disabled required>
+                      <option value="">— Seleccione Curso —</option>
+                    </select>
+                  </div>
+                </div>
+            </div>
