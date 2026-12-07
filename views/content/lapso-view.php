@@ -1,348 +1,392 @@
+<?php
+  if (!class_exists('mainModel')) {
+      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
+      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
+  }
+  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
+      class puenteSqlHelper extends mainModel {
+          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
+      }
+  }
+
+  $lista_lapsos_bd = [];
+  $lapso_activo_hoy = null;
+
+  if (class_exists('puenteSqlHelper')) {
+      $ins_hl = new puenteSqlHelper();
+      try {
+          $lista_lapsos_bd = $ins_hl->consultar("
+              SELECT l.*,
+                     (SELECT COUNT(*) FROM planilla pl WHERE pl.codigo_lapso = l.codigo_lapso) AS total_inscritos
+              FROM lapso l
+              ORDER BY l.codigo_lapso DESC
+          ")->fetchAll(PDO::FETCH_ASSOC);
+
+          foreach ($lista_lapsos_bd as $lp) {
+              if (($lp['estado'] ?? 'Activo') === 'Activo') {
+                  $lapso_activo_hoy = $lp;
+                  break;
+              }
+          }
+      } catch (Throwable $e) {}
+  }
+?>
+
 <div class="main-panel w-100">
-  <div class="content-wrapper w-100 px-4 py-4" style="background-color: #FAF7EE; min-height: 100vh;">
+  <div class="content-wrapper w-100 px-4 py-4 dash-wrapper">
     
     <!-- HEADER -->
-    <div class="page-header d-flex justify-content-between align-items-center mb-4">
+    <div class="welcome-banner p-3 px-4 mb-4 shadow-sm">
       <div class="d-flex align-items-center">
-        <div style="background:linear-gradient(135deg,#ffb300e0,#E8B828);border-radius:12px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-right:16px;box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-          <i class="mdi mdi-calendar-range" style="font-size:1.6rem;color:#fff"></i>
-        </div>
+        <span class="welcome-icon mr-3 shadow-sm">
+          <i class="mdi mdi-calendar-range"></i>
+        </span>
         <div>
-          <h3 class="mb-0 font-weight-bold" style="color:#2c3e50">Gestión de Lapsos</h3>
-          <p class="text-muted mb-0">Crea y administra los períodos de formación</p>
+          <h4 class="mb-0 font-weight-bold text-dark">Gestión de Lapsos Académicos</h4>
+          <p class="text-muted mb-0 welcome-subtitle">Creación, habilitación e inhabilitación de períodos vinculados a las planillas de inscripción</p>
         </div>
       </div>
     </div>
-    
-    <hr style="margin:14px 0 20px;border-color:#e3e5ef">
 
-    <!-- LAPSO ACTIVO BANNER -->
-    <div id="banner-lapso-activo" style="display:none; border-radius:10px; border-left: 5px solid #28a745;" class="alert alert-success d-flex align-items-center mb-4 shadow-sm bg-white">
-      <i class="mdi mdi-calendar-check mr-3 text-success" style="font-size:1.8rem"></i>
-      <div>
-        <strong class="text-dark">Lapso Activo:</strong> <span id="banner-codigo-activo" class="font-weight-bold text-success"></span>
-        &nbsp;<span class="text-muted">|</span>&nbsp; <span id="banner-fechas-activo" class="text-muted" style="font-size:.9rem"></span>
+    <?php if ($lapso_activo_hoy): ?>
+      <div class="alert dash-alert-banner d-flex align-items-center mb-4 shadow-sm">
+        <i class="mdi mdi-calendar-check mr-3 text-success icon-md"></i>
+        <div>
+          <strong class="text-dark">Lapso Habilitado Actual:</strong>
+          <span class="font-weight-bold text-success"><?php echo htmlspecialchars($lapso_activo_hoy['codigo'] ?: ('LAP-' . $lapso_activo_hoy['codigo_lapso']), ENT_QUOTES, 'UTF-8'); ?></span>
+          &nbsp;<span class="text-muted">|</span>&nbsp;
+          <span class="text-muted"><?php echo htmlspecialchars($lapso_activo_hoy['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
+        </div>
       </div>
-    </div>
-
-    <!-- TABS (Alineadas con el estilo de los otros módulos) -->
-    <ul class="nav nav-tabs nav-tabs-custom border-bottom-0" id="lapsoTabs" role="tablist">
-      <li class="nav-item">
-        <a class="nav-link active font-weight-bold" id="tab-crear-link" data-toggle="tab" href="#tab-crear" role="tab" style="color: #d19a22;">
-          <i class="mdi mdi-plus-circle mr-1"></i> Crear Lapso
-        </a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link text-muted font-weight-bold" id="tab-lista-link" data-toggle="tab" href="#tab-lista" role="tab">
-          <i class="mdi mdi-format-list-bulleted mr-1"></i> Lapsos Registrados
-        </a>
-      </li>
-    </ul>
+    <?php endif; ?>
 
     <!-- Contenedor Principal de Pestañas -->
-    <div class="tab-content bg-white shadow-sm mb-4 p-4" style="border: 1px solid #dee2e6; border-top: none;">
+    <div class="dash-card mb-4">
+      <div class="px-4 pt-2 dash-tabs-header">
+        <ul class="nav nav-tabs dash-tabs" id="lapsoTabs" role="tablist">
+          <li class="nav-item">
+            <a class="nav-link active font-weight-bold" data-toggle="tab" href="#tab-crear" role="tab">
+              <i class="mdi mdi-plus-circle mr-1"></i> Crear Lapso
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link font-weight-bold" data-toggle="tab" href="#tab-lista" role="tab">
+              <i class="mdi mdi-format-list-bulleted mr-1"></i> Lista de Lapsos (Habilitar / Inhabilitar)
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link font-weight-bold" data-toggle="tab" href="#tab-migrar" role="tab">
+              <i class="mdi mdi-swap-horizontal mr-1"></i> Mudar Estudiantes (Egreso)
+            </a>
+          </li>
+        </ul>
+      </div>
 
-      <!-- TAB CREAR LAPSO -->
-      <div class="tab-pane fade show active" id="tab-crear" role="tabpanel">
-        <div class="card border mb-4 shadow-none w-100">
-          <div class="card-header bg-white border-bottom py-3">
-            <h6 class="text-dark font-weight-bold mb-0">
-              <i class="mdi mdi-calendar-plus mr-2 text-success"></i>Nuevo Lapso
-            </h6>
-          </div>
-          
-          <div class="card-body">
-            <div class="row">
-              <div class="col-md-12 mb-3">
-                <label class="font-weight-bold text-dark">
-                  Código del Lapso <span style="color:#d19a22">*</span>
-                </label>
-                <input type="text" class="form-control bg-light" id="l-codigo" placeholder="Ej: LAPSO-2024-I" style="border-radius:8px;">
-                <small class="text-muted">Identificador único del lapso</small>
-              </div>
+      <div class="tab-content dash-tab-content">
 
-              <!-- Atributos del ER: Descripcion de lapso -->
-              <div class="col-md-12 mb-3">
-                <label class="font-weight-bold text-dark">Descripción del Lapso</label>
-                <textarea class="form-control bg-light" id="l-descripcion" rows="2" placeholder="Descripción del período de formación" style="border-radius:8px; resize:none"></textarea>
+        <!-- TAB 1: CREAR LAPSO (Campos cortos y limitados) -->
+        <div class="tab-pane fade show active" id="tab-crear" role="tabpanel">
+          <form class="FormularioAjax dash-form w-100" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="save" autocomplete="off">
+            <input type="hidden" name="guardarLapso" value="1">
+            <div class="card dash-subcard mb-4 shadow-none w-100">
+              <div class="card-header dash-subcard-header">
+                <h6 class="text-dark font-weight-bold mb-0">
+                  <i class="mdi mdi-calendar-plus mr-2 text-warning"></i>Nuevo Lapso Académico
+                </h6>
               </div>
-
-              <!-- Atributos del ER: fecha de lapso (inicio y fin) -->
-              <div class="col-md-6 mb-3">
-                <label class="font-weight-bold text-dark">
-                  Fecha de Inicio <span style="color:#d19a22">*</span>
-                </label>
-                <input type="date" class="form-control bg-light" id="l-inicio" style="border-radius:8px;">
-              </div>
-              <div class="col-md-6 mb-3">
-                <label class="font-weight-bold text-dark">
-                  Fecha de Fin <span style="color:#d19a22">*</span>
-                </label>
-                <input type="date" class="form-control bg-light" id="l-fin" style="border-radius:8px;">
-              </div>
-
-              <!-- Estado activo/inactivo -->
-              <div class="col-md-12 mb-3">
-                <label class="font-weight-bold text-dark mb-2">Estado del Lapso</label>
-                <div class="d-flex align-items-center" style="gap:20px">
-                  <div class="custom-control custom-radio">
-                    <input type="radio" id="l-activo-si" name="l-estado" value="activo" class="custom-control-input" checked>
-                    <label class="custom-control-label font-weight-bold text-success" for="l-activo-si" style="cursor:pointer;">
-                      <i class="mdi mdi-check-circle mr-1"></i>Activo
-                    </label>
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-md-3 mb-3">
+                    <label class="font-weight-bold text-dark">Código del Lapso <span class="text-gold">*</span></label>
+                    <input type="text" class="form-control dash-input" name="codigo" id="l-codigo" maxlength="16" placeholder="Ej: LAP-2026-I" required>
                   </div>
-                  <div class="custom-control custom-radio">
-                    <input type="radio" id="l-activo-no" name="l-estado" value="inactivo" class="custom-control-input">
-                    <label class="custom-control-label font-weight-bold text-secondary" for="l-activo-no" style="cursor:pointer;">
-                      <i class="mdi mdi-close-circle mr-1"></i>Inactivo
-                    </label>
+                  <div class="col-md-6 mb-3">
+                    <label class="font-weight-bold text-dark">Descripción del Lapso <span class="text-gold">*</span></label>
+                    <input type="text" class="form-control dash-input" name="descripcion_lapso" id="l-descripcion" maxlength="80" placeholder="Ej: Primer Período Académico 2026" required>
+                  </div>
+                  <div class="col-md-3 mb-3">
+                    <label class="font-weight-bold text-dark">Estado Inicial</label>
+                    <select class="form-control dash-input" name="estado">
+                      <option value="Activo">Habilitado (Activo)</option>
+                      <option value="Inactivo">Inhabilitado (Inactivo)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4 mb-2">
+                    <label class="font-weight-bold text-dark">Fecha de Inicio <span class="text-gold">*</span></label>
+                    <input type="date" class="form-control dash-input" name="fecha_inicio" id="l-inicio" required>
+                  </div>
+                  <div class="col-md-4 mb-2">
+                    <label class="font-weight-bold text-dark">Fecha de Fin <span class="text-gold">*</span></label>
+                    <input type="date" class="form-control dash-input" name="fecha_fin" id="l-fin" required>
                   </div>
                 </div>
-                <small class="text-muted d-block mt-1">Solo un lapso activo se preselecciona automáticamente en las inscripciones</small>
               </div>
             </div>
-
-            <!-- Vista previa del lapso -->
-            <div id="lapso-preview" class="w-100" style="display:none; background:#f0f8f0; border:1px solid #c8e6c9; border-radius:10px; padding:14px 18px; margin-bottom:16px;">
-              <p class="mb-2" style="font-weight:600;color:#2e7d32"><i class="mdi mdi-eye mr-1"></i>Vista Previa</p>
-              <div class="row">
-                <div class="col-md-4 mb-2 mb-md-0"><small class="text-muted">Código</small><br><strong id="prev-codigo" class="text-dark">—</strong></div>
-                <div class="col-md-4 mb-2 mb-md-0"><small class="text-muted">Inicio</small><br><strong id="prev-inicio" class="text-dark">—</strong></div>
-                <div class="col-md-4"><small class="text-muted">Fin</small><br><strong id="prev-fin" class="text-dark">—</strong></div>
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-start mt-2">
-              <button class="btn btn-warning text-dark font-weight-bold px-4 mr-3" onclick="guardarLapso()" style="background-color: #f6c23e; border-color: #f6c23e; border-radius:8px;">
+            <div class="d-flex justify-content-start">
+              <button type="submit" class="btn btn-dash-primary px-4 mr-3">
                 <i class="mdi mdi-content-save mr-1"></i>Guardar Lapso
               </button>
-              <button class="btn btn-light border px-4" onclick="limpiarLapso()" style="border-radius:8px;">
+              <button type="reset" class="btn btn-dash-light px-4">
                 <i class="mdi mdi-refresh mr-1"></i>Limpiar
               </button>
             </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: LISTA DE LAPSOS PARA HABILITAR O INHABILITAR -->
+        <div class="tab-pane fade" id="tab-lista" role="tabpanel">
+          <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap">
+            <div>
+              <h5 class="font-weight-bold mb-1 text-dark">Lista de Lapsos Registrados</h5>
+              <p class="text-muted mb-0">Habilite o inhabilite los lapsos disponibles para las planillas de inscripción</p>
+            </div>
+            <span class="badge dash-badge-pill"><?php echo count($lista_lapsos_bd); ?> lapsos</span>
+          </div>
+
+          <div class="mb-4">
+            <div class="search-box-dash">
+              <i class="mdi mdi-magnify"></i>
+              <input type="text" class="form-control" id="buscar-lapso" placeholder="Buscar lapso..." oninput="filtrarTablaLapsos()">
+            </div>
+          </div>
+
+          <div class="table-responsive w-100">
+            <table class="table table-hover table-bordered dash-table align-middle w-100" id="tabla-lapsos">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Código</th>
+                  <th>Descripción del Lapso</th>
+                  <th class="text-center">Fecha Inicio</th>
+                  <th class="text-center">Fecha Fin</th>
+                  <th class="text-center">Planillas Inscritas</th>
+                  <th class="text-center">Estado</th>
+                  <th class="text-center">Acciones (Habilitar / Inhabilitar)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-lapsos">
+                <?php if (!empty($lista_lapsos_bd)): ?>
+                  <?php foreach ($lista_lapsos_bd as $l):
+                    $esAct  = (($l['estado'] ?? 'Activo') === 'Activo');
+                    $idLap  = (int)$l['codigo_lapso'];
+                    $codLap = htmlspecialchars($l['codigo'] ?: ('LAP-' . $idLap), ENT_QUOTES, 'UTF-8');
+                    $desLap = htmlspecialchars($l['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $iniLap = htmlspecialchars($l['fecha_inicio'] ?: ($l['fecha_lapso'] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $finLap = htmlspecialchars($l['fecha_fin'] ?: ($l['fecha_lapso'] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $totIns = (int)($l['total_inscritos'] ?? 0);
+                    $estLap = htmlspecialchars($l['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
+                  ?>
+                    <tr>
+                      <td class="font-weight-bold text-dark"><?php echo $idLap; ?></td>
+                      <td><span class="badge badge-light border text-dark font-weight-bold"><?php echo $codLap; ?></span></td>
+                      <td class="font-weight-bold text-dark"><?php echo $desLap; ?></td>
+                      <td class="text-center"><?php echo $iniLap ?: '—'; ?></td>
+                      <td class="text-center"><?php echo $finLap ?: '—'; ?></td>
+                      <td class="text-center"><span class="badge badge-light border text-dark"><?php echo $totIns; ?> planillas</span></td>
+                      <td class="text-center">
+                        <span class="badge <?php echo $esAct ? 'bg-success' : 'bg-secondary'; ?> text-white px-2 py-1">
+                          <?php echo $esAct ? 'Habilitado' : 'Inhabilitado'; ?>
+                        </span>
+                      </td>
+                      <td class="text-center">
+                        <div class="acciones-grupo">
+                          <button type="button" class="btn btn-accion-ver"
+                                  data-codigo="<?php echo $codLap; ?>"
+                                  data-desc="<?php echo $desLap; ?>"
+                                  data-inicio="<?php echo $iniLap; ?>"
+                                  data-fin="<?php echo $finLap; ?>"
+                                  data-inscritos="<?php echo $totIns; ?>"
+                                  data-estado="<?php echo $estLap; ?>"
+                                  data-toggle="modal" data-target="#ModalConsultaLapso"
+                                  onclick="verLapsoModal(this)" title="Visualizar">
+                            <i class="mdi mdi-eye"></i>
+                          </button>
+                          <button type="button" class="btn btn-accion-editar"
+                                  data-id="<?php echo $idLap; ?>"
+                                  data-codigo="<?php echo $codLap; ?>"
+                                  data-desc="<?php echo $desLap; ?>"
+                                  data-inicio="<?php echo $iniLap; ?>"
+                                  data-fin="<?php echo $finLap; ?>"
+                                  data-estado="<?php echo $estLap; ?>"
+                                  data-toggle="modal" data-target="#ModalModificarLapso"
+                                  onclick="editarLapsoModal(this)" title="Modificar">
+                            <i class="mdi mdi-pencil"></i>
+                          </button>
+                          <form class="FormularioAjax d-inline" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update">
+                            <input type="hidden" name="cambiarEstadoLapso" value="1">
+                            <input type="hidden" name="codigo_lapso_status" value="<?php echo $idLap; ?>">
+                            <input type="hidden" name="estado_actual" value="<?php echo $estLap; ?>">
+                            <button type="submit" class="btn btn-accion-estado <?php echo $esAct ? 'btn-accion-activo' : 'btn-accion-inactivo'; ?>" title="<?php echo $esAct ? 'Inhabilitar Lapso' : 'Habilitar Lapso'; ?>">
+                              <i class="mdi mdi-<?php echo $esAct ? 'toggle-switch' : 'toggle-switch-off'; ?>"></i>
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                <?php else: ?>
+                  <tr><td colspan="8" class="text-center text-muted py-4">No hay lapsos registrados</td></tr>
+                <?php endif; ?>
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
 
-      <!-- TAB LISTA LAPSOS -->
-      <div class="tab-pane fade" id="tab-lista" role="tabpanel">
-        <div class="card border-0 shadow-none w-100 bg-transparent">
-          <div class="card-body p-0">
-            <div class="d-flex align-items-center justify-content-between mb-4">
-              <h5 class="font-weight-bold mb-0 text-dark">Lapsos Registrados</h5>
-              <span id="total-lapsos" class="badge bg-warning text-dark font-weight-bold px-3 py-2" style="border-radius:20px; font-size:.9rem;">0 lapsos</span>
+        <!-- TAB 3: MUDAR ESTUDIANTES (EGRESO / TRANSFERENCIA DE LAPSO) -->
+        <div class="tab-pane fade" id="tab-migrar" role="tabpanel">
+          <div class="card dash-subcard shadow-none w-100">
+            <div class="card-header dash-subcard-header">
+              <h6 class="text-dark font-weight-bold mb-0">
+                <i class="mdi mdi-swap-horizontal text-warning mr-2"></i>Mudar Estudiantes de Lapso (Egreso / Promoción)
+              </h6>
             </div>
-            <!-- Grid 100% fluido -->
-            <div id="lapsos-grid" class="row mx-0 w-100">
-              <div class="col-12 text-center text-muted py-5 w-100">
-                <i class="mdi mdi-calendar-blank" style="font-size:3rem;opacity:.3"></i>
-                <p class="mt-2">No hay lapsos registrados aún</p>
-              </div>
+            <div class="card-body dash-form">
+              <p class="text-muted mb-4">Transfiere las planillas de inscripción activas desde un lapso de origen hacia un nuevo lapso académico.</p>
+              <form class="FormularioAjax" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update">
+                <input type="hidden" name="migrarEstudiantesLapso" value="1">
+                <div class="row">
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Lapso de Origen <span class="text-gold">*</span></label>
+                    <select class="form-control dash-input" name="lapso_origen" required>
+                      <option value="">— Seleccione Origen —</option>
+                      <?php foreach ($lista_lapsos_bd as $l): ?>
+                        <option value="<?php echo $l['codigo_lapso']; ?>">
+                          <?php echo htmlspecialchars(($l['codigo'] ?: 'LAP-' . $l['codigo_lapso']) . ' - ' . $l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Lapso de Destino <span class="text-gold">*</span></label>
+                    <select class="form-control dash-input" name="lapso_destino" required>
+                      <option value="">— Seleccione Destino —</option>
+                      <?php foreach ($lista_lapsos_bd as $l): ?>
+                        <?php if (($l['estado'] ?? 'Activo') === 'Activo'): ?>
+                          <option value="<?php echo $l['codigo_lapso']; ?>">
+                            <?php echo htmlspecialchars(($l['codigo'] ?: 'LAP-' . $l['codigo_lapso']) . ' - ' . $l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
+                          </option>
+                        <?php endif; ?>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Filtro de Transferencia</label>
+                    <select class="form-control dash-input" name="tipo_migracion">
+                      <option value="todos">Todos los Estudiantes Activos</option>
+                      <option value="aprobados">Egresados / Aprobados Solamente</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-dash-primary px-4">
+                  <i class="mdi mdi-swap-horizontal mr-1"></i> Ejecutar Migración de Datos
+                </button>
+              </form>
             </div>
           </div>
         </div>
-      </div>
 
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Consulta Lapso -->
+<div class="modal fade dash-modal" id="ModalConsultaLapso" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="mdi mdi-eye text-warning mr-1"></i> Consultar Lapso Académico</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row mb-3">
+          <div class="col-md-6"><strong>Código:</strong> <br><span id="cl-codigo" class="text-muted"></span></div>
+          <div class="col-md-6"><strong>Estado:</strong> <br><span id="cl-estado" class="text-muted"></span></div>
+        </div>
+        <div class="mb-3"><strong>Descripción:</strong> <br><span id="cl-desc" class="text-muted"></span></div>
+        <div class="row mb-3">
+          <div class="col-md-6"><strong>Fecha Inicio:</strong> <br><span id="cl-inicio" class="text-muted"></span></div>
+          <div class="col-md-6"><strong>Fecha Fin:</strong> <br><span id="cl-fin" class="text-muted"></span></div>
+        </div>
+        <div class="mb-0"><strong>Planillas asociadas:</strong> <br><span id="cl-inscritos" class="text-muted"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Modificar Lapso -->
+<div class="modal fade dash-modal" id="ModalModificarLapso" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="mdi mdi-pencil text-warning mr-1"></i> Modificar Lapso</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <form class="FormularioAjax dash-form" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update">
+        <div class="modal-body">
+          <input type="hidden" name="actualizarLapso" value="1">
+          <input type="hidden" name="codigo_lapso_up" id="up-lapso-id">
+          <div class="form-group">
+            <label class="font-weight-bold text-dark">Código del Lapso <span class="text-gold">*</span></label>
+            <input type="text" class="form-control dash-input" name="codigo_up" id="up-lapso-codigo" maxlength="16" required>
+          </div>
+          <div class="form-group">
+            <label class="font-weight-bold text-dark">Descripción <span class="text-gold">*</span></label>
+            <input type="text" class="form-control dash-input" name="descripcion_lapso_up" id="up-lapso-desc" maxlength="80" required>
+          </div>
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label class="font-weight-bold text-dark">Fecha Inicio <span class="text-gold">*</span></label>
+              <input type="date" class="form-control dash-input" name="fecha_inicio_up" id="up-lapso-inicio" required>
+            </div>
+            <div class="col-md-6 form-group">
+              <label class="font-weight-bold text-dark">Fecha Fin <span class="text-gold">*</span></label>
+              <input type="date" class="form-control dash-input" name="fecha_fin_up" id="up-lapso-fin" required>
+            </div>
+          </div>
+          <div class="form-group mb-0">
+            <label class="font-weight-bold text-dark">Estado</label>
+            <select class="form-control dash-input" name="estado_up" id="up-lapso-estado">
+              <option value="Activo">Habilitado (Activo)</option>
+              <option value="Inactivo">Inhabilitado (Inactivo)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-dash-primary"><i class="mdi mdi-content-save mr-1"></i> Guardar Cambios</button>
+          <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cancelar</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
 
 <script>
-// El script original se mantiene intacto
-// Vista previa en tiempo real
-['l-codigo','l-inicio','l-fin'].forEach(id => {
-  document.getElementById(id).addEventListener('input', actualizarPreview);
-});
-
-function actualizarPreview() {
-  const codigo = document.getElementById('l-codigo').value.trim();
-  const inicio = document.getElementById('l-inicio').value;
-  const fin    = document.getElementById('l-fin').value;
-  const prev   = document.getElementById('lapso-preview');
-  if (codigo || inicio || fin) {
-    prev.style.display = 'block';
-    document.getElementById('prev-codigo').textContent = codigo || '—';
-    document.getElementById('prev-inicio').textContent = inicio || '—';
-    document.getElementById('prev-fin').textContent    = fin    || '—';
-  } else {
-    prev.style.display = 'none';
-  }
+function verLapsoModal(b) {
+  document.getElementById('cl-codigo').textContent    = b.getAttribute('data-codigo') || '—';
+  document.getElementById('cl-desc').textContent      = b.getAttribute('data-desc') || '—';
+  document.getElementById('cl-inicio').textContent    = b.getAttribute('data-inicio') || '—';
+  document.getElementById('cl-fin').textContent       = b.getAttribute('data-fin') || '—';
+  document.getElementById('cl-inscritos').textContent = (b.getAttribute('data-inscritos') || '0') + ' planillas';
+  document.getElementById('cl-estado').textContent    = b.getAttribute('data-estado') || 'Activo';
 }
-
-function guardarLapso() {
-  const codigo = document.getElementById('l-codigo').value.trim();
-  const inicio = document.getElementById('l-inicio').value;
-  const fin    = document.getElementById('l-fin').value;
-  const desc   = document.getElementById('l-descripcion').value.trim();
-  const estado = document.querySelector('input[name="l-estado"]:checked').value;
-
-  if (!codigo) { alert('El código del lapso es obligatorio'); return; }
-  if (!inicio) { alert('Seleccione una fecha de inicio'); return; }
-  if (!fin)    { alert('Seleccione una fecha de fin'); return; }
-  if (fin < inicio) { alert('La fecha de fin debe ser posterior a la de inicio'); return; }
-
-  const lapsos = DB.getLapsos();
-  if (lapsos.find(l => l.codigoLapso === codigo)) {
-    alert('Ya existe un lapso con ese código'); return;
-  }
-
-  // Si se marca como activo y ya hay un lapso activo, preguntar si desea reemplazarlo
-  const activo = estado === 'activo';
-  if (activo) {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const yaActivo = lapsos.find(l => l.activo && l.fechaInicio <= hoy && l.fechaFin >= hoy);
-    if (yaActivo) {
-      if (!confirm(`Ya existe un lapso activo (${yaActivo.codigoLapso}). ¿Desea marcar este como activo y mantener ambos? (Solo el seleccionado aparecerá como "activo" al inscribir)`)) return;
-    }
-  }
-
-  DB.saveLapso({
-    codigoLapso: codigo,
-    fechaInicio: inicio,
-    fechaFin:    fin,
-    descripcion: desc,
-    // Los atributos del ER: Descripcion de lapso, fecha de lapso (inicio/fin), Codigo de lapso
-    descripcionLapso: desc,  // alias explícito del ER
-    activo: activo
+function editarLapsoModal(b) {
+  document.getElementById('up-lapso-id').value     = b.getAttribute('data-id') || '';
+  document.getElementById('up-lapso-codigo').value = b.getAttribute('data-codigo') || '';
+  document.getElementById('up-lapso-desc').value   = b.getAttribute('data-desc') || '';
+  document.getElementById('up-lapso-inicio').value = b.getAttribute('data-inicio') || '';
+  document.getElementById('up-lapso-fin').value    = b.getAttribute('data-fin') || '';
+  document.getElementById('up-lapso-estado').value = b.getAttribute('data-estado') || 'Activo';
+}
+function filtrarTablaLapsos() {
+  const q = (document.getElementById('buscar-lapso')?.value || '').toLowerCase().trim();
+  document.querySelectorAll('#tbody-lapsos tr').forEach(tr => {
+    if (tr.cells.length <= 1) return;
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
-  limpiarLapso();
-  renderLapsos();
-  mostrarBannerActivo();
-  document.getElementById('tab-lista-link').click();
 }
-
-function limpiarLapso() {
-  ['l-codigo','l-inicio','l-fin','l-descripcion'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
-  document.getElementById('l-activo-si').checked = true;
-  document.getElementById('lapso-preview').style.display = 'none';
-}
-
-function toggleActivoLapso(codigo) {
-  const lapsos = DB.getLapsos();
-  const lapso  = lapsos.find(l => l.codigoLapso === codigo);
-  if (!lapso) return;
-  lapso.activo = !lapso.activo;
-  // Guardar todos (reemplazar la lista)
-  localStorage.setItem('lapsos', JSON.stringify(lapsos));
-  renderLapsos();
-  mostrarBannerActivo();
-  if (typeof toast === 'function') {
-    toast(lapso.activo ? 'Lapso activado' : 'Lapso desactivado', codigo, lapso.activo ? 'success' : 'warning');
-  }
-}
-
-function mostrarBannerActivo() {
-  if (typeof DB === 'undefined') return;
-  const hoy    = new Date().toISOString().slice(0, 10);
-  const activo = DB.getLapsos().find(l => l.activo && l.fechaInicio <= hoy && l.fechaFin >= hoy);
-  const banner = document.getElementById('banner-lapso-activo');
-  if (activo) {
-    document.getElementById('banner-codigo-activo').textContent = activo.codigoLapso;
-    document.getElementById('banner-fechas-activo').textContent = activo.fechaInicio + ' → ' + activo.fechaFin;
-    banner.style.display = 'flex';
-  } else {
-    banner.style.display = 'none';
-  }
-}
-
-function renderLapsos() {
-  if (typeof DB === 'undefined') return;
-  const lapsos = DB.getLapsos();
-  const grid   = document.getElementById('lapsos-grid');
-  document.getElementById('total-lapsos').textContent = lapsos.length + ' lapso' + (lapsos.length !== 1 ? 's' : '');
-  const hoy = new Date().toISOString().slice(0, 10);
-
-  if (!lapsos.length) {
-    grid.innerHTML = `<div class="col-12 text-center text-muted py-5 w-100">
-      <i class="mdi mdi-calendar-blank" style="font-size:3rem;opacity:.3"></i>
-      <p class="mt-2">No hay lapsos registrados aún</p></div>`;
-    return;
-  }
-
-  grid.innerHTML = lapsos.map(l => {
-    const enRango = l.fechaInicio <= hoy && l.fechaFin >= hoy;
-    const futuro  = l.fechaInicio > hoy;
-    const pasado  = l.fechaFin < hoy;
-
-    // Color y etiqueta por estado manual + fechas
-    let color, label;
-    if (!l.activo) {
-      color = '#9e9e9e'; label = 'Inactivo';
-    } else if (enRango) {
-      color = '#43a047'; label = 'Activo';
-    } else if (futuro) {
-      color = '#3f51b5'; label = 'Próximo';
-    } else {
-      color = '#ff7043'; label = 'Finalizado';
-    }
-
-    const inscritos = DB.getPlanillas().filter(p => p.lapso === l.codigoLapso && !p.egresado).length;
-
-    return `<div class="col-md-6 col-lg-4 mb-4 pl-0 pr-lg-3">
-      <div class="card mb-0 h-100 border-0 bg-white" style="border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.05);border-left:5px solid ${color} !important;">
-        <div class="card-body p-4">
-          <div class="d-flex justify-content-between align-items-start mb-3">
-            <h5 class="font-weight-bold mb-0 text-dark">${l.codigoLapso}</h5>
-            <span class="badge" style="background:${color};color:#fff;border-radius:6px;padding:6px 12px;font-size:.75rem;font-weight:bold;">${label}</span>
-          </div>
-          ${l.descripcion ? `<p class="text-muted mb-3" style="font-size:.85rem; line-height: 1.4;">${l.descripcion}</p>` : ''}
-          
-          <div class="bg-light p-2 rounded mb-3" style="font-size:.85rem;color:#444; border: 1px solid #eee;">
-            <div class="d-flex justify-content-between mb-1">
-              <span><i class="mdi mdi-calendar-start mr-1 text-primary"></i> Inicio:</span> <strong>${l.fechaInicio}</strong>
-            </div>
-            <div class="d-flex justify-content-between">
-              <span><i class="mdi mdi-calendar-end mr-1 text-danger"></i> Fin:</span> <strong>${l.fechaFin}</strong>
-            </div>
-          </div>
-          
-          <div class="mb-3 font-weight-bold" style="font-size:.9rem;color:#2c3e50">
-            <i class="mdi mdi-account-group mr-1 text-info"></i>${inscritos} inscritos activos
-          </div>
-
-          <!-- Toggle activo/inactivo y botones -->
-          <div class="mt-auto d-flex align-items-center justify-content-between flex-wrap" style="gap:8px">
-            <button class="btn btn-sm ${l.activo ? 'btn-success' : 'btn-outline-secondary'}"
-                    onclick="toggleActivoLapso('${l.codigoLapso}')"
-                    style="border-radius:6px;font-weight:bold;"
-                    title="${l.activo ? 'Marcar como inactivo' : 'Marcar como activo'}">
-              <i class="mdi mdi-${l.activo ? 'toggle-switch' : 'toggle-switch-off'} mr-1"></i>
-              ${l.activo ? 'Activo' : 'Inactivo'}
-            </button>
-            <div>
-              <a href="inscritos.php?lapso=${encodeURIComponent(l.codigoLapso)}"
-                 class="btn btn-sm btn-light border mr-1" style="border-radius:6px;" title="Ver inscritos">
-                <i class="mdi mdi-eye text-primary"></i>
-              </a>
-              <button class="btn btn-sm btn-light border" style="border-radius:6px;" title="Eliminar lapso"
-                      onclick="eliminarLapso('${l.codigoLapso}')">
-                <i class="mdi mdi-delete text-danger"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function eliminarLapso(codigo) {
-  if (!confirm('¿Eliminar el lapso ' + codigo + '?\nEsto no eliminará las planillas asociadas.')) return;
-  DB.deleteLapso(codigo);
-  renderLapsos();
-  mostrarBannerActivo();
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  if (typeof DB !== 'undefined') {
-    renderLapsos();
-    mostrarBannerActivo();
-  }
-  const tabLink = document.getElementById('tab-lista-link');
-  if(tabLink) {
-    tabLink.addEventListener('click', renderLapsos);
-  }
-});
 </script>

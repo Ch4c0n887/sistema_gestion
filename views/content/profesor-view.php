@@ -1,397 +1,684 @@
+<?php
+  if (!class_exists('mainModel')) {
+      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
+      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
+  }
+  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
+      class puenteSqlHelper extends mainModel {
+          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
+      }
+  }
+
+  $estados_act        = [];
+  $municipios_act     = [];
+  $parroquias_act     = [];
+  $especialidades_act = [];
+  $profesores_bd      = [];
+
+  if (class_exists('puenteSqlHelper')) {
+      $ins_hpr = new puenteSqlHelper();
+      try {
+          $cols = $ins_hpr->consultar("SHOW COLUMNS FROM profesor")->fetchAll(PDO::FETCH_COLUMN);
+          if (!in_array('edad', $cols))                $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN edad INT DEFAULT NULL AFTER fecha_nacimiento");
+          if (!in_array('id_estado', $cols))           $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN id_estado INT DEFAULT NULL AFTER correo_electronico");
+          if (!in_array('id_municipio', $cols))        $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN id_municipio INT DEFAULT NULL AFTER id_estado");
+          if (!in_array('id_parroquia', $cols))        $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN id_parroquia INT DEFAULT NULL AFTER id_municipio");
+          if (!in_array('codigo_especialidad', $cols)) $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN codigo_especialidad INT DEFAULT NULL AFTER id_parroquia");
+          if (!in_array('estado', $cols))              $ins_hpr->consultar("ALTER TABLE profesor ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
+      } catch (Throwable $e) {}
+
+      try {
+          $estados_act = $ins_hpr->consultar("SELECT id_estado, codigo_estado, nombre_estado FROM estado WHERE estado = 'Activo' ORDER BY nombre_estado ASC")->fetchAll(PDO::FETCH_ASSOC);
+      } catch (Throwable $e) {}
+
+      try {
+          $municipios_act = $ins_hpr->consultar("SELECT id_municipio, codigo_municipio, nombre_municipio, id_estado FROM municipio WHERE estado = 'Activo' ORDER BY nombre_municipio ASC")->fetchAll(PDO::FETCH_ASSOC);
+      } catch (Throwable $e) {}
+
+      try {
+          $parroquias_act = $ins_hpr->consultar("SELECT id_parroquia, codigo_parroquia, nombre_parroquia, id_municipio FROM parroquia WHERE estado = 'Activo' ORDER BY nombre_parroquia ASC")->fetchAll(PDO::FETCH_ASSOC);
+      } catch (Throwable $e) {}
+
+      try {
+          $especialidades_act = $ins_hpr->consultar("
+              SELECT e.*, ac.nombre_area_conocimiento
+              FROM especialidad e
+              LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
+              WHERE e.estado = 'Activo'
+              ORDER BY e.descripcion ASC
+          ")->fetchAll(PDO::FETCH_ASSOC);
+      } catch (Throwable $e) {}
+
+      try {
+          $profesores_bd = $ins_hpr->consultar("
+              SELECT p.*,
+                     est.nombre_estado,
+                     mun.nombre_municipio,
+                     par.nombre_parroquia,
+                     e.codigo AS cod_esp_txt, e.descripcion AS nombre_especialidad,
+                     ac.nombre_area_conocimiento,
+                     a.codigo AS cod_area_txt, a.nombre_area
+              FROM profesor p
+              LEFT JOIN estado est ON p.id_estado = est.id_estado
+              LEFT JOIN municipio mun ON p.id_municipio = mun.id_municipio
+              LEFT JOIN parroquia par ON p.id_parroquia = par.id_parroquia
+              LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
+              LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
+              LEFT JOIN area_de_formacion a ON p.codigo_area_formacion = a.codigo_area_formacion
+              ORDER BY p.apellidos ASC
+          ")->fetchAll(PDO::FETCH_ASSOC);
+      } catch (Throwable $e) {}
+  }
+?>
+
 <div class="main-panel w-100">
-  <div class="content-wrapper w-100 px-4 py-4" style="background-color: #FAF7EE; min-height: 100vh;">
+  <div class="content-wrapper w-100 px-4 py-4 dash-wrapper">
 
     <!-- HEADER -->
-    <div class="page-header d-flex justify-content-between align-items-center mb-4">
-      <div class="d-flex align-items-center">
-        <div style="background:linear-gradient(135deg,#283593,#3f51b5);border-radius:12px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;margin-right:16px;box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-          <i class="mdi mdi-account-tie" style="font-size:1.6rem;color:#fff"></i>
-        </div>
-        <div>
-          <h3 class="mb-0 font-weight-bold" style="color:#2c3e50">Gestión de Personal Docente</h3>
-          <p class="text-muted mb-0">Registro académico y visualización del personal activo en el sistema</p>
+    <div class="welcome-banner p-3 px-4 mb-4 shadow-sm">
+      <div class="d-flex align-items-center justify-content-between flex-wrap">
+        <div class="d-flex align-items-center">
+          <span class="welcome-icon mr-3 shadow-sm">
+            <i class="mdi mdi-account-tie"></i>
+          </span>
+          <div>
+            <h4 class="mb-0 font-weight-bold text-dark">Registro y Directorio de Profesores</h4>
+            <p class="text-muted mb-0 welcome-subtitle">Registre los datos personales del docente, su ubicación (Estado, Municipio, Parroquia) y su Especialidad</p>
+          </div>
         </div>
       </div>
     </div>
-    
-    <hr style="margin:14px 0 20px;border-color:#e3e5ef">
 
-    <!-- TABS -->
-    <ul class="nav nav-tabs nav-tabs-custom border-bottom-0 mb-0" id="profesoresTabs" role="tablist">
-      <li class="nav-item">
-        <a class="nav-link active font-weight-bold mr-2" id="tab-registro-link" data-toggle="tab" href="#tab-registro" role="tab" style="color:#283593;">
-          <i class="mdi mdi-account-plus mr-1"></i> Registro de Personal
-        </a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link text-muted font-weight-bold" id="tab-lista-link" data-toggle="tab" href="#tab-lista" role="tab">
-          <i class="mdi mdi-account-multiple mr-1"></i> Visualización Docente
-        </a>
-      </li>
-    </ul>
+    <div class="dash-card mb-4">
+      <div class="px-4 pt-2 dash-tabs-header">
+        <ul class="nav nav-tabs dash-tabs mb-0" id="profesoresTabs" role="tablist">
+          <li class="nav-item">
+            <a class="nav-link active font-weight-bold mr-2" id="tab-reg-prof-link" data-toggle="tab" href="#tab-registro" role="tab">
+              <i class="mdi mdi-account-plus mr-1"></i> Registrar Profesor + Especialidad
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link font-weight-bold" id="tab-lista-prof-link" data-toggle="tab" href="#tab-lista" role="tab">
+              <i class="mdi mdi-account-multiple mr-1"></i> Profesores Registrados
+            </a>
+          </li>
+        </ul>
+      </div>
 
-    <!-- Contenedor Principal de Pestañas -->
-    <div class="tab-content bg-white shadow-sm mb-4 p-4" style="border: 1px solid #dee2e6; border-top: none; border-radius: 0 12px 12px 12px;">
+      <div class="tab-content dash-tab-content">
 
-      <!-- TAB REGISTRO DE DOCENTE -->
-      <div class="tab-pane fade show active" id="tab-registro" role="tabpanel">
-        <div class="card border-0 shadow-none bg-transparent w-100">
-          <div class="card-body p-0">
-            <h5 class="text-dark font-weight-bold mb-1">Registro de Personal Docente</h5>
-            <p class="text-muted mb-4">Ingrese de forma exacta los datos académicos e institucionales[cite: 12]</p>
-
-            <form id="form-registrar-profesor" class="w-100">
-              <div class="row">
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Nombres</label>
-                  <input type="text" class="form-control bg-light" name="nombres" required style="border-radius:8px;">
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Apellidos</label>
-                  <input type="text" class="form-control bg-light" name="apellidos" required style="border-radius:8px;">
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Cédula de Identidad</label>
-                  <input type="text" class="form-control bg-light" name="cedula" required style="border-radius:8px;">
-                </div>
+        <!-- ===============================================================
+             PESTAÑA 1: REGISTRAR DATOS DEL PROFESOR + UBICACIÓN + ESPECIALIDAD
+             =============================================================== -->
+        <div class="tab-pane fade show active" id="tab-registro" role="tabpanel">
+          <form class="FormularioAjax dash-form w-100" action="<?php echo APP_URL; ?>router/requestProfesor.php" method="POST" data-form="save" autocomplete="off">
+            <input type="hidden" name="guardarProfesor" value="1">
+            
+            <!-- 1. Datos Personales -->
+            <div class="card dash-subcard shadow-none w-100 mb-4">
+              <div class="card-header dash-subcard-header d-flex justify-content-between align-items-center flex-wrap">
+                <h6 class="text-dark font-weight-bold mb-0">
+                  <i class="mdi mdi-card-account-details-outline text-warning mr-2"></i>1. Datos Personales del Profesor
+                </h6>
+                <span class="badge dash-badge-pill">Expediente Docente</span>
               </div>
-
-              <div class="row">
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Fecha de Nacimiento</label>
-                  <input type="date" class="form-control bg-light" name="fecha_nacimiento" required style="border-radius:8px;">
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Sexo</label>
-                  <select class="form-control bg-light" name="sexo" style="border-radius:8px;">
-                    <option value="M">Masculino</option>
-                    <option value="F">Femenino</option>
-                  </select>
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Lugar de Nacimiento</label>
-                  <input type="text" class="form-control bg-light" name="lugar_nacimiento" style="border-radius:8px;">
-                </div>
-              </div>
-
-              <div class="row">
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Teléfono de Contacto</label>
-                  <input type="text" class="form-control bg-light" name="telefono" style="border-radius:8px;">
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Correo Electrónico</label>
-                  <input type="email" class="form-control bg-light" name="correo" style="border-radius:8px;">
-                </div>
-                <div class="col-md-4 form-group mb-3">
-                  <label class="text-secondary font-weight-bold">Dirección de Habitación</label>
-                  <input type="text" class="form-control bg-light" name="direccion" style="border-radius:8px;">
-                </div>
-              </div>
-
-              <hr class="my-4" style="border-color:#edf2f9">
-
-              <!-- SECCIÓN ACADÉMICA: Especialidad y Área de Formación pobladas desde DB -->
-              <div class="row">
-
-                <!-- ESPECIALIDAD -->
-                <div class="col-md-6 form-group mb-4">
-                  <label class="text-dark font-weight-bold">
-                    Especialidad
-                    <a href="especialidad.php" class="ml-2" style="font-size:.78rem;font-weight:400" title="Gestionar especialidades">
-                      <i class="mdi mdi-cog-outline"></i> Gestionar
-                    </a>
-                  </label>
-                  <select class="form-control bg-light" name="especialidad" id="combo-especialidades" style="border-radius:8px;" required>
-                    <option value="">— Seleccione Especialidad —</option>
-                  </select>
-                  <div id="aviso-sin-especialidades" style="display:none; margin-top:8px;">
-                    <small class="text-warning">
-                      <i class="mdi mdi-alert-outline mr-1"></i> No hay especialidades registradas.
-                      <a href="especialidades" class="text-primary font-weight-bold">Registre una primero</a>.
-                    </small>
-                  </div>
-                </div>
-
-                <!-- ÁREA DE FORMACIÓN -->
-                <div class="col-md-6 form-group mb-4">
-                  <label class="text-dark font-weight-bold">
-                    Área de Formación
-                    <a href="area_formacion.php" class="ml-2" style="font-size:.78rem;font-weight:400" title="Gestionar áreas de formación">
-                      <i class="mdi mdi-cog-outline"></i> Gestionar
-                    </a>
-                  </label>
-                  <select class="form-control bg-light" name="area_formacion" id="combo-areas" style="border-radius:8px;" required>
-                    <option value="">— Seleccione Área de Formación —</option>
-                  </select>
-                  <div id="aviso-sin-areas" style="display:none; margin-top:8px;">
-                    <small class="text-warning">
-                      <i class="mdi mdi-alert-outline mr-1"></i> No hay Áreas de Formación vinculadas a cursos.
-                      <a href="area" class="text-primary font-weight-bold">Registre un área primero</a>.
-                    </small>
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- Vista previa selección académica -->
-              <div id="preview-academico" class="w-100" style="display:none;background:#f0f4ff;border:1px solid #c5cae9;border-radius:10px;padding:14px 18px;margin-bottom:20px">
-                <p class="mb-2" style="font-weight:600;color:#283593"><i class="mdi mdi-eye mr-1"></i>Asignación Académica[cite: 12]</p>
+              <div class="card-body">
                 <div class="row">
-                  <div class="col-md-6 mb-2 mb-md-0">
-                    <small class="text-muted">Especialidad</small><br>
-                    <strong id="prev-especialidad" style="color:#2c3e50">—</strong>
+                  <div class="col-md-3 form-group">
+                    <label class="text-dark font-weight-bold">Cédula <span class="text-gold">*</span></label>
+                    <input type="text" class="form-control dash-input" name="cedula" maxlength="15" inputmode="numeric" pattern="[0-9]{6,15}" required placeholder="Ej: 15432987">
                   </div>
-                  <div class="col-md-6">
-                    <small class="text-muted">Área de Formación / (Curso)</small><br>
-                    <strong id="prev-area" style="color:#2c3e50">—</strong>
+                  <div class="col-md-4 form-group">
+                    <label class="text-dark font-weight-bold">Nombres <span class="text-gold">*</span></label>
+                    <input type="text" class="form-control dash-input" name="nombres" maxlength="50" required placeholder="Nombres del docente">
+                  </div>
+                  <div class="col-md-5 form-group">
+                    <label class="text-dark font-weight-bold">Apellidos <span class="text-gold">*</span></label>
+                    <input type="text" class="form-control dash-input" name="apellidos" maxlength="50" required placeholder="Apellidos del docente">
+                  </div>
+
+                  <div class="col-md-3 form-group">
+                    <label class="text-dark font-weight-bold">Fecha Nacimiento <span class="text-gold">*</span></label>
+                    <input type="date" class="form-control dash-input" name="fecha_nacimiento" onchange="calcularEdadDocente(this.value, 'prof-edad')" oninput="calcularEdadDocente(this.value, 'prof-edad')" required>
+                  </div>
+                  <div class="col-md-2 form-group">
+                    <label class="text-dark font-weight-bold">Edad (Auto)</label>
+                    <input type="number" class="form-control dash-input" name="edad" id="prof-edad" readonly placeholder="Años">
+                  </div>
+                  <div class="col-md-3 form-group">
+                    <label class="text-dark font-weight-bold">Sexo <span class="text-gold">*</span></label>
+                    <select class="form-control dash-input" name="sexo">
+                      <option value="M">Masculino</option>
+                      <option value="F">Femenino</option>
+                    </select>
+                  </div>
+
+                  <div class="col-md-4 form-group mb-md-0">
+                    <label class="text-dark font-weight-bold">Teléfono</label>
+                    <input type="tel" class="form-control dash-input" name="telefono" maxlength="15" inputmode="numeric" pattern="[0-9]{7,15}" placeholder="04140000000">
+                  </div>
+                  <div class="col-md-8 form-group mb-0">
+                    <label class="text-dark font-weight-bold">Correo Electrónico</label>
+                    <input type="email" class="form-control dash-input" name="correo" maxlength="80" placeholder="docente@correo.com">
                   </div>
                 </div>
               </div>
+            </div>
 
-              <div class="d-flex justify-content-end mt-3">
-                <button type="submit" class="btn btn-success px-5 py-2 font-weight-bold" style="border-radius:8px;">Guardar Registro de Profesor</button>
+            <!-- 2. Ubicación Geográfica (Estado, Municipio, Parroquia y Dirección) -->
+            <div class="card dash-subcard shadow-none w-100 mb-4">
+              <div class="card-header dash-subcard-header">
+                <h6 class="text-dark font-weight-bold mb-0">
+                  <i class="mdi mdi-map-marker-radius text-warning mr-2"></i>2. Ubicación Geográfica y Dirección de Habitación
+                </h6>
               </div>
-            </form>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB VISUALIZACIÓN DOCENTE -->
-      <div class="tab-pane fade" id="tab-lista" role="tabpanel">
-        <div class="card border-0 shadow-none bg-transparent w-100">
-          <div class="card-body p-0">
-            <h5 class="text-dark font-weight-bold mb-1">Visualización del Personal Docente</h5>
-            <p class="text-muted mb-4">Personal docente activo categorizado por su respectivo curso dictado[cite: 11]</p>
-
-            <div class="d-flex align-items-center justify-content-between mb-3">
-              <h6 class="font-weight-bold mb-0" style="color:#2c3e50">
-                <i class="mdi mdi-account-multiple mr-2 text-primary"></i>Directorio de Profesores
-              </h6>
-              <span id="total-profesores" class="badge badge-primary" style="border-radius:20px;padding:6px 14px;font-size:.85rem">0 profesores[cite: 11]</span>
-            </div>
-
-            <div class="table-responsive w-100" style="border-radius:8px; overflow:hidden; border: 1px solid #e3e5ef;">
-              <table class="table table-hover table-bordered align-middle w-100 mb-0" id="tabla-profesores">
-                <thead class="bg-light">
-                  <tr>
-                    <th class="font-weight-bold">Cédula</th>
-                    <th class="font-weight-bold">Nombres y Apellidos</th>
-                    <th class="font-weight-bold">Especialidad</th>
-                    <th class="font-weight-bold">Curso / Área</th>
-                    <th class="font-weight-bold">Correo</th>
-                    <th class="font-weight-bold">Teléfono</th>
-                    <th class="text-center font-weight-bold">Acción</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-profesores" class="bg-white">
-                  <tr>
-                    <td colspan="7" class="text-center text-muted py-5">
-                      <i class="mdi mdi-account-outline" style="font-size:2rem; opacity:0.5;"></i><br>
-                      Sin profesores registrados[cite: 11]
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    </div><!-- /tab-content -->
-  </div><!-- /content-wrapper -->
+              <div class="card-body">
+                <div class="row">
+<!-- SECCIÓN: LUGAR DE NACIMIENTO (Estado, Municipio y Parroquia) -->
+<div class="col-md-12 mt-2 mb-2">
+  <h6 class="text-dark font-weight-bold border-bottom pb-2">
+    <i class="mdi mdi-map-marker-radius text-warning mr-1"></i>Lugar de Nacimiento
+  </h6>
 </div>
 
-<!-- INICIO DEL SCRIPT ORIGINAL -->
+<div class="col-md-4 form-group">
+  <label class="font-weight-bold text-dark">Estado de Nacimiento <span class="text-gold">*</span></label>
+  <select class="form-control dash-input" name="id_estado" id="prof-estado" required onchange="filtrarMunicipiosProfesor()">
+    <option value="">Seleccione Estado...</option>
+    <?php foreach ($estados_act as $est): ?>
+      <option value="<?php echo $est['id_estado']; ?>" data-nombre="<?php echo htmlspecialchars($est['nombre_estado'], ENT_QUOTES, 'UTF-8'); ?>">
+        <?php echo htmlspecialchars($est['nombre_estado'], ENT_QUOTES, 'UTF-8'); ?>
+      </option>
+    <?php endforeach; ?>
+  </select>
+</div>
+
+<div class="col-md-4 form-group">
+  <label class="font-weight-bold text-dark">Municipio de Nacimiento <span class="text-gold">*</span></label>
+  <select class="form-control dash-input" name="id_municipio" id="prof-municipio" required disabled onchange="filtrarParroquiasProfesor()">
+    <option value="">Seleccione primero Estado...</option>
+    <?php foreach ($municipios_act as $mun): ?>
+      <option value="<?php echo $mun['id_municipio']; ?>" data-estado="<?php echo $mun['id_estado']; ?>" data-nombre="<?php echo htmlspecialchars($mun['nombre_municipio'], ENT_QUOTES, 'UTF-8'); ?>" style="display:none;">
+        <?php echo htmlspecialchars($mun['nombre_municipio'], ENT_QUOTES, 'UTF-8'); ?>
+      </option>
+    <?php endforeach; ?>
+  </select>
+</div>
+
+<div class="col-md-4 form-group">
+  <label class="font-weight-bold text-dark">Parroquia de Nacimiento <span class="text-gold">*</span></label>
+  <select class="form-control dash-input" name="id_parroquia" id="prof-parroquia" required disabled onchange="actualizarTextoLugarNacimientoProfesor()">
+    <option value="">Seleccione primero Municipio...</option>
+    <?php foreach ($parroquias_act as $par): ?>
+      <option value="<?php echo $par['id_parroquia']; ?>" data-municipio="<?php echo $par['id_municipio']; ?>" data-nombre="<?php echo htmlspecialchars($par['nombre_parroquia'], ENT_QUOTES, 'UTF-8'); ?>" style="display:none;">
+        <?php echo htmlspecialchars($par['nombre_parroquia'], ENT_QUOTES, 'UTF-8'); ?>
+      </option>
+    <?php endforeach; ?>
+  </select>
+  <input type="hidden" name="lugar_nacimiento" id="prof-lugar-nacimiento" value="">
+</div>
+
+<!-- DIRECCIÓN DE HABITACIÓN COMO INPUT -->
+<div class="col-md-12 form-group">
+  <label class="font-weight-bold text-dark">Dirección de Habitación <span class="text-gold">*</span></label>
+  <input type="text" class="form-control dash-input" name="direccion_habitacion" id="prof-direccion" required placeholder="Ej: Av. Libertador, Urb. El Pilar, Casa N° 15">
+</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Especialidad del Profesor -->
+            <div class="card dash-subcard shadow-none w-100 mb-4">
+              <div class="card-header dash-subcard-header">
+                <h6 class="text-dark font-weight-bold mb-0">
+                  <i class="mdi mdi-certificate text-warning mr-2"></i>3. Especialidad Académica del Profesor
+                </h6>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-md-12 form-group mb-0">
+                    <label class="text-dark font-weight-bold">
+                      Especialidad del Profesor <span class="text-gold">*</span>
+                      <a href="<?php echo APP_URL; ?>especialidades" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar Especialidades</a>
+                    </label>
+                    <select class="form-control dash-input" name="codigo_especialidad" required>
+                      <option value="">— Seleccione la Especialidad del Profesor —</option>
+                      <?php foreach ($especialidades_act as $esp): ?>
+                        <option value="<?php echo $esp['codigo_especialidad']; ?>">
+                          <?php echo htmlspecialchars($esp['descripcion'] . ($esp['nombre_area_conocimiento'] ? ' — Área de Conocimiento: ' . $esp['nombre_area_conocimiento'] : ''), ENT_QUOTES, 'UTF-8'); ?>
+                        </option>
+                      <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted d-block mt-1">
+                      Registre la especialidad del docente. Las Áreas de Formación se administran desde el menú Formaciones.
+                    </small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-start">
+              <button type="submit" class="btn btn-dash-primary px-4 mr-3">
+                <i class="mdi mdi-content-save mr-1"></i>Guardar Profesor con Especialidad
+              </button>
+              <button type="reset" class="btn btn-dash-light px-4" onclick="resetearUbicacionProfesor()">
+                <i class="mdi mdi-refresh mr-1"></i>Limpiar
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ===============================================================
+             PESTAÑA 2: VISUALIZACIÓN DE PROFESORES REGISTRADOS
+             =============================================================== -->
+        <div class="tab-pane fade" id="tab-lista" role="tabpanel">
+          <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap">
+            <div>
+              <h5 class="text-dark font-weight-bold mb-1">Directorio de Profesores Registrados</h5>
+              <p class="text-muted mb-0">Visualice y gestione los datos personales, ubicación geográfica y especialidad de cada profesor</p>
+            </div>
+            <span class="badge dash-badge-pill"><?php echo count($profesores_bd); ?> profesores</span>
+          </div>
+
+          <div class="mb-4">
+            <div class="search-box-dash">
+              <i class="mdi mdi-magnify"></i>
+              <input type="text" class="form-control" id="buscar-profesor" placeholder="Buscar profesor por cédula, nombre, especialidad o ubicación..." oninput="filtrarProfesoresTabla()">
+            </div>
+          </div>
+
+          <div class="table-responsive w-100">
+            <table class="table table-hover table-bordered dash-table align-middle w-100 mb-0">
+              <thead>
+                <tr>
+                  <th>Cédula</th>
+                  <th>Nombres y Apellidos</th>
+                  <th>Especialidad</th>
+                  <th>Estado / Municipio / Parroquia</th>
+                  <th>Teléfono / Correo</th>
+                  <th class="text-center">Estado</th>
+                  <th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-profesores">
+                <?php if (!empty($profesores_bd)): ?>
+                  <?php foreach ($profesores_bd as $p):
+                    $esAct    = (($p['estado'] ?? 'Activo') === 'Activo');
+                    $cedP     = htmlspecialchars($p['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $nomP     = htmlspecialchars($p['nombre_profesor'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $apeP     = htmlspecialchars($p['apellidos'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $espP     = htmlspecialchars($p['nombre_especialidad'] ?? 'Sin especialidad', ENT_QUOTES, 'UTF-8');
+                    $aconP    = htmlspecialchars($p['nombre_area_conocimiento'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $estGeo   = htmlspecialchars($p['nombre_estado'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $munGeo   = htmlspecialchars($p['nombre_municipio'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $parGeo   = htmlspecialchars($p['nombre_parroquia'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $ubicTxt  = ($p['nombre_estado'] || $p['nombre_municipio'] || $p['nombre_parroquia'])
+                                ? ($estGeo . ' / ' . $munGeo . ' / ' . $parGeo)
+                                : 'No especificada';
+                    $dirP     = htmlspecialchars($p['direccion_habitacion'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $fnacP    = htmlspecialchars($p['fecha_nacimiento'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $edadP    = htmlspecialchars((string)($p['edad'] ?? '—'), ENT_QUOTES, 'UTF-8');
+                    $sexoP    = (($p['sexo'] ?? 'M') === 'F') ? 'Femenino' : 'Masculino';
+                    $lnacP    = htmlspecialchars($p['lugar_nacimiento'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $corP     = htmlspecialchars($p['correo_electronico'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $telP     = htmlspecialchars($p['telefono'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $estP     = htmlspecialchars($p['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
+                  ?>
+                    <tr>
+                      <td class="font-weight-bold text-dark"><?php echo $cedP; ?></td>
+                      <td class="font-weight-bold text-dark"><?php echo $nomP . ' ' . $apeP; ?></td>
+                      <td>
+                        <span class="badge badge-light text-dark border font-weight-bold"><?php echo $espP; ?></span>
+                        <?php if (!empty($p['nombre_area_conocimiento'])): ?>
+                          <br><small class="text-muted"><?php echo $aconP; ?></small>
+                        <?php endif; ?>
+                      </td>
+                      <td>
+                        <small class="text-dark font-weight-bold"><?php echo $ubicTxt; ?></small>
+                        <?php if (!empty($p['direccion_habitacion'])): ?>
+                          <br><small class="text-muted"><?php echo $dirP; ?></small>
+                        <?php endif; ?>
+                      </td>
+                      <td>
+                        <?php echo $telP; ?>
+                        <br><small class="text-muted"><?php echo $corP; ?></small>
+                      </td>
+                      <td class="text-center"><span class="badge <?php echo $esAct ? 'bg-success' : 'bg-secondary'; ?> text-white px-2 py-1"><?php echo $estP; ?></span></td>
+                      <td class="text-center">
+                        <div class="acciones-grupo">
+                          <button type="button" class="btn btn-accion-ver"
+                                  data-cedula="<?php echo $cedP; ?>"
+                                  data-nombres="<?php echo $nomP; ?>"
+                                  data-apellidos="<?php echo $apeP; ?>"
+                                  data-fnac="<?php echo $fnacP; ?>"
+                                  data-edad="<?php echo $edadP; ?>"
+                                  data-sexo="<?php echo $sexoP; ?>"
+                                  data-lnac="<?php echo $lnacP; ?>"
+                                  data-esp="<?php echo $espP; ?>"
+                                  data-acon="<?php echo $aconP; ?>"
+                                  data-ubicacion="<?php echo $ubicTxt; ?>"
+                                  data-direccion="<?php echo $dirP; ?>"
+                                  data-correo="<?php echo $corP; ?>"
+                                  data-tel="<?php echo $telP; ?>"
+                                  data-estado="<?php echo $estP; ?>"
+                                  data-toggle="modal" data-target="#ModalConsultaProfesor"
+                                  onclick="verProfesorModal(this)" title="Visualizar"><i class="mdi mdi-eye"></i></button>
+                          <button type="button" class="btn btn-accion-editar"
+                                  data-cedula="<?php echo $cedP; ?>"
+                                  data-nombres="<?php echo $nomP; ?>"
+                                  data-apellidos="<?php echo $apeP; ?>"
+                                  data-espid="<?php echo (int)($p['codigo_especialidad'] ?? 0); ?>"
+                                  data-estadoid="<?php echo (int)($p['id_estado'] ?? 0); ?>"
+                                  data-municipioid="<?php echo (int)($p['id_municipio'] ?? 0); ?>"
+                                  data-parroquiaid="<?php echo (int)($p['id_parroquia'] ?? 0); ?>"
+                                  data-direccion="<?php echo htmlspecialchars($p['direccion_habitacion'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                  data-correo="<?php echo htmlspecialchars($p['correo_electronico'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                  data-tel="<?php echo htmlspecialchars($p['telefono'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                  data-estado="<?php echo $estP; ?>"
+                                  data-toggle="modal" data-target="#ModalModificarProfesor"
+                                  onclick="editarProfesorModal(this)" title="Modificar"><i class="mdi mdi-pencil"></i></button>
+                          <form class="FormularioAjax d-inline" action="<?php echo APP_URL; ?>router/requestProfesor.php" method="POST" data-form="update">
+                            <input type="hidden" name="cambiarEstadoProfesor" value="1">
+                            <input type="hidden" name="cedula_status" value="<?php echo $cedP; ?>">
+                            <input type="hidden" name="estado_actual" value="<?php echo $estP; ?>">
+                            <button type="submit" class="btn btn-accion-estado <?php echo $esAct ? 'btn-accion-activo' : 'btn-accion-inactivo'; ?>" title="Activar / Desactivar">
+                              <i class="mdi mdi-<?php echo $esAct ? 'toggle-switch' : 'toggle-switch-off'; ?>"></i>
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                <?php else: ?>
+                  <tr><td colspan="7" class="text-center text-muted py-5">Sin profesores registrados</td></tr>
+                <?php endif; ?>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Consulta Profesor -->
+<div class="modal fade dash-modal" id="ModalConsultaProfesor" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="mdi mdi-eye text-warning mr-1"></i> Expediente del Profesor</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row mb-3">
+          <div class="col-md-4"><strong>Cédula:</strong> <br><span id="cp-cedula" class="text-dark font-weight-bold"></span></div>
+          <div class="col-md-4"><strong>Nombres:</strong> <br><span id="cp-nombres" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Apellidos:</strong> <br><span id="cp-apellidos" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-3"><strong>Fecha Nac.:</strong> <br><span id="cp-fnac" class="text-muted"></span></div>
+          <div class="col-md-2"><strong>Edad:</strong> <br><span id="cp-edad" class="text-muted"></span></div>
+          <div class="col-md-3"><strong>Sexo:</strong> <br><span id="cp-sexo" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Lugar Nac.:</strong> <br><span id="cp-lnac" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-4"><strong>Teléfono:</strong> <br><span id="cp-telefono" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Correo:</strong> <br><span id="cp-correo" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Estado del Docente:</strong> <br><span id="cp-estado" class="text-muted"></span></div>
+        </div>
+        <hr class="dash-divider">
+        <div class="row mb-3">
+          <div class="col-md-6"><strong>Estado / Municipio / Parroquia:</strong> <br><span id="cp-ubicacion" class="text-dark font-weight-bold"></span></div>
+          <div class="col-md-6"><strong>Dirección de Habitación:</strong> <br><span id="cp-direccion" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-0">
+          <div class="col-md-6"><strong>Especialidad Registrada:</strong> <br><span id="cp-especialidad" class="text-success font-weight-bold"></span></div>
+          <div class="col-md-6"><strong>Área de Conocimiento:</strong> <br><span id="cp-acon" class="text-dark font-weight-bold"></span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Modificar Profesor -->
+<div class="modal fade dash-modal" id="ModalModificarProfesor" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="mdi mdi-pencil text-warning mr-1"></i> Modificar Datos del Profesor</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <form class="FormularioAjax dash-form" action="<?php echo APP_URL; ?>router/requestProfesor.php" method="POST" data-form="update">
+        <div class="modal-body">
+          <input type="hidden" name="actualizarProfesor" value="1">
+          <input type="hidden" name="cedula_up" id="up-prof-cedula">
+          <input type="hidden" name="lugar_nacimiento_up" id="up-prof-lugar-nacimiento">
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label class="font-weight-bold text-dark">Nombres <span class="text-gold">*</span></label>
+              <input type="text" class="form-control dash-input" name="nombres_up" id="up-prof-nombres" maxlength="50" required>
+            </div>
+            <div class="col-md-6 form-group">
+              <label class="font-weight-bold text-dark">Apellidos <span class="text-gold">*</span></label>
+              <input type="text" class="form-control dash-input" name="apellidos_up" id="up-prof-apellidos" maxlength="50" required>
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Teléfono</label>
+              <input type="tel" class="form-control dash-input" name="telefono_up" id="up-prof-telefono" maxlength="15" inputmode="numeric" pattern="[0-9]{7,15}">
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Correo Electrónico</label>
+              <input type="email" class="form-control dash-input" name="correo_up" id="up-prof-correo" maxlength="80">
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Especialidad <span class="text-gold">*</span></label>
+              <select class="form-control dash-input" name="especialidad_up" id="up-prof-esp" required>
+                <?php foreach ($especialidades_act as$esp): ?>
+                  <option value="<?php echo $esp['codigo_especialidad']; ?>"><?php echo htmlspecialchars($esp['descripcion'], ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Estado <span class="text-gold">*</span></label>
+              <select class="form-control dash-input" name="id_estado_up" id="up-prof-estado-geo" onchange="filtrarMunicipiosProfesor('up-prof-estado-geo', 'up-prof-municipio-geo', 'up-prof-parroquia-geo')" required>
+                <option value="">— Seleccione Estado —</option>
+                <?php foreach ($estados_act as$est): ?>
+                  <option value="<?php echo $est['id_estado']; ?>"><?php echo htmlspecialchars($est['nombre_estado'], ENT_QUOTES, 'UTF-8'); ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Municipio <span class="text-gold">*</span></label>
+              <select class="form-control dash-input" name="id_municipio_up" id="up-prof-municipio-geo" onchange="filtrarParroquiasProfesor('up-prof-municipio-geo', 'up-prof-parroquia-geo')" required>
+                <option value="">— Seleccione Municipio —</option>
+              </select>
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Parroquia <span class="text-gold">*</span></label>
+              <select class="form-control dash-input" name="id_parroquia_up" id="up-prof-parroquia-geo" onchange="actualizarTextoLugarNacimientoProfesor('up-prof-lugar-nacimiento', 'up-prof-estado-geo', 'up-prof-municipio-geo', 'up-prof-parroquia-geo')" required>
+                <option value="">— Seleccione Parroquia —</option>
+              </select>
+            </div>
+
+            <div class="col-md-8 form-group mb-0">
+              <label class="font-weight-bold text-dark">Dirección de Habitación</label>
+              <input type="text" class="form-control dash-input" name="direccion_up" id="up-prof-direccion" maxlength="150" required>
+            </div>
+            <div class="col-md-4 form-group mb-0">
+              <label class="font-weight-bold text-dark">Estado</label>
+              <select class="form-control dash-input" name="estado_up" id="up-prof-estado">
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-dash-primary"><i class="mdi mdi-content-save mr-1"></i> Guardar Cambios</button>
+          <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
-// =====================================================================
-// DB helpers para especialidades, cursos y áreas[cite: 12]
-// =====================================================================
-function getEspecialidadesDB() { return JSON.parse(localStorage.getItem('especialidades') || '[]'); }
-function getCursosDB()         { return JSON.parse(localStorage.getItem('af_cursos')       || '[]'); }
-function getAreasDB()          { return JSON.parse(localStorage.getItem('af_areas')        || '[]'); }
-function getProfesoresDB()     { return JSON.parse(localStorage.getItem('profesores_db')   || '[]'); }
-function saveProfesoresDB(d)   { localStorage.setItem('profesores_db', JSON.stringify(d)); }
+const municipiosProfGlob = <?php echo json_encode($municipios_act, JSON_UNESCAPED_UNICODE); ?>;
+const parroquiasProfGlob = <?php echo json_encode($parroquias_act, JSON_UNESCAPED_UNICODE); ?>;
 
-// =====================================================================
-// Poblar combos desde DB[cite: 12]
-// =====================================================================
-function poblarEspecialidades() {
-  const sel  = document.getElementById('combo-especialidades');
-  const aviso= document.getElementById('aviso-sin-especialidades');
-  const esps = getEspecialidadesDB();
-  sel.innerHTML = '<option value="">— Seleccione Especialidad —</option>';
-  if (!esps.length) {
-    aviso.style.display = 'block';
-    sel.disabled = false; // mantener funcional pero vacío
+function calcularEdadDocente(fechaStr, inputId) {
+  const el = document.getElementById(inputId);
+  if (!el || !fechaStr) return;
+  const hoy = new Date();
+  const p = fechaStr.split('-');
+  let edad = hoy.getFullYear() - parseInt(p[0], 10);
+  const m = hoy.getMonth() - (parseInt(p[1], 10) - 1);
+  if (m < 0 || (m === 0 && hoy.getDate() < parseInt(p[2], 10))) edad--;
+  el.value = edad >= 0 ? edad : 0;
+}
+
+function filtrarMunicipiosProfesor(idEstSel = 'prof-estado', idMunSel = 'prof-municipio', idParSel = 'prof-parroquia', munPreseleccionado = null, parPreseleccionada = null) {
+  const selEst = document.getElementById(idEstSel);
+  const selMun = document.getElementById(idMunSel);
+  const selPar = document.getElementById(idParSel);
+  if (!selEst || !selMun || !selPar) return;
+  const estId = selEst.value;
+
+  selMun.innerHTML = '<option value="">— Seleccione Municipio —</option>';
+  selPar.innerHTML = '<option value="">— Seleccione Parroquia —</option>';
+  selPar.disabled  = true;
+
+  if (!estId) {
+    selMun.disabled = true;
+    actualizarTextoLugarNacimientoProfesor(idEstSel === 'prof-estado' ? 'prof-lugar-nacimiento' : 'up-prof-lugar-nacimiento', idEstSel, idMunSel, idParSel);
     return;
   }
-  aviso.style.display = 'none';
-  esps.forEach(e => {
+
+  const filtrados = municipiosProfGlob.filter(m => String(m.id_estado) === String(estId));
+  filtrados.forEach(m => {
     const op = document.createElement('option');
-    op.value       = e.codigo;
-    op.textContent = e.descripcion + (e.area ? ' (' + e.area + ')' : '');
-    sel.appendChild(op);
-  });
-}
-
-function poblarAreas() {
-  const sel   = document.getElementById('combo-areas');
-  const aviso = document.getElementById('aviso-sin-areas');
-  const hoy   = new Date().toISOString().slice(0, 10);
-  
-  let lapsosActivos = [];
-  if (typeof DB !== 'undefined') {
-    lapsosActivos = DB.getLapsos()
-      .filter(l => l.activo && l.fechaInicio <= hoy && l.fechaFin >= hoy)
-      .map(l => l.codigoLapso);
-  }
-
-  const cursos = getCursosDB();
-  const areas  = getAreasDB();
-
-  // Validamos que el curso contenedor del área posea un lapso activo
-  const areasFinales = areas.filter(a => {
-      const cursoAsociado = cursos.find(c => c.codigo === a.cursoCod);
-      if (!cursoAsociado) return false;
-      // Si no hay sistema de lapsos configurado, pasa por default. Si lo hay, filtramos.
-      if (lapsosActivos.length === 0) return true;
-      return !cursoAsociado.lapso || lapsosActivos.includes(cursoAsociado.lapso);
+    op.value = m.id_municipio;
+    op.textContent = m.nombre_municipio;
+    if (munPreseleccionado && String(m.id_municipio) === String(munPreseleccionado)) {
+      op.selected = true;
+    }
+    selMun.appendChild(op);
   });
 
-  sel.innerHTML = '<option value="">— Seleccione Área de Formación —</option>';
-  if (!areasFinales.length) {
-    aviso.style.display = 'block';
-  } else {
-    aviso.style.display = 'none';
-    areasFinales.forEach(a => {
-      const cursoAsociado = cursos.find(c => c.codigo === a.cursoCod);
-      const op = document.createElement('option');
-      op.value       = a.codigo;
-      op.textContent = 'Área: ' + a.codigo + ' › (Curso: ' + (cursoAsociado ? cursoAsociado.nombre : 'S/C') + ')';
-      sel.appendChild(op);
-    });
+  selMun.disabled = false;
+
+  if (munPreseleccionado) {
+    filtrarParroquiasProfesor(idMunSel, idParSel, parPreseleccionada);
   }
+  actualizarTextoLugarNacimientoProfesor(idEstSel === 'prof-estado' ? 'prof-lugar-nacimiento' : 'up-prof-lugar-nacimiento', idEstSel, idMunSel, idParSel);
 }
 
-// =====================================================================
-// Vista previa selección académica[cite: 12]
-// =====================================================================
-function actualizarPreviewAcademico() {
-  const espSel   = document.getElementById('combo-especialidades');
-  const areaSel  = document.getElementById('combo-areas');
-  const prev     = document.getElementById('preview-academico');
-  const espTxt   = espSel.options[espSel.selectedIndex]?.text || '—';
-  const areaTxt  = areaSel.options[areaSel.selectedIndex]?.text || '—';
-  if (espSel.value || areaSel.value) {
-    prev.style.display = 'block';
-    document.getElementById('prev-especialidad').textContent = espSel.value ? espTxt : '—';
-    document.getElementById('prev-area').textContent         = areaSel.value ? areaTxt : '—';
-  } else {
-    prev.style.display = 'none';
-  }
-}
+function filtrarParroquiasProfesor(idMunSel = 'prof-municipio', idParSel = 'prof-parroquia', parPreseleccionada = null) {
+  const selMun = document.getElementById(idMunSel);
+  const selPar = document.getElementById(idParSel);
+  if (!selMun || !selPar) return;
+  const munId = selMun.value;
 
-// =====================================================================
-// Guardar profesor[cite: 12]
-// =====================================================================
-document.getElementById('form-registrar-profesor').addEventListener('submit', function(e) {
-  e.preventDefault();
-  const form     = this;
-  const nombres  = form.nombres.value.trim();
-  const apellidos= form.apellidos.value.trim();
-  const cedula   = form.cedula.value.trim();
-  const espSel   = document.getElementById('combo-especialidades');
-  const areaSel  = document.getElementById('combo-areas');
+  selPar.innerHTML = '<option value="">— Seleccione Parroquia —</option>';
 
-  if (!nombres || !apellidos || !cedula) {
-    alert('Nombres, apellidos y cédula son obligatorios'); return;
-  }
-
-  const profs = getProfesoresDB();
-  if (profs.find(p => p.cedula === cedula)) {
-    alert('Ya existe un profesor registrado con esa cédula'); return;
-  }
-
-  const espTxt  = espSel.options[espSel.selectedIndex]?.text || espSel.value;
-  const areaTxt = areaSel.options[areaSel.selectedIndex]?.text || areaSel.value;
-
-  profs.push({
-    id:             'PROF-' + Date.now(),
-    nombres,
-    apellidos,
-    cedula,
-    fechaNacimiento: form.fecha_nacimiento.value,
-    sexo:            form.sexo.value,
-    lugarNacimiento: form.lugar_nacimiento.value,
-    telefono:        form.telefono.value,
-    correo:          form.correo.value,
-    direccion:       form.direccion.value,
-    especialidadCod: espSel.value,
-    especialidad:    espTxt,
-    areaCod:         areaSel.value, // Clave foránea como pide el diagrama
-    area:            areaTxt
-  });
-  saveProfesoresDB(profs);
-  form.reset();
-  document.getElementById('preview-academico').style.display = 'none';
-  renderProfesores();
-  
-  // Cambiar a la pestaña de lista automáticamente después de guardar
-  document.getElementById('tab-lista-link').click();
-  
-  if (typeof toast === 'function') toast('Profesor registrado', nombres + ' ' + apellidos, 'success');
-});
-
-// =====================================================================
-// Render tabla[cite: 12]
-// =====================================================================
-function renderProfesores() {
-  const profs = getProfesoresDB();
-  const tbody = document.getElementById('tbody-profesores');
-  const total = document.getElementById('total-profesores');
-  if(total) total.textContent = profs.length + ' profesor' + (profs.length !== 1 ? 'es' : '');
-  
-  if(!tbody) return; // Validación por si se está en otra vista parcial
-
-  if (!profs.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4"><i class="mdi mdi-account-outline mr-1" style="font-size:1.5rem"></i><br>Sin profesores registrados</td></tr>';
+  if (!munId) {
+    selPar.disabled = true;
+    actualizarTextoLugarNacimientoProfesor(idMunSel === 'prof-municipio' ? 'prof-lugar-nacimiento' : 'up-prof-lugar-nacimiento', idMunSel === 'prof-municipio' ? 'prof-estado' : 'up-prof-estado-geo', idMunSel, idParSel);
     return;
   }
-  tbody.innerHTML = profs.map(p => `
-    <tr>
-      <td class="font-weight-bold">${p.cedula}</td>
-      <td>${p.nombres} ${p.apellidos}</td>
-      <td><span class="badge bg-light text-dark border">${p.especialidad || '—'}</span></td>
-      <td><small class="text-muted">${p.area || '—'}</small></td>
-      <td>${p.correo || '—'}</td>
-      <td>${p.telefono || '—'}</td>
-      <td class="text-center">
-        <button class="btn btn-outline-danger btn-sm p-1" onclick="eliminarProfesor('${p.id}')" style="border-radius:6px" title="Eliminar">
-          <i class="mdi mdi-delete"></i>
-        </button>
-      </td>
-    </tr>`).join('');
+
+  const filtradas = parroquiasProfGlob.filter(p => String(p.id_municipio) === String(munId));
+  filtradas.forEach(p => {
+    const op = document.createElement('option');
+    op.value = p.id_parroquia;
+    op.textContent = p.nombre_parroquia;
+    if (parPreseleccionada && String(p.id_parroquia) === String(parPreseleccionada)) {
+      op.selected = true;
+    }
+    selPar.appendChild(op);
+  });
+
+  selPar.disabled = false;
+  actualizarTextoLugarNacimientoProfesor(idMunSel === 'prof-municipio' ? 'prof-lugar-nacimiento' : 'up-prof-lugar-nacimiento', idMunSel === 'prof-municipio' ? 'prof-estado' : 'up-prof-estado-geo', idMunSel, idParSel);
 }
 
-function eliminarProfesor(id) {
-  if (!confirm('¿Eliminar este profesor?')) return;
-  saveProfesoresDB(getProfesoresDB().filter(p => p.id !== id));
-  renderProfesores();
+function actualizarTextoLugarNacimientoProfesor(targetId = 'prof-lugar-nacimiento', idEstSel = 'prof-estado', idMunSel = 'prof-municipio', idParSel = 'prof-parroquia') {
+  const hidden = document.getElementById(targetId);
+  const selects = [idEstSel, idMunSel, idParSel].map(id => document.getElementById(id));
+  if (!hidden || selects.some(select => !select) || !selects[2].value) {
+    if (hidden) hidden.value = '';
+    return;
+  }
+  hidden.value = selects.map(select => select.options[select.selectedIndex]?.textContent.trim() || '').join(', ');
 }
 
-// =====================================================================
-// INIT[cite: 12]
-// =====================================================================
-document.addEventListener('DOMContentLoaded', () => {
-  poblarEspecialidades();
-  poblarAreas();
-  renderProfesores();
+function resetearUbicacionProfesor() {
+  window.setTimeout(() => {
+    const selEstado = document.getElementById('prof-estado');
+    const selMun = document.getElementById('prof-municipio');
+    const selPar = document.getElementById('prof-parroquia');
+    if (selEstado) selEstado.value = '';
+    if (selMun) {
+      selMun.innerHTML = '<option value="">Seleccione primero Estado...</option>';
+      selMun.disabled = true;
+    }
+    if (selPar) {
+      selPar.innerHTML = '<option value="">Seleccione primero Municipio...</option>';
+      selPar.disabled = true;
+    }
+    actualizarTextoLugarNacimientoProfesor();
+  }, 0);
+}
 
-  document.getElementById('combo-especialidades').addEventListener('change', actualizarPreviewAcademico);
-  document.getElementById('combo-areas').addEventListener('change', actualizarPreviewAcademico);
-  
-  // Refrescar lista al cambiar de pestaña
-  document.getElementById('tab-lista-link').addEventListener('click', renderProfesores);
-});
+function verProfesorModal(b) {
+  document.getElementById('cp-cedula').textContent       = b.getAttribute('data-cedula') || '—';
+  document.getElementById('cp-nombres').textContent      = b.getAttribute('data-nombres') || '—';
+  document.getElementById('cp-apellidos').textContent    = b.getAttribute('data-apellidos') || '—';
+  document.getElementById('cp-fnac').textContent         = b.getAttribute('data-fnac') || '—';
+  document.getElementById('cp-edad').textContent         = b.getAttribute('data-edad') || '—';
+  document.getElementById('cp-sexo').textContent         = b.getAttribute('data-sexo') || '—';
+  document.getElementById('cp-lnac').textContent         = b.getAttribute('data-lnac') || '—';
+  document.getElementById('cp-especialidad').textContent = b.getAttribute('data-esp') || '—';
+  document.getElementById('cp-acon').textContent         = b.getAttribute('data-acon') || '—';
+  document.getElementById('cp-ubicacion').textContent    = b.getAttribute('data-ubicacion') || '—';
+  document.getElementById('cp-direccion').textContent    = b.getAttribute('data-direccion') || '—';
+  document.getElementById('cp-correo').textContent       = b.getAttribute('data-correo') || '—';
+  document.getElementById('cp-telefono').textContent     = b.getAttribute('data-tel') || '—';
+  document.getElementById('cp-estado').textContent       = b.getAttribute('data-estado') || 'Activo';
+}
+
+function editarProfesorModal(b) {
+  document.getElementById('up-prof-cedula').value    = b.getAttribute('data-cedula') || '';
+  document.getElementById('up-prof-nombres').value   = b.getAttribute('data-nombres') || '';
+  document.getElementById('up-prof-apellidos').value = b.getAttribute('data-apellidos') || '';
+  document.getElementById('up-prof-telefono').value  = b.getAttribute('data-tel') || '';
+  document.getElementById('up-prof-correo').value    = b.getAttribute('data-correo') || '';
+  document.getElementById('up-prof-esp').value       = b.getAttribute('data-espid') || '';
+  document.getElementById('up-prof-direccion').value = b.getAttribute('data-direccion') || '';
+  document.getElementById('up-prof-estado').value    = b.getAttribute('data-estado') || 'Activo';
+
+  const estId = b.getAttribute('data-estadoid') || '';
+  const munId = b.getAttribute('data-municipioid') || '';
+  const parId = b.getAttribute('data-parroquiaid') || '';
+
+  const selEst = document.getElementById('up-prof-estado-geo');
+  if (selEst) {
+    selEst.value = estId;
+    filtrarMunicipiosProfesor('up-prof-estado-geo', 'up-prof-municipio-geo', 'up-prof-parroquia-geo', munId, parId);
+  }
+}
+
+function filtrarProfesoresTabla() {
+  const q = (document.getElementById('buscar-profesor')?.value || '').toLowerCase().trim();
+  document.querySelectorAll('#tbody-profesores tr').forEach(tr => {
+    if (tr.cells.length <= 1) return;
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
 </script>

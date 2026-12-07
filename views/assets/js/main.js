@@ -238,3 +238,52 @@
     }
   });
 })();
+/* === VALIDACIONES ESTRICTAS Y CORRECCIÓN DE ACCIONES === */
+document.addEventListener('DOMContentLoaded', function () {
+    // 1. Impedir números en campos de texto/nombres y letras en campos numéricos
+    document.body.addEventListener('input', function (e) {
+        const el = e.target;
+        if (!el.tagName || el.tagName !== 'INPUT') return;
+
+        const name = (el.name || '').toLowerCase();
+        const id = (el.id || '').toLowerCase();
+
+        // Campos exclusivos de números
+        if (
+            el.classList.contains('solo-numeros') ||
+            name.includes('cedula') ||
+            name.includes('telefono') ||
+            name.includes('edad') ||
+            name.includes('cupo') ||
+            name.includes('carga_familiar') ||
+            name.includes('duracion')
+        ) {
+            el.value = el.value.replace(/[^0-9]/g, '');
+        }
+
+        // Campos exclusivos de letras
+        if (
+            el.classList.contains('solo-letras') ||
+            name.includes('nombre') ||
+            name.includes('apellido') ||
+            name.includes('religion') ||
+            name.includes('profesion')
+        ) {
+            el.value = el.value.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü\s.,()/ -]/g, '');
+        }
+    });
+
+    // 2. Delegación universal para modales de "Ver información" en la columna Acciones
+    $(document).on('click', '.btn-ver-info', function () {
+        const modalTarget = $(this).data('bs-target') || $(this).data('target') || '#modalVerInfo';
+        const modal = $(modalTarget);
+        const attrs = this.dataset;
+        for (const key in attrs) {
+            if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+                modal.find('[data-campo="' + key + '"]').text(attrs[key] || 'Sin especificar');
+                modal.find('#ver_' + key).text(attrs[key] || 'Sin especificar');
+                modal.find('#ver_' + key + '_input').val(attrs[key] || '');
+            }
+        }
+    });
+});

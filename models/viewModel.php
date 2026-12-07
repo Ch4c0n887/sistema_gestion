@@ -8,14 +8,23 @@ class viewmodel{
             "estudiante",
             "motor",
             "programa",
-            "curso",
+            "",
             "profesor",
             "profesores",
             "area",
             "especialidades",
             "lapso",
             "inscritos",
-            "egreso"
+            "egreso",
+            "curso",
+            "estado",
+            "municipio",
+            "parroquia",
+            "institucion",
+            "grado-instruccion",
+            "area-conocimiento",
+            "user-list",
+            "user-add"
         ];
         if(in_array($view, $whiteList)){
             if(is_file("./views/content/".$view."-view.php")){
@@ -26,7 +35,7 @@ class viewmodel{
         }elseif($view=="login" || $view=="index"){
             $content="login";
         }elseif($view=="recovery"){
-            $content="login";
+            $content="recovery";
         }else{
             $content="404";
         }

@@ -22,6 +22,7 @@
     <!-- endinject -->
     <!-- Custom js for this page -->
     <script src="<?php echo APP_URL; ?>views/assets/js/dashboard.js"></script>
+    <script src="<?php echo APP_URL; ?>views/assets/js/input-rules.js"></script>
 
     <!-- Page level plugins -->
 <script src="<?php echo APP_URL; ?>views/assets/vendors/datatables/jquery.dataTables.min.js"></script>

@@ -1,243 +1,269 @@
 <?php
-    if(isset($peticionAjax) && $peticionAjax){
-        require_once "../models/estudianteModel.php";
-    }else{
-        require_once "./models/estudianteModel.php";
+if (isset($peticionAjax) && $peticionAjax) {
+    require_once "../models/estudianteModel.php";
+} else {
+    require_once "./models/estudianteModel.php";
+}
+
+class estudianteController extends estudianteModel {
+
+    private function calcular_edad_servidor($fecha_nac, $edad_post) {
+        if (!empty($fecha_nac)) {
+            try {
+                $nac = new DateTime($fecha_nac);
+                $hoy = new DateTime();
+                return (int)$hoy->diff($nac)->y;
+            } catch (Throwable $e) {}
+        }
+        return ($edad_post !== '' && $edad_post !== null) ? (int)$edad_post : null;
     }
 
-    class estudianteController extends estudianteModel {
-        
-        /*== Controlador para agregar un estudiante (ORIGINAL INTACTO) ==*/
-        public function add_estudiante_controller(){
-            
-            /*== Recibir campos vía POST y limpiarlos ==*/
-            $cedula = mainModel::clean_string($_POST['cedula']);
-            $nombres = mainModel::clean_string($_POST['nombres']);
-            $apellidos = mainModel::clean_string($_POST['apellidos']);
-            $fecha_nacimiento = mainModel::clean_string($_POST['fecha_nacimiento']);
-            $edad = mainModel::clean_string($_POST['edad']);
-            $sexo = mainModel::clean_string($_POST['sexo']);
-            $lugar_nacimiento = mainModel::clean_string($_POST['lugar_nacimiento']);
-            $telefono = mainModel::clean_string($_POST['telefono']);
-            $correo = mainModel::clean_string($_POST['correo']);
-            $direccion_habitacion = mainModel::clean_string($_POST['direccion_habitacion']);
-            
-            $profesion_oficio = mainModel::clean_string($_POST['profesion_oficio']);
-            $trabaja = mainModel::clean_string($_POST['trabaja']);
-            $lugar_trabajo = mainModel::clean_string($_POST['lugar_trabajo']);
-            $carga_familiar = mainModel::clean_string($_POST['carga_familiar']);
-            $religion = mainModel::clean_string($_POST['religion']);
-            $estudia = mainModel::clean_string($_POST['estudia']);
-            $institucion = mainModel::clean_string($_POST['institucion']);
-            $grado_instruccion = mainModel::clean_string($_POST['grado_instruccion']);
+    private function normalizar_sexo($sexo_raw) {
+        $s = strtoupper(trim((string)$sexo_raw));
+        if ($s === 'M' || strpos($s, 'MASC') === 0) return 'M';
+        if ($s === 'F' || strpos($s, 'FEM') === 0)  return 'F';
+        if ($s !== '') return substr($s, 0, 1);
+        return null;
+    }
 
-            if($cedula=="" || $nombres=="" || $apellidos==""){
-                $alert = [
+    public function add_estudiante_controller() {
+        try {
+            $cedula    = self::clean_string($_POST['cedula'] ?? '');
+            $nombres   = self::clean_string($_POST['nombres'] ?? '');
+            $apellidos = self::clean_string($_POST['apellidos'] ?? '');
+
+            if ($cedula === "" || $nombres === "" || $apellidos === "") {
+                return json_encode([
                     "Alerta" => "simple",
-                    "Titulo" => "Ocurrió un error inesperado",
-                    "Texto" => "No has llenado todos los campos que son obligatorios (Cédula, Nombres y Apellidos)",
-                    "Tipo" => "error"
-                ];
-                echo json_encode($alert);
-                exit();
-            }
-            
-            if(mainModel::verificar_datos("[a-zA-Z0-9-]{6,20}", $cedula)){
-                $alert = ["Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "La Cédula no coincide con el formato solicitado o excede los 20 caracteres", "Tipo" => "error"];
-                echo json_encode($alert); exit();
+                    "Titulo" => "Campos obligatorios",
+                    "Texto"  => "Cédula, Nombres y Apellidos son obligatorios.",
+                    "Tipo"   => "warning"
+                ]);
             }
 
-            if(mainModel::verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,100}", $nombres)){
-                $alert = ["Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "El Campo Nombres no coincide con el formato solicitado", "Tipo" => "error"];
-                echo json_encode($alert); exit();
+            $check = self::ejecutar_consulta_simple("SELECT cedula FROM estudiante WHERE cedula = '$cedula'");
+            if ($check->rowCount() > 0) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Estudiante ya registrado",
+                    "Texto"  => "La cédula ingresada ya se encuentra registrada en el sistema.",
+                    "Tipo"   => "error"
+                ]);
             }
 
-            if(mainModel::verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,100}", $apellidos)){
-                $alert = ["Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "El Campo Apellidos no coincide con el formato solicitado", "Tipo" => "error"];
-                echo json_encode($alert); exit();
+            $fecha_nac    = self::clean_string($_POST['fecha_nacimiento'] ?? '');
+            $edad         = $this->calcular_edad_servidor($fecha_nac, $_POST['edad'] ?? '');
+            $sexo         = $this->normalizar_sexo($_POST['sexo'] ?? '');
+            $id_estado    = !empty($_POST['id_estado']) ? (int)$_POST['id_estado'] : null;
+            $id_municipio = !empty($_POST['id_municipio']) ? (int)$_POST['id_municipio'] : null;
+            $id_parroquia = !empty($_POST['id_parroquia']) ? (int)$_POST['id_parroquia'] : null;
+            $lugar_nac    = self::clean_string($_POST['lugar_nacimiento'] ?? '');
+
+            $trabaja      = (isset($_POST['trabaja']) && $_POST['trabaja'] !== '') ? (int)$_POST['trabaja'] : 0;
+            $lugar_trab   = ($trabaja === 1) ? self::clean_string($_POST['lugar_trabajo'] ?? 'No especificado') : 'No aplica';
+
+            $estudia      = (isset($_POST['estudia']) && $_POST['estudia'] !== '') ? (int)$_POST['estudia'] : 0;
+            $institucion  = ($estudia === 1) ? self::clean_string($_POST['institucion'] ?? 'No especificada') : 'Ninguna';
+
+            $guardar = $this->add_estudiante_model([
+                "Cedula"           => $cedula,
+                "Nombres"          => $nombres,
+                "Apellidos"        => $apellidos,
+                "FechaNac"         => ($fecha_nac !== '') ? $fecha_nac : null,
+                "Sexo"             => $sexo,
+                "LugarNac"         => $lugar_nac,
+                "Telefono"         => self::clean_string($_POST['telefono'] ?? ''),
+                "Direccion"        => self::clean_string($_POST['direccion_habitacion'] ?? ''),
+                "Correo"           => self::clean_string($_POST['correo'] ?? ''),
+                "Profesion"        => self::clean_string($_POST['profesion_oficio'] ?? ''),
+                "Trabaja"          => $trabaja,
+                "LugarTrabajo"     => $lugar_trab,
+                "CargaFamiliar"    => (isset($_POST['carga_familiar']) && $_POST['carga_familiar'] !== '') ? (int)$_POST['carga_familiar'] : 0,
+                "Religion"         => self::clean_string($_POST['religion'] ?? ''),
+                "Estudia"          => $estudia,
+                "Institucion"      => $institucion,
+                "GradoInstruccion" => self::clean_string($_POST['grado_instruccion'] ?? ''),
+                "Edad"             => $edad,
+                "IdEstado"         => $id_estado,
+                "IdMunicipio"      => $id_municipio,
+                "IdParroquia"      => $id_parroquia,
+                "Estado"           => "Activo"
+            ]);
+
+            if ($guardar->rowCount() == 1) {
+                return json_encode([
+                    "Alerta" => "recargar",
+                    "Titulo" => "Estudiante registrado",
+                    "Texto"  => "Los datos del estudiante se guardaron correctamente.",
+                    "Tipo"   => "success"
+                ]);
             }
 
-            $check_cedula=mainModel::ejecutar_consulta_simple("SELECT cedula FROM estudiante WHERE cedula='$cedula'");
-            if($check_cedula->rowCount()>0){
-                $alert=["Alerta"=>"simple", "Titulo"=>"Ocurrió un error inesperado", "Texto"=>"La Cédula ingresada ya se encuentra registrada en el sistema", "Tipo"=>"error"];
-                echo json_encode($alert); exit();
+            return json_encode([
+                "Alerta" => "simple",
+                "Titulo" => "Error",
+                "Texto"  => "No se pudo guardar el estudiante.",
+                "Tipo"   => "error"
+            ]);
+        } catch (Throwable $e) {
+            return json_encode([
+                "Alerta" => "simple",
+                "Titulo" => "Error al guardar",
+                "Texto"  => "Detalle: " . $e->getMessage(),
+                "Tipo"   => "error"
+            ]);
+        }
+    }
+
+    public function update_estudiante_controller() {
+        try {
+            $cedula    = self::clean_string($_POST['cedula_up'] ?? '');
+            $nombres   = self::clean_string($_POST['nombres_up'] ?? '');
+            $apellidos = self::clean_string($_POST['apellidos_up'] ?? '');
+
+            if ($cedula === "" || $nombres === "" || $apellidos === "") {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Campos vacíos",
+                    "Texto"  => "Cédula, Nombres y Apellidos son obligatorios.",
+                    "Tipo"   => "warning"
+                ]);
             }
 
-            if($correo!=""){
-                if(filter_var($correo,FILTER_VALIDATE_EMAIL)){
-                    $check_email=mainModel::ejecutar_consulta_simple("SELECT correo FROM estudiante WHERE correo='$correo'");
-                    if($check_email->rowCount()>0){
-                        $alert=["Alerta"=>"simple", "Titulo"=>"Ocurrió un error inesperado", "Texto"=>"El Correo ingresado ya se encuentra registrado en el sistema", "Tipo"=>"error"];
-                        echo json_encode($alert); exit();
-                    }
-                }else{
-                    $alert=["Alerta"=>"simple", "Titulo"=>"Ocurrió un error inesperado", "Texto"=>"Ha ingresado un correo no valido", "Tipo"=>"error"];
-                    echo json_encode($alert); exit();
-                }
-            }
+            $fecha_nac    = self::clean_string($_POST['fecha_nacimiento_up'] ?? '');
+            $edad         = $this->calcular_edad_servidor($fecha_nac, $_POST['edad_up'] ?? '');
+            $sexo         = $this->normalizar_sexo($_POST['sexo_up'] ?? '');
+            $id_estado    = !empty($_POST['id_estado_up']) ? (int)$_POST['id_estado_up'] : null;
+            $id_municipio = !empty($_POST['id_municipio_up']) ? (int)$_POST['id_municipio_up'] : null;
+            $id_parroquia = !empty($_POST['id_parroquia_up']) ? (int)$_POST['id_parroquia_up'] : null;
 
-            if($telefono!="" && mainModel::verificar_datos("[0-9+-]{10,20}", $telefono)){
-                $alert=["Alerta"=>"simple", "Titulo"=>"Ocurrió un error inesperado", "Texto"=>"El Campo Teléfono no coincide con el formato solicitado", "Tipo"=>"error"];
-                echo json_encode($alert); exit();
-            }
-            
-            if($fecha_nacimiento == "") { $fecha_nacimiento = null; }
-            if($edad == "") { $edad = null; }
-            if($carga_familiar == "") { $carga_familiar = null; }
-            if($trabaja == "") { $trabaja = null; }
-            if($estudia == "") { $estudia = null; }
+            $trabaja      = (isset($_POST['trabaja_up']) && $_POST['trabaja_up'] !== '') ? (int)$_POST['trabaja_up'] : 0;
+            $lugar_trab   = ($trabaja === 1) ? self::clean_string($_POST['lugar_trabajo_up'] ?? 'No especificado') : 'No aplica';
 
-            if($sexo != ""){
-                $sexo = substr($sexo, 0, 1);
-            } else {
-                $sexo = null;
-            }
+            $estudia      = (isset($_POST['estudia_up']) && $_POST['estudia_up'] !== '') ? (int)$_POST['estudia_up'] : 0;
+            $institucion  = ($estudia === 1) ? self::clean_string($_POST['institucion_up'] ?? 'No especificada') : 'Ninguna';
 
-            $data = [
-                "Cedula" => $cedula, "Nombres" => $nombres, "Apellidos" => $apellidos,
-                "FechaNacimiento" => $fecha_nacimiento, "Sexo" => $sexo, "LugarNacimiento" => $lugar_nacimiento,
-                "Telefono" => $telefono, "DireccionHabitacion" => $direccion_habitacion, "Correo" => $correo,
-                "ProfesionOficio" => $profesion_oficio, "Trabaja" => $trabaja, "LugarTrabajo" => $lugar_trabajo,
-                "CargaFamiliar" => $carga_familiar, "Religion" => $religion, "Estudia" => $estudia,
-                "Institucion" => $institucion, "GradoInstruccion" => $grado_instruccion, "Edad" => $edad
-            ];
-            
-             $add_estudiante = $this->add_estudiante_model($data); 
+            $this->update_estudiante_model([
+                "Cedula"           => $cedula,
+                "Nombres"          => $nombres,
+                "Apellidos"        => $apellidos,
+                "FechaNac"         => ($fecha_nac !== '') ? $fecha_nac : null,
+                "Sexo"             => $sexo,
+                "LugarNac"         => self::clean_string($_POST['lugar_nacimiento_up'] ?? ''),
+                "Telefono"         => self::clean_string($_POST['telefono_up'] ?? ''),
+                "Direccion"        => self::clean_string($_POST['direccion_habitacion_up'] ?? ''),
+                "Correo"           => self::clean_string($_POST['correo_up'] ?? ''),
+                "Profesion"        => self::clean_string($_POST['profesion_oficio_up'] ?? ''),
+                "Trabaja"          => $trabaja,
+                "LugarTrabajo"     => $lugar_trab,
+                "CargaFamiliar"    => (isset($_POST['carga_familiar_up']) && $_POST['carga_familiar_up'] !== '') ? (int)$_POST['carga_familiar_up'] : 0,
+                "Religion"         => self::clean_string($_POST['religion_up'] ?? ''),
+                "Estudia"          => $estudia,
+                "Institucion"      => $institucion,
+                "GradoInstruccion" => self::clean_string($_POST['grado_instruccion_up'] ?? ''),
+                "Edad"             => $edad,
+                "IdEstado"         => $id_estado,
+                "IdMunicipio"      => $id_municipio,
+                "IdParroquia"      => $id_parroquia
+            ]);
 
-            if($add_estudiante->rowCount() == 1){
-                $alert = [ "Alerta" => "limpiar", "Titulo" => "Estudiante registrado", "Texto" => "El estudiante se ha registrado con éxito", "Tipo" => "success" ];
-            }else{
-                $alert = [ "Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "No se ha podido registrar el estudiante en la base de datos", "Tipo" => "error" ];
-            }
-            echo json_encode($alert); exit();
-        } 
-        /*-- Fin controlador de agregar --*/
+            return json_encode([
+                "Alerta" => "recargar",
+                "Titulo" => "Actualizado",
+                "Texto"  => "Los datos del estudiante fueron actualizados exitosamente.",
+                "Tipo"   => "success"
+            ]);
+        } catch (Throwable $e) {
+            return json_encode([
+                "Alerta" => "simple",
+                "Titulo" => "Error al actualizar",
+                "Texto"  => "Detalle: " . $e->getMessage(),
+                "Tipo"   => "error"
+            ]);
+        }
+    }
 
+    public function change_status_estudiante_controller() {
+        try {
+            $cedula = self::clean_string($_POST['cedula_status'] ?? '');
+            $actual = self::clean_string($_POST['estado_actual'] ?? 'Activo');
+            $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
 
-/*== Controlador para listar estudiantes ==*/
-        public function lista_estudiante_controller(){
-            $consulta = $this->data_estudiante_model("All", 0);
-            $datos = $consulta->fetchAll();
-            $tabla = "";
+            $this->change_status_estudiante_model($cedula, $nuevo);
+            return json_encode([
+                "Alerta" => "recargar",
+                "Titulo" => "Estado actualizado",
+                "Texto"  => "El expediente del estudiante ahora está " . $nuevo . ".",
+                "Tipo"   => "success"
+            ]);
+        } catch (Throwable $e) {
+            return json_encode([
+                "Alerta" => "simple",
+                "Titulo" => "Error",
+                "Texto"  => "No se pudo cambiar el estado.",
+                "Tipo"   => "error"
+            ]);
+        }
+    }
 
-            if($consulta->rowCount() > 0){
-                foreach($datos as $rows){
-                    // Validación de datos booleanos para vista
-                    $trabaja_txt = ($rows['trabaja'] == 1) ? 'Sí' : (($rows['trabaja'] === '0') ? 'No' : 'N/A');
-                    
-                    // Convertir los datos a JSON y escapar correctamente las comillas
-                    $json_datos = htmlspecialchars(json_encode($rows), ENT_QUOTES, 'UTF-8');
-                    
+    public function lista_estudiante_controller() {
+        $tabla = "";
+        try {
+            $datos = $this->data_estudiante_model("All", "");
+            if ($datos->rowCount() > 0) {
+                foreach ($datos->fetchAll(PDO::FETCH_ASSOC) as $rows) {
+                    $estadoEst = $rows['estado'] ?? 'Activo';
+                    $esActivo  = ($estadoEst === 'Activo');
+                    $badge     = $esActivo ? 'bg-success' : 'bg-secondary';
+                    $btnEstado = $esActivo ? 'btn-accion-activo' : 'btn-accion-inactivo';
+                    $iconoEst  = $esActivo ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off';
+
+                    $trabajaTxt = ((string)($rows['trabaja'] ?? '0') === '1') ? 'Sí' : 'No';
+                    $jsonEst    = htmlspecialchars(json_encode($rows, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                    $cedulaEsc  = htmlspecialchars($rows['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $appUrl     = defined('APP_URL') ? APP_URL : '';
+
                     $tabla .= '
                     <tr>
-                        <td>'.$rows['cedula'].'</td>
-                        <td>'.$rows['apellidos'].' '.$rows['nombres'].'</td>
-                        <td>'.$rows['telefono'].'</td>
-                        <td>'.$rows['profesion_oficio'].'</td>
-                        <td>'.$trabaja_txt.'</td>
+                        <td><span class="badge badge-light border text-dark font-weight-bold">' . $cedulaEsc . '</span></td>
+                        <td class="font-weight-bold text-dark">' . htmlspecialchars(($rows['apellidos'] ?? '') . ' ' . ($rows['nombres'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
+                        <td class="text-center">' . htmlspecialchars((string)($rows['edad'] ?? '—'), ENT_QUOTES, 'UTF-8') . '</td>
+                        <td>' . htmlspecialchars($rows['lugar_nacimiento'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
+                        <td>' . htmlspecialchars($rows['telefono'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
+                        <td>' . htmlspecialchars($rows['grado_instruccion'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
+                        <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . htmlspecialchars($estadoEst, ENT_QUOTES, 'UTF-8') . '</span></td>
                         <td class="text-center">
-                            <!-- Botón Visualizar / Consultar -->
-                            <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#ModalConsultaEstudiante" data-estudiante="'.$json_datos.'" onclick="cargarDatosConsulta(this)">
-                                <i class="mdi mdi-eye"></i>
-                            </button>
-                            
-                            <!-- Botón Modificar -->
-                            <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#ModalModificarEstudiante" data-estudiante="'.$json_datos.'" onclick="cargarDatosUpdate(this)">
-                                <i class="mdi mdi-pencil"></i>
-                            </button>
-                            
-                            <!-- Botón Eliminar -->
-                            <form class="FormularioAjax d-inline-block" action="'.APP_URL.'router/requestEstudiante.php" method="POST" data-form="delete" autocomplete="off">
-                                <input type="hidden" name="eliminarEstudiante" value="1">
-                                <input type="hidden" name="cedula_del" value="'.$rows['cedula'].'">
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    <i class="mdi mdi-delete"></i>
+                            <div class="acciones-grupo">
+                                <button type="button" class="btn btn-accion-ver"
+                                        data-estudiante="' . $jsonEst . '"
+                                        data-toggle="modal" data-target="#ModalConsultaEstudiante"
+                                        onclick="cargarDatosConsulta(this)" title="Visualizar">
+                                    <i class="mdi mdi-eye"></i>
                                 </button>
-                            </form>
+                                <button type="button" class="btn btn-accion-editar"
+                                        data-estudiante="' . $jsonEst . '"
+                                        data-toggle="modal" data-target="#ModalModificarEstudiante"
+                                        onclick="cargarDatosUpdate(this)" title="Modificar">
+                                    <i class="mdi mdi-pencil"></i>
+                                </button>
+                                <form class="FormularioAjax d-inline" action="' . $appUrl . 'router/requestEstudiante.php" method="POST" data-form="update">
+                                    <input type="hidden" name="cambiarEstadoEstudiante" value="1">
+                                    <input type="hidden" name="cedula_status" value="' . $cedulaEsc . '">
+                                    <input type="hidden" name="estado_actual" value="' . htmlspecialchars($estadoEst, ENT_QUOTES, 'UTF-8') . '">
+                                    <button type="submit" class="btn btn-accion-estado ' . $btnEstado . '" title="Activar / Desactivar">
+                                        <i class="mdi ' . $iconoEst . '"></i>
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>';
                 }
-            }else{
-                $tabla .= '<tr><td colspan="6" class="text-center">No hay estudiantes registrados en el sistema</td></tr>';
+            } else {
+                $tabla .= '<tr><td colspan="8" class="text-center text-muted py-4">No hay estudiantes registrados</td></tr>';
             }
-            return $tabla;
+        } catch (Throwable $e) {
+            $tabla .= '<tr><td colspan="8" class="text-center text-danger py-4">Error al cargar estudiantes: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
         }
-
-        /*== Controlador para eliminar estudiante (ORIGINAL INTACTO) ==*/
-        public function delete_estudiante_controller(){
-            $cedula = mainModel::clean_string($_POST['cedula_del']);
-            
-            /* Comprobar que el estudiante existe en DB */
-            $check_estudiante = $this->data_estudiante_model("Only", $cedula);
-            if($check_estudiante->rowCount() <= 0){
-                $alert = [ "Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "El estudiante que intenta eliminar no existe.", "Tipo" => "error" ];
-                echo json_encode($alert); exit();
-            }
-            
-            $eliminar_estudiante = $this->delete_estudiante_model($cedula);
-            
-            if($eliminar_estudiante->rowCount() == 1){
-                $alert = [ "Alerta" => "recargar", "Titulo" => "Estudiante eliminado", "Texto" => "El estudiante ha sido eliminado exitosamente.", "Tipo" => "success" ];
-            }else{
-                $alert = [ "Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "No se pudo eliminar el estudiante, intente nuevamente.", "Tipo" => "error" ];
-            }
-            echo json_encode($alert); exit();
-        }
-
-        /*== Controlador para modificar estudiante (ORIGINAL INTACTO) ==*/
-        public function update_estudiante_controller(){
-            // Recibe la cédula que se usará para buscar el UPDATE en el where
-            $cedula = mainModel::clean_string($_POST['cedula_up']);
-            
-            $check_estudiante = $this->data_estudiante_model("Only", $cedula);
-            if($check_estudiante->rowCount() <= 0){
-                $alert = [ "Alerta" => "simple", "Titulo" => "Error", "Texto" => "No hemos encontrado el estudiante en el sistema.", "Tipo" => "error" ];
-                echo json_encode($alert); exit();
-            }
-
-            // Recibir campos a actualizar
-            $nombres = mainModel::clean_string($_POST['nombres_up']);
-            $apellidos = mainModel::clean_string($_POST['apellidos_up']);
-            $fecha_nacimiento = mainModel::clean_string($_POST['fecha_nacimiento_up']);
-            $edad = mainModel::clean_string($_POST['edad_up']);
-            $sexo = mainModel::clean_string($_POST['sexo_up']);
-            $lugar_nacimiento = mainModel::clean_string($_POST['lugar_nacimiento_up']);
-            $telefono = mainModel::clean_string($_POST['telefono_up']);
-            $correo = mainModel::clean_string($_POST['correo_up']);
-            $direccion_habitacion = mainModel::clean_string($_POST['direccion_habitacion_up']);
-            
-            $profesion_oficio = mainModel::clean_string($_POST['profesion_oficio_up']);
-            $trabaja = mainModel::clean_string($_POST['trabaja_up']);
-            $lugar_trabajo = mainModel::clean_string($_POST['lugar_trabajo_up']);
-            $carga_familiar = mainModel::clean_string($_POST['carga_familiar_up']);
-            $religion = mainModel::clean_string($_POST['religion_up']);
-            $estudia = mainModel::clean_string($_POST['estudia_up']);
-            $institucion = mainModel::clean_string($_POST['institucion_up']);
-            $grado_instruccion = mainModel::clean_string($_POST['grado_instruccion_up']);
-
-            if($fecha_nacimiento == "") { $fecha_nacimiento = null; }
-            if($edad == "") { $edad = null; }
-            if($carga_familiar == "") { $carga_familiar = null; }
-            if($trabaja == "") { $trabaja = null; }
-            if($estudia == "") { $estudia = null; }
-            if($sexo != ""){ $sexo = substr($sexo, 0, 1); } else { $sexo = null; }
-
-            $data = [
-                "Cedula" => $cedula, "Nombres" => $nombres, "Apellidos" => $apellidos,
-                "FechaNacimiento" => $fecha_nacimiento, "Sexo" => $sexo, "LugarNacimiento" => $lugar_nacimiento,
-                "Telefono" => $telefono, "DireccionHabitacion" => $direccion_habitacion, "Correo" => $correo,
-                "ProfesionOficio" => $profesion_oficio, "Trabaja" => $trabaja, "LugarTrabajo" => $lugar_trabajo,
-                "CargaFamiliar" => $carga_familiar, "Religion" => $religion, "Estudia" => $estudia,
-                "Institucion" => $institucion, "GradoInstruccion" => $grado_instruccion, "Edad" => $edad
-            ];
-            
-            $update_estudiante = $this->update_estudiante_model($data); 
-
-            if($update_estudiante->rowCount() == 1){
-                $alert = [ "Alerta" => "recargar", "Titulo" => "Estudiante actualizado", "Texto" => "Los datos se actualizaron con éxito", "Tipo" => "success" ];
-            }else{
-                $alert = [ "Alerta" => "simple", "Titulo" => "Ocurrió un error inesperado", "Texto" => "No se ha podido actualizar el estudiante en la base de datos", "Tipo" => "error" ];
-            }
-            echo json_encode($alert); exit();
-        }
+        return $tabla;
     }
+}

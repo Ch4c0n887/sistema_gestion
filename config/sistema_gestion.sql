@@ -341,6 +341,16 @@ ALTER TABLE `programa`
 ALTER TABLE `requisitos`
   ADD CONSTRAINT `requisitos_ibfk_1` FOREIGN KEY (`codigo_planilla`) REFERENCES `planilla` (`cod_planilla`),
   ADD CONSTRAINT `requisitos_ibfk_2` FOREIGN KEY (`codigo_documentacion`) REFERENCES `documentacion` (`codigo_documentacion`);
+
+CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
+  `usuario_id` int NOT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`usuario_id`),
+  UNIQUE KEY `password_reset_tokens_token_hash_unique` (`token_hash`),
+  KEY `password_reset_tokens_expires_at_index` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
