@@ -23,8 +23,24 @@
     <!-- Custom js for this page -->
     <script src="<?php echo APP_URL; ?>views/assets/js/dashboard.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/input-rules.js"></script>
+    <script src="<?php echo APP_URL; ?>views/assets/js/form-draft.js"></script>
 
     <!-- Page level plugins -->
 <script src="<?php echo APP_URL; ?>views/assets/vendors/datatables/jquery.dataTables.min.js"></script>
 <script src="<?php echo APP_URL; ?>views/assets/vendors/datatables/dataTables.bootstrap4.min.js"></script>
 <script src="<?php echo APP_URL; ?>views/assets/js/alertas.js"></script>
+<script>
+  (function () {
+    var revealPage = function () {
+      window.requestAnimationFrame(function () {
+        document.documentElement.classList.remove('app-loading');
+      });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', revealPage, { once: true });
+    } else {
+      revealPage();
+    }
+  })();
+</script>

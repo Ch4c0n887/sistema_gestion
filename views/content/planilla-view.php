@@ -37,7 +37,7 @@
           $programas_js = $ins_hp->consultar("SELECT codigo_programa, nombre_programa, codigo_motor_asociado FROM programa WHERE estado = 'Activo' ORDER BY nombre_programa ASC")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
       try {
-          $cursos_js = $ins_hp->consultar("SELECT codigo_curso, codigo, nombre_curso, codigo_programa, duracion, turno, modalidad, cupo_maximo FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC")->fetchAll(PDO::FETCH_ASSOC);
+          $cursos_js = $ins_hp->consultar("SELECT codigo_curso, codigo, nombre_curso, seccion, codigo_programa, duracion, turno, modalidad, cupo_maximo FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC, seccion ASC")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
       try {
           $lapsos_act = $ins_hp->consultar("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
@@ -50,8 +50,8 @@
           $planillas_bd = $ins_hp->consultar("
               SELECT pl.*,
                      e.nombres, e.apellidos,
-                     c1.nombre_curso AS nombre_curso_1,
-                     c2.nombre_curso AS nombre_curso_2,
+                     c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1,
+                     c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2,
                      l.codigo AS cod_lapso_txt, l.descripcion_lapso
               FROM planilla pl
               LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
@@ -170,13 +170,13 @@
                   <div class="col-md-5 form-group mb-0">
                     <label class="font-weight-bold text-dark">
                       Lapso Académico <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>lapso" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar Lapsos</a>
+                      <a href="<?php echo APP_URL; ?>lapso/?return_to=planilla" class="ml-2 dash-link-sm" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-cog-outline"></i> Gestionar Lapsos</a>
                     </label>
                     <select class="form-control dash-input" id="p-lapso" name="codigo_lapso">
                       <option value="">— Seleccione Lapso —</option>
                       <?php foreach ($lapsos_act as $lp): ?>
                         <option value="<?php echo $lp['codigo_lapso']; ?>" selected>
-                          <?php echo htmlspecialchars(($lp['codigo'] ?? ('LAP-' . $lp['codigo_lapso'])) . ' - ' . ($lp['descripcion_lapso'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
+                          <?php echo htmlspecialchars($lp['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8'); ?>
                         </option>
                       <?php endforeach; ?>
                     </select>
@@ -375,7 +375,7 @@
           <div class="mb-4">
             <div class="search-box-dash">
               <i class="mdi mdi-magnify"></i>
-              <input type="text" class="form-control" id="buscar-planilla" placeholder="Buscar planilla, estudiante o curso..." oninput="filtrarTablaPlanillas()">
+              <input type="text" class="form-control" id="buscar-planilla" placeholder="Buscar estudiante o curso..." oninput="filtrarTablaPlanillas()">
             </div>
           </div>
 
@@ -383,7 +383,6 @@
             <table class="table table-hover table-bordered dash-table" id="tabla-planillas">
               <thead>
                 <tr>
-                  <th>Planilla</th>
                   <th>Fecha</th>
                   <th>Estudiante</th>
                   <th>Curso 1 / Turno</th>
@@ -398,19 +397,17 @@
                   <?php foreach ($planillas_bd as $pl):
                     $esAct  = (($pl['estado'] ?? 'Activo') === 'Activo');
                     $idPl   = (int)$pl['cod_planilla'];
-                    $codPl  = htmlspecialchars($pl['codigo_planilla'] ?: ('PLN-' . $idPl), ENT_QUOTES, 'UTF-8');
                     $nomEs  = htmlspecialchars(($pl['nombres'] ?? '') . ' ' . ($pl['apellidos'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $cedEs  = htmlspecialchars($pl['cod_estudiante'] ?? '', ENT_QUOTES, 'UTF-8');
-                    $cur1   = htmlspecialchars($pl['nombre_curso_1'] ?? 'Sin curso', ENT_QUOTES, 'UTF-8');
+                    $cur1   = htmlspecialchars(($pl['nombre_curso_1'] ?? 'Sin curso') . ' (Sección ' . ($pl['seccion_curso_1'] ?? 'Única') . ')', ENT_QUOTES, 'UTF-8');
                     $tur1   = htmlspecialchars($pl['turno'] ?? 'Mañana', ENT_QUOTES, 'UTF-8');
-                    $cur2   = htmlspecialchars($pl['nombre_curso_2'] ?? '', ENT_QUOTES, 'UTF-8');
+                    $cur2   = !empty($pl['nombre_curso_2']) ? htmlspecialchars($pl['nombre_curso_2'] . ' (Sección ' . ($pl['seccion_curso_2'] ?? 'Única') . ')', ENT_QUOTES, 'UTF-8') : '';
                     $tur2   = htmlspecialchars($pl['turno_2'] ?? '', ENT_QUOTES, 'UTF-8');
                     $lapTx  = htmlspecialchars(($pl['cod_lapso_txt'] ?? '') . ' ' . ($pl['descripcion_lapso'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $ficha  = ((int)($pl['cancelacion_ficha'] ?? 0) === 1) ? 'Cancelado' : 'Pendiente';
                     $estPl  = htmlspecialchars($pl['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                   ?>
                     <tr>
-                      <td class="font-weight-bold text-dark"><?php echo $codPl; ?></td>
                       <td><?php echo htmlspecialchars($pl['fecha_inscripcion'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
                       <td>
                         <strong class="text-dark"><?php echo $nomEs; ?></strong>
@@ -433,7 +430,6 @@
                       <td class="text-center">
                         <div class="acciones-grupo">
                           <button type="button" class="btn btn-accion-ver"
-                                  data-cod="<?php echo $codPl; ?>"
                                   data-est="<?php echo $nomEs . ' (C.I: ' . $cedEs . ')'; ?>"
                                   data-curso1="<?php echo $cur1 . ' (' . $tur1 . ')'; ?>"
                                   data-curso2="<?php echo $cur2 ? ($cur2 . ' (' . $tur2 . ')') : 'No inscrito'; ?>"
@@ -469,7 +465,7 @@
                     </tr>
                   <?php endforeach; ?>
                 <?php else: ?>
-                  <tr><td colspan="8" class="text-center text-muted py-4">Sin planillas registradas</td></tr>
+                  <tr><td colspan="7" class="text-center text-muted py-4">Sin planillas registradas</td></tr>
                 <?php endif; ?>
               </tbody>
             </table>
@@ -491,7 +487,6 @@
         <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body p-4">
-        <div class="mb-3"><strong>Código Planilla:</strong> <br><span id="vpg-cod" class="text-muted"></span></div>
         <div class="mb-3"><strong>Estudiante:</strong> <br><span id="vpg-est" class="text-dark font-weight-bold"></span></div>
         <div class="mb-3"><strong>Curso Principal (1):</strong> <br><span id="vpg-curso1" class="text-success font-weight-bold"></span></div>
         <div class="mb-3"><strong>Segundo Curso (2):</strong> <br><span id="vpg-curso2" class="text-muted"></span></div>
@@ -533,7 +528,7 @@
               <select class="form-control dash-input" name="cod_curso_up" id="up-pl-curso1" onchange="sincronizarModalCurso1()" required>
                 <?php foreach ($cursos_js as $c): ?>
                   <option value="<?php echo $c['codigo_curso']; ?>" data-turno="<?php echo htmlspecialchars($c['turno'] ?? 'Mañana', ENT_QUOTES, 'UTF-8'); ?>">
-                    <?php echo htmlspecialchars($c['nombre_curso'] . ' (Turno: ' . ($c['turno'] ?? 'Mañana') . ')', ENT_QUOTES, 'UTF-8'); ?>
+                    <?php echo htmlspecialchars($c['nombre_curso'] . ' (Sección ' . ($c['seccion'] ?? 'Única') . ', Turno: ' . ($c['turno'] ?? 'Mañana') . ')', ENT_QUOTES, 'UTF-8'); ?>
                   </option>
                 <?php endforeach; ?>
               </select>
@@ -551,7 +546,7 @@
                 <option value="">— Sin segundo curso —</option>
                 <?php foreach ($cursos_js as $c): ?>
                   <option value="<?php echo $c['codigo_curso']; ?>" data-turno="<?php echo htmlspecialchars($c['turno'] ?? 'Tarde', ENT_QUOTES, 'UTF-8'); ?>">
-                    <?php echo htmlspecialchars($c['nombre_curso'] . ' (Turno: ' . ($c['turno'] ?? 'Tarde') . ')', ENT_QUOTES, 'UTF-8'); ?>
+                    <?php echo htmlspecialchars($c['nombre_curso'] . ' (Sección ' . ($c['seccion'] ?? 'Única') . ', Turno: ' . ($c['turno'] ?? 'Tarde') . ')', ENT_QUOTES, 'UTF-8'); ?>
                   </option>
                 <?php endforeach; ?>
               </select>
@@ -568,7 +563,7 @@
               <label class="font-weight-bold text-dark">Lapso Académico</label>
               <select class="form-control dash-input" name="codigo_lapso_up" id="up-pl-lapso" required>
                 <?php foreach ($lapsos_act as $lp): ?>
-                  <option value="<?php echo $lp['codigo_lapso']; ?>"><?php echo htmlspecialchars(($lp['codigo'] ?? ('LAP-' . $lp['codigo_lapso'])) . ' - ' . ($lp['descripcion_lapso'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></option>
+                  <option value="<?php echo $lp['codigo_lapso']; ?>"><?php echo htmlspecialchars($lp['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8'); ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
@@ -749,7 +744,7 @@ function filtrarCursosPlanilla(num) {
   filtrados.forEach(c => {
     const op = document.createElement('option');
     op.value = c.codigo_curso;
-    op.textContent = c.nombre_curso + ' (Turno: ' + (c.turno || 'Mañana') + ')';
+    op.textContent = c.nombre_curso + ' (Sección ' + c.seccion + ', Turno: ' + (c.turno || 'Mañana') + ')';
     selCur.appendChild(op);
   });
   selCur.disabled = false;
@@ -773,7 +768,7 @@ function seleccionarCursoDetalle(num) {
       selTur.value = normalizarTurnoStr(cursoObj.turno) === 'tarde' ? 'Tarde' : 'Mañana';
     }
     if (infoBox && txtDet) {
-      txtDet.textContent = cursoObj.nombre_curso + ' | Duración: ' + (cursoObj.duracion || 'No especificada') + ' | Modalidad: ' + (cursoObj.modalidad || 'Presencial') + ' | Turno: ' + (cursoObj.turno || 'Mañana') + ' | Cupo máx: ' + (cursoObj.cupo_maximo || '25');
+      txtDet.textContent = cursoObj.nombre_curso + ' | Sección: ' + cursoObj.seccion + ' | Duración: ' + (cursoObj.duracion || 'No especificada') + ' | Modalidad: ' + (cursoObj.modalidad || 'Presencial') + ' | Turno: ' + (cursoObj.turno || 'Mañana') + ' | Cupo máx: ' + (cursoObj.cupo_maximo || '25');
       infoBox.style.display = 'block';
     }
   }
@@ -998,7 +993,6 @@ function limpiarPlanillaForm() {
 }
 
 function verPlanillaGuardada(b) {
-  document.getElementById('vpg-cod').textContent    = b.getAttribute('data-cod') || '—';
   document.getElementById('vpg-est').textContent    = b.getAttribute('data-est') || '—';
   document.getElementById('vpg-curso1').textContent = b.getAttribute('data-curso1') || '—';
   document.getElementById('vpg-curso2').textContent = b.getAttribute('data-curso2') || '—';
@@ -1103,6 +1097,59 @@ function filtrarTablaPlanillas() {
     tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
 }
+
+window.addEventListener('formdraft:restored', function (event) {
+  if (!event.detail || event.detail.source !== 'planilla') return;
+  const values = event.detail.values;
+  const modo = values['sel-desea-segundo'] || '0';
+  const cedula = values['buscar-cedula'] || '';
+
+  document.getElementById('p-cod-estudiante').value = '';
+  document.getElementById('est-found-banner').style.display = 'none';
+  if (cedula) {
+    const estudiante = estudiantesPlGlob.find(item => String(item.cedula).trim().toLowerCase() === cedula.trim().toLowerCase());
+    if (estudiante) {
+      document.getElementById('p-cod-estudiante').value = estudiante.cedula;
+      document.getElementById('est-found-name').textContent = estudiante.nombres + ' ' + estudiante.apellidos;
+      document.getElementById('est-found-cedula').textContent = 'Cédula verificada: ' + estudiante.cedula;
+      document.getElementById('est-found-banner').style.display = 'flex';
+    } else {
+      document.getElementById('p-cod-estudiante').value = '';
+      document.getElementById('est-found-banner').style.display = 'none';
+    }
+  }
+
+  document.getElementById('sel-desea-segundo').value = modo;
+  toggleSegundoCursoPlanilla(modo);
+
+  const motor1 = document.getElementById('sel-motor-1');
+  motor1.value = values['sel-motor-1'] || '';
+  if (motor1.value) {
+    filtrarProgramasPlanilla(1);
+    document.getElementById('sel-programa-1').value = values['sel-programa-1'] || '';
+    if (document.getElementById('sel-programa-1').value) {
+      filtrarCursosPlanilla(1);
+      document.getElementById('sel-curso-1').value = values['sel-curso-1'] || '';
+      seleccionarCursoDetalle(1);
+    }
+  }
+
+  const turno1 = document.getElementById('p-turno-1');
+  if (modo !== '2' && values['p-turno-1']) turno1.value = values['p-turno-1'];
+  if (modo !== '0') actualizarTurnoOpuestoEnCurso2();
+
+  const motor2 = document.getElementById('sel-motor-2');
+  motor2.value = values['sel-motor-2'] || '';
+  if (modo !== '0' && motor2.value) {
+    filtrarProgramasPlanilla(2);
+    document.getElementById('sel-programa-2').value = values['sel-programa-2'] || '';
+    if (document.getElementById('sel-programa-2').value) {
+      filtrarCursosPlanilla(2);
+      document.getElementById('sel-curso-2').value = values['sel-curso-2'] || '';
+      seleccionarCursoDetalle(2);
+    }
+  }
+});
 
 const formularioPlanilla = document.getElementById('form-planilla-inscripcion');
 const buscarCedulaPlanilla = document.getElementById('buscar-cedula');

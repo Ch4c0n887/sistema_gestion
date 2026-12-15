@@ -12,7 +12,8 @@ if (!class_exists('mainModel')) {
 class parroquiaModel extends mainModel {
 
     public function add_parroquia_model($datos) {
-        $sql = self::conectar()->prepare("
+        $pdo = self::conectar();
+        $sql = $pdo->prepare("
             INSERT INTO parroquia (codigo_parroquia, nombre_parroquia, id_municipio, estado) 
             VALUES (:Codigo, :Nombre, :IdMunicipio, :Estado)
         ");
@@ -21,6 +22,7 @@ class parroquiaModel extends mainModel {
         $sql->bindParam(":IdMunicipio", $datos['IdMunicipio']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "parroquia", "codigo_parroquia", "id_parroquia", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -54,13 +56,11 @@ class parroquiaModel extends mainModel {
     public function update_parroquia_model($datos) {
         $sql = self::conectar()->prepare("
             UPDATE parroquia 
-            SET codigo_parroquia = :Codigo, 
-                nombre_parroquia = :Nombre, 
+            SET nombre_parroquia = :Nombre,
                 id_municipio = :IdMunicipio, 
                 estado = :Estado 
             WHERE id_parroquia = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":IdMunicipio", $datos['IdMunicipio']);
         $sql->bindParam(":Estado", $datos['Estado']);

@@ -4,11 +4,13 @@ require_once "mainModel.php";
 class estadoModel extends mainModel {
 
     protected static function add_estado_model($datos) {
-        $sql = mainModel::conectar()->prepare("INSERT INTO estado (codigo_estado, nombre_estado, estado) VALUES (:Codigo, :Nombre, :Estado)");
+        $pdo = mainModel::conectar();
+        $sql = $pdo->prepare("INSERT INTO estado (codigo_estado, nombre_estado, estado) VALUES (:Codigo, :Nombre, :Estado)");
         $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "estado", "codigo_estado", "id_estado", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -26,8 +28,7 @@ class estadoModel extends mainModel {
     }
 
     protected static function update_estado_model($datos) {
-        $sql = mainModel::conectar()->prepare("UPDATE estado SET codigo_estado = :Codigo, nombre_estado = :Nombre, estado = :Estado WHERE id_estado = :ID");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
+        $sql = mainModel::conectar()->prepare("UPDATE estado SET nombre_estado = :Nombre, estado = :Estado WHERE id_estado = :ID");
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->bindParam(":ID", $datos['ID']);

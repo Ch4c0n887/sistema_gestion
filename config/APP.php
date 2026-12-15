@@ -2,7 +2,8 @@
 
 // ruta o dominio del servidor
 
-const APP_URL="http://localhost/sistema_gestion/";
+const APP_URL="/sistema_gestion/";
+const APP_PUBLIC_URL="http://26.248.6.230/sistema_gestion/";
 
 // nombre de la empresa o compañia
 

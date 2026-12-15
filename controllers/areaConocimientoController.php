@@ -14,13 +14,8 @@ class areaConocimientoController extends areaConocimientoModel {
             $desc   = substr(self::clean_string($_POST['descripcion'] ?? ''), 0, 180);
             $estado = self::clean_string($_POST['estado'] ?? 'Activo');
 
-            if ($codigo === "" || $nombre === "") {
-                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete el código y nombre del área.", "Tipo" => "warning"]);
-            }
-
-            $check = self::ejecutar_consulta_simple("SELECT id_area_conocimiento FROM area_conocimiento WHERE codigo_area_conocimiento = '$codigo'");
-            if ($check->rowCount() > 0) {
-                return json_encode(["Alerta" => "simple", "Titulo" => "Código duplicado", "Texto" => "Ese código ya está registrado.", "Tipo" => "error"]);
+            if ($nombre === "") {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete el nombre del área.", "Tipo" => "warning"]);
             }
 
             self::add_area_conocimiento_model([
@@ -39,7 +34,7 @@ class areaConocimientoController extends areaConocimientoModel {
     public function update_area_conocimiento_controller() {
         try {
             $id     = (int)($_POST['id_area_conocimiento_up'] ?? 0);
-            $codigo = substr(self::clean_string($_POST['codigo_area_conocimiento_up'] ?? ''), 0, 20);
+            $codigo = '';
             $nombre = substr(self::clean_string($_POST['nombre_area_conocimiento_up'] ?? ''), 0, 80);
             $desc   = substr(self::clean_string($_POST['descripcion_up'] ?? ''), 0, 180);
             $estado = self::clean_string($_POST['estado_up'] ?? 'Activo');

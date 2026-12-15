@@ -53,8 +53,6 @@
         <i class="mdi mdi-calendar-check mr-3 text-success icon-md"></i>
         <div>
           <strong class="text-dark">Lapso Habilitado Actual:</strong>
-          <span class="font-weight-bold text-success"><?php echo htmlspecialchars($lapso_activo_hoy['codigo'] ?: ('LAP-' . $lapso_activo_hoy['codigo_lapso']), ENT_QUOTES, 'UTF-8'); ?></span>
-          &nbsp;<span class="text-muted">|</span>&nbsp;
           <span class="text-muted"><?php echo htmlspecialchars($lapso_activo_hoy['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
         </div>
       </div>
@@ -96,11 +94,7 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-3 mb-3">
-                    <label class="font-weight-bold text-dark">Código del Lapso <span class="text-gold">*</span></label>
-                    <input type="text" class="form-control dash-input" name="codigo" id="l-codigo" maxlength="16" placeholder="Ej: LAP-2026-I" required>
-                  </div>
-                  <div class="col-md-6 mb-3">
+                  <div class="col-md-9 mb-3">
                     <label class="font-weight-bold text-dark">Descripción del Lapso <span class="text-gold">*</span></label>
                     <input type="text" class="form-control dash-input" name="descripcion_lapso" id="l-descripcion" maxlength="80" placeholder="Ej: Primer Período Académico 2026" required>
                   </div>
@@ -154,8 +148,6 @@
             <table class="table table-hover table-bordered dash-table align-middle w-100" id="tabla-lapsos">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Código</th>
                   <th>Descripción del Lapso</th>
                   <th class="text-center">Fecha Inicio</th>
                   <th class="text-center">Fecha Fin</th>
@@ -169,7 +161,6 @@
                   <?php foreach ($lista_lapsos_bd as $l):
                     $esAct  = (($l['estado'] ?? 'Activo') === 'Activo');
                     $idLap  = (int)$l['codigo_lapso'];
-                    $codLap = htmlspecialchars($l['codigo'] ?: ('LAP-' . $idLap), ENT_QUOTES, 'UTF-8');
                     $desLap = htmlspecialchars($l['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8');
                     $iniLap = htmlspecialchars($l['fecha_inicio'] ?: ($l['fecha_lapso'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $finLap = htmlspecialchars($l['fecha_fin'] ?: ($l['fecha_lapso'] ?? ''), ENT_QUOTES, 'UTF-8');
@@ -177,8 +168,6 @@
                     $estLap = htmlspecialchars($l['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                   ?>
                     <tr>
-                      <td class="font-weight-bold text-dark"><?php echo $idLap; ?></td>
-                      <td><span class="badge badge-light border text-dark font-weight-bold"><?php echo $codLap; ?></span></td>
                       <td class="font-weight-bold text-dark"><?php echo $desLap; ?></td>
                       <td class="text-center"><?php echo $iniLap ?: '—'; ?></td>
                       <td class="text-center"><?php echo $finLap ?: '—'; ?></td>
@@ -191,7 +180,6 @@
                       <td class="text-center">
                         <div class="acciones-grupo">
                           <button type="button" class="btn btn-accion-ver"
-                                  data-codigo="<?php echo $codLap; ?>"
                                   data-desc="<?php echo $desLap; ?>"
                                   data-inicio="<?php echo $iniLap; ?>"
                                   data-fin="<?php echo $finLap; ?>"
@@ -203,7 +191,6 @@
                           </button>
                           <button type="button" class="btn btn-accion-editar"
                                   data-id="<?php echo $idLap; ?>"
-                                  data-codigo="<?php echo $codLap; ?>"
                                   data-desc="<?php echo $desLap; ?>"
                                   data-inicio="<?php echo $iniLap; ?>"
                                   data-fin="<?php echo $finLap; ?>"
@@ -225,7 +212,7 @@
                     </tr>
                   <?php endforeach; ?>
                 <?php else: ?>
-                  <tr><td colspan="8" class="text-center text-muted py-4">No hay lapsos registrados</td></tr>
+                  <tr><td colspan="6" class="text-center text-muted py-4">No hay lapsos registrados</td></tr>
                 <?php endif; ?>
               </tbody>
             </table>
@@ -251,7 +238,7 @@
                       <option value="">— Seleccione Origen —</option>
                       <?php foreach ($lista_lapsos_bd as $l): ?>
                         <option value="<?php echo $l['codigo_lapso']; ?>">
-                          <?php echo htmlspecialchars(($l['codigo'] ?: 'LAP-' . $l['codigo_lapso']) . ' - ' . $l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
+                          <?php echo htmlspecialchars($l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
                         </option>
                       <?php endforeach; ?>
                     </select>
@@ -263,7 +250,7 @@
                       <?php foreach ($lista_lapsos_bd as $l): ?>
                         <?php if (($l['estado'] ?? 'Activo') === 'Activo'): ?>
                           <option value="<?php echo $l['codigo_lapso']; ?>">
-                            <?php echo htmlspecialchars(($l['codigo'] ?: 'LAP-' . $l['codigo_lapso']) . ' - ' . $l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
+                            <?php echo htmlspecialchars($l['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
                           </option>
                         <?php endif; ?>
                       <?php endforeach; ?>
@@ -301,7 +288,6 @@
       </div>
       <div class="modal-body p-4">
         <div class="row mb-3">
-          <div class="col-md-6"><strong>Código:</strong> <br><span id="cl-codigo" class="text-muted"></span></div>
           <div class="col-md-6"><strong>Estado:</strong> <br><span id="cl-estado" class="text-muted"></span></div>
         </div>
         <div class="mb-3"><strong>Descripción:</strong> <br><span id="cl-desc" class="text-muted"></span></div>
@@ -330,10 +316,6 @@
         <div class="modal-body">
           <input type="hidden" name="actualizarLapso" value="1">
           <input type="hidden" name="codigo_lapso_up" id="up-lapso-id">
-          <div class="form-group">
-            <label class="font-weight-bold text-dark">Código del Lapso <span class="text-gold">*</span></label>
-            <input type="text" class="form-control dash-input" name="codigo_up" id="up-lapso-codigo" maxlength="16" required>
-          </div>
           <div class="form-group">
             <label class="font-weight-bold text-dark">Descripción <span class="text-gold">*</span></label>
             <input type="text" class="form-control dash-input" name="descripcion_lapso_up" id="up-lapso-desc" maxlength="80" required>
@@ -367,7 +349,6 @@
 
 <script>
 function verLapsoModal(b) {
-  document.getElementById('cl-codigo').textContent    = b.getAttribute('data-codigo') || '—';
   document.getElementById('cl-desc').textContent      = b.getAttribute('data-desc') || '—';
   document.getElementById('cl-inicio').textContent    = b.getAttribute('data-inicio') || '—';
   document.getElementById('cl-fin').textContent       = b.getAttribute('data-fin') || '—';
@@ -376,7 +357,6 @@ function verLapsoModal(b) {
 }
 function editarLapsoModal(b) {
   document.getElementById('up-lapso-id').value     = b.getAttribute('data-id') || '';
-  document.getElementById('up-lapso-codigo').value = b.getAttribute('data-codigo') || '';
   document.getElementById('up-lapso-desc').value   = b.getAttribute('data-desc') || '';
   document.getElementById('up-lapso-inicio').value = b.getAttribute('data-inicio') || '';
   document.getElementById('up-lapso-fin').value    = b.getAttribute('data-fin') || '';

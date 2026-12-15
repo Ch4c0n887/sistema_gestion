@@ -30,7 +30,8 @@ class areaModel extends mainModel {
     }
 
     public static function add_area_model($datos) {
-        $sql = self::conectar()->prepare("
+        $pdo = self::conectar();
+        $sql = $pdo->prepare("
             INSERT INTO area_de_formacion (codigo, nombre_area, descripcion, codigo_curso, fecha_registro, estado)
             VALUES (:Codigo, :Nombre, :Descripcion, :Curso, :Fecha, :Estado)
         ");
@@ -41,20 +42,19 @@ class areaModel extends mainModel {
         $sql->bindParam(":Fecha", $datos['Fecha']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "area_de_formacion", "codigo", "codigo_area_formacion", $pdo->lastInsertId());
         return $sql;
     }
 
     public static function update_area_model($datos) {
         $sql = self::conectar()->prepare("
             UPDATE area_de_formacion
-            SET codigo = :Codigo,
-                nombre_area = :Nombre,
+            SET nombre_area = :Nombre,
                 descripcion = :Descripcion,
                 codigo_curso = :Curso,
                 estado = :Estado
             WHERE codigo_area_formacion = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":Descripcion", $datos['Descripcion']);
         $sql->bindParam(":Curso", $datos['Curso'], PDO::PARAM_INT);

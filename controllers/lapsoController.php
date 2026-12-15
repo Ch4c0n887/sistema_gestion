@@ -33,15 +33,6 @@ class lapsoController extends lapsoModel {
                 ]);
             }
 
-            if ($codigo === "") {
-                $codigo = "LAP-" . date('Y', strtotime($inicio)) . "-" . rand(100, 999);
-            }
-
-            $check = self::ejecutar_consulta_simple("SELECT codigo_lapso FROM lapso WHERE codigo = '$codigo'");
-            if ($check->rowCount() > 0) {
-                $codigo = $codigo . "-" . rand(10, 99);
-            }
-
             self::add_lapso_model([
                 "Codigo"      => $codigo,
                 "Descripcion" => $desc,
@@ -73,13 +64,13 @@ class lapsoController extends lapsoModel {
     public function update_lapso_controller() {
         try {
             $id     = (int)($_POST['codigo_lapso_up'] ?? 0);
-            $codigo = substr(trim(self::clean_string($_POST['codigo_up'] ?? '')), 0, 20);
+            $codigo = '';
             $desc   = substr(trim(self::clean_string($_POST['descripcion_lapso_up'] ?? '')), 0, 90);
             $inicio = trim(self::clean_string($_POST['fecha_inicio_up'] ?? ''));
             $fin    = trim(self::clean_string($_POST['fecha_fin_up'] ?? ''));
             $estado = trim(self::clean_string($_POST['estado_up'] ?? 'Activo'));
 
-            if ($id <= 0 || $codigo === "" || $desc === "" || $inicio === "" || $fin === "") {
+            if ($id <= 0 || $desc === "" || $inicio === "" || $fin === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",

@@ -29,7 +29,7 @@
           ORDER BY nombre_programa ASC
       ")->fetchAll(PDO::FETCH_ASSOC);
       $cursos_activos_area = $ins_ha->consultar("
-          SELECT c.codigo_curso, c.codigo, c.nombre_curso, c.codigo_programa,
+          SELECT c.codigo_curso, c.codigo, c.nombre_curso, c.seccion, c.codigo_programa,
                  p.codigo_motor_asociado
           FROM cursos c
           INNER JOIN programa p ON p.codigo_programa = c.codigo_programa
@@ -38,7 +38,7 @@
           ORDER BY c.nombre_curso ASC
       ")->fetchAll(PDO::FETCH_ASSOC);
       $areas_formacion_bd = $ins_ha->consultar("
-          SELECT a.*, c.nombre_curso, c.codigo_curso, p.nombre_programa,
+          SELECT a.*, c.nombre_curso, c.seccion AS seccion_curso, c.codigo_curso, p.nombre_programa,
                  p.codigo_programa, m.nombre AS nombre_motor, m.codigo_motor
           FROM area_de_formacion a
           LEFT JOIN cursos c ON a.codigo_curso = c.codigo_curso
@@ -94,10 +94,6 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-3 mb-3">
-                    <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-                    <input type="text" class="form-control dash-input" name="codigo" maxlength="15" placeholder="Ej: AR-AGRO" required>
-                  </div>
                   <div class="col-md-5 mb-3">
                     <label class="font-weight-bold text-dark">Nombre del Área <span class="text-gold">*</span></label>
                     <input type="text" class="form-control dash-input" name="nombre_area" maxlength="65" placeholder="Ej: Producción Agrícola" required>
@@ -168,7 +164,6 @@
             <table class="table table-hover table-bordered dash-table align-middle w-100">
               <thead>
                 <tr>
-                  <th>Código</th>
                   <th>Nombre de Área</th>
                   <th>Motor</th>
                   <th>Programa</th>
@@ -183,7 +178,6 @@
                   <?php foreach ($areas_formacion_bd as $area):
                     $esAct  = (($area['estado'] ?? 'Activo') === 'Activo');
                     $idAr   = (int)$area['codigo_area_formacion'];
-                    $codAr  = htmlspecialchars($area['codigo'] ?? ('AR-' . $idAr), ENT_QUOTES, 'UTF-8');
                     $nomAr  = htmlspecialchars($area['nombre_area'] ?? '', ENT_QUOTES, 'UTF-8');
                     $desAr  = htmlspecialchars($area['descripcion'] ?? '', ENT_QUOTES, 'UTF-8');
                     $motorId = (int)($area['codigo_motor'] ?? 0);
@@ -192,14 +186,14 @@
                     $programaNom = htmlspecialchars($area['nombre_programa'] ?? '—', ENT_QUOTES, 'UTF-8');
                     $curId  = (int)($area['codigo_curso'] ?? 0);
                     $curNom = htmlspecialchars($area['nombre_curso'] ?? '—', ENT_QUOTES, 'UTF-8');
+                    $curSec = htmlspecialchars($area['seccion_curso'] ?? 'Única', ENT_QUOTES, 'UTF-8');
                     $estAr  = htmlspecialchars($area['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                   ?>
                     <tr>
-                      <td><span class="badge badge-light border text-dark font-weight-bold"><?php echo $codAr; ?></span></td>
                       <td class="font-weight-bold text-dark"><?php echo $nomAr; ?></td>
                       <td><?php echo $motorNom; ?></td>
                       <td><?php echo $programaNom; ?></td>
-                      <td><?php echo $curNom; ?></td>
+                      <td><?php echo $curNom; ?> <small class="text-muted">(Sección <?php echo $curSec; ?>)</small></td>
                       <td><small class="text-muted"><?php echo $desAr; ?></small></td>
                       <td class="text-center">
                         <span class="badge <?php echo $esAct ? 'bg-success' : 'bg-secondary'; ?> text-white px-2 py-1"><?php echo $estAr; ?></span>
@@ -207,7 +201,6 @@
                       <td class="text-center">
                         <div class="acciones-grupo">
                           <button type="button" class="btn btn-accion-ver"
-                                  data-codigo="<?php echo $codAr; ?>"
                                   data-nombre="<?php echo $nomAr; ?>"
                                   data-motor="<?php echo $motorNom; ?>"
                                   data-programa="<?php echo $programaNom; ?>"
@@ -218,7 +211,6 @@
                                   onclick="verAreaModal(this)" title="Visualizar"><i class="mdi mdi-eye"></i></button>
                           <button type="button" class="btn btn-accion-editar"
                                   data-id="<?php echo $idAr; ?>"
-                                  data-codigo="<?php echo $codAr; ?>"
                                   data-nombre="<?php echo $nomAr; ?>"
                                   data-motorid="<?php echo $motorId; ?>"
                                   data-programaid="<?php echo $programaId; ?>"
@@ -240,7 +232,7 @@
                     </tr>
                   <?php endforeach; ?>
                 <?php else: ?>
-                  <tr><td colspan="8" class="text-center text-muted py-4">No hay áreas de formación registradas</td></tr>
+                  <tr><td colspan="7" class="text-center text-muted py-4">No hay áreas de formación registradas</td></tr>
                 <?php endif; ?>
               </tbody>
             </table>
@@ -266,11 +258,7 @@
           <input type="hidden" name="actualizarArea" value="1">
           <input type="hidden" name="codigo_area_formacion_up" id="up-id_area">
           <div class="row">
-            <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="codigo_up" id="up-area-codigo" maxlength="15" type="text" required>
-            </div>
-            <div class="col-md-8 form-group">
+            <div class="col-md-12 form-group">
               <label class="font-weight-bold text-dark">Nombre del Área <span class="text-gold">*</span></label>
               <input class="form-control dash-input" name="nombre_area_up" id="up-area-nombre" maxlength="65" type="text" required>
             </div>
@@ -326,7 +314,6 @@
         <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body p-4">
-        <div class="mb-3"><strong>Código:</strong> <br><span id="ca-codigo" class="text-muted"></span></div>
         <div class="mb-3"><strong>Nombre del Área:</strong> <br><span id="ca-nombre" class="text-muted"></span></div>
         <div class="mb-3"><strong>Motor:</strong> <br><span id="ca-motor" class="text-muted"></span></div>
         <div class="mb-3"><strong>Programa:</strong> <br><span id="ca-programa" class="text-muted"></span></div>
@@ -394,7 +381,7 @@ function filtrarCursosArea(programaId = 'area-programa', cursoId = 'area-curso',
     .forEach(item => {
       const option = document.createElement('option');
       option.value = item.codigo_curso;
-      option.textContent = item.nombre_curso;
+      option.textContent = item.nombre_curso + ' (Sección ' + item.seccion + ')';
       curso.appendChild(option);
     });
   curso.disabled = false;
@@ -403,7 +390,6 @@ function filtrarCursosArea(programaId = 'area-programa', cursoId = 'area-curso',
 
 function editarAreaModal(b) {
   document.getElementById('up-id_area').value          = b.getAttribute('data-id') || '';
-  document.getElementById('up-area-codigo').value      = b.getAttribute('data-codigo') || '';
   document.getElementById('up-area-nombre').value      = b.getAttribute('data-nombre') || '';
   document.getElementById('up-area-descripcion').value = b.getAttribute('data-desc') || '';
   document.getElementById('up-area-estado').value      = b.getAttribute('data-estado') || 'Activo';
@@ -417,7 +403,6 @@ function editarAreaModal(b) {
   );
 }
 function verAreaModal(b) {
-  document.getElementById('ca-codigo').textContent      = b.getAttribute('data-codigo') || 'N/A';
   document.getElementById('ca-nombre').textContent      = b.getAttribute('data-nombre') || 'N/A';
   document.getElementById('ca-motor').textContent       = b.getAttribute('data-motor') || 'N/A';
   document.getElementById('ca-programa').textContent    = b.getAttribute('data-programa') || 'N/A';

@@ -24,14 +24,14 @@
 
           $planillas_raw = $ins_hi->consultar("
               SELECT p.*,
-                     e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.edad, e.sexo,
+                     e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
                      e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
                      e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
                      e.religion, e.estudia, e.institucion, e.grado_instruccion,
-                     c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.modalidad AS modalidad_1,
+                     c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1, c1.modalidad AS modalidad_1,
                      pr1.codigo_programa AS cod_programa_1, pr1.nombre_programa AS nombre_programa_1,
                      m1.codigo_motor AS cod_motor_1, m1.nombre AS nombre_motor_1,
-                     c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.modalidad AS modalidad_2,
+                     c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2, c2.modalidad AS modalidad_2,
                      pr2.codigo_programa AS cod_programa_2, pr2.nombre_programa AS nombre_programa_2,
                      m2.codigo_motor AS cod_motor_2, m2.nombre AS nombre_motor_2,
                      l.codigo AS codigo_lapso_str, l.descripcion_lapso
@@ -54,6 +54,7 @@
               $item1['num_curso']       = 1;
               $item1['codigo_curso']    = $row['cod_curso_1'];
               $item1['nombre_curso']    = $row['nombre_curso_1'];
+              $item1['seccion_curso']   = $row['seccion_curso_1'];
               $item1['turno_actual']    = $row['turno'] ?: 'Mañana';
               $item1['codigo_programa'] = $row['cod_programa_1'];
               $item1['nombre_programa'] = $row['nombre_programa_1'];
@@ -67,6 +68,7 @@
                   $item2['num_curso']       = 2;
                   $item2['codigo_curso']    = $row['cod_curso_2_id'];
                   $item2['nombre_curso']    = $row['nombre_curso_2'];
+                  $item2['seccion_curso']   = $row['seccion_curso_2'];
                   $item2['turno_actual']    = $row['turno_2'] ?: 'Tarde';
                   $item2['codigo_programa'] = $row['cod_programa_2'];
                   $item2['nombre_programa'] = $row['nombre_programa_2'];
@@ -114,7 +116,7 @@
                   <option value="">— Todos los Lapsos —</option>
                   <?php foreach ($lapsos_filtro as $lp): ?>
                     <option value="<?php echo $lp['codigo_lapso']; ?>">
-                      <?php echo htmlspecialchars(($lp['codigo'] ?: 'LAP-' . $lp['codigo_lapso']) . ' - ' . $lp['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
+                      <?php echo htmlspecialchars($lp['descripcion_lapso'], ENT_QUOTES, 'UTF-8'); ?>
                     </option>
                   <?php endforeach; ?>
                 </select>
@@ -150,7 +152,7 @@
                   <option value="">— Todos los Cursos —</option>
                   <?php foreach ($cursos_filtro as $c): ?>
                     <option value="<?php echo $c['codigo_curso']; ?>" data-programa="<?php echo $c['codigo_programa']; ?>">
-                      <?php echo htmlspecialchars($c['nombre_curso'] . ' (' . ($c['turno'] ?? 'Mañana') . ')', ENT_QUOTES, 'UTF-8'); ?>
+                      <?php echo htmlspecialchars($c['nombre_curso'] . ' (Sección ' . ($c['seccion'] ?? 'Única') . ', ' . ($c['turno'] ?? 'Mañana') . ')', ENT_QUOTES, 'UTF-8'); ?>
                     </option>
                   <?php endforeach; ?>
                 </select>
@@ -166,8 +168,10 @@
                   <i class="mdi mdi-refresh mr-1"></i> Mostrar Todas
                 </button>
               </div>
-              <!-- Botón Generar Reporte PDF inhabilitado por los momentos -->
-              <button type="button" class="btn btn-danger px-4 disabled" disabled style="cursor: not-allowed; opacity: 0.6;" title="Opción inhabilitada temporalmente">
+              <button type="button" id="btn-generar-reporte-matricula" class="btn btn-dash-primary px-4" disabled
+                      data-report-url="<?php echo htmlspecialchars(APP_URL . 'report/reporte-grande.php', ENT_QUOTES, 'UTF-8'); ?>"
+                      onclick="abrirReporteMatriculaInicial()"
+                      title="Seleccione un motor, programa y curso específico">
                 <i class="mdi mdi-file-pdf-box mr-1"></i> Generar Reporte PDF
               </button>
             </div>
@@ -187,7 +191,7 @@
           <div class="mb-4">
             <div class="search-box-dash">
               <i class="mdi mdi-magnify"></i>
-              <input type="text" class="form-control" id="buscar-inscrito" placeholder="Buscar por código de planilla, cédula, nombre del estudiante, curso o turno (Mañana / Tarde)..." oninput="aplicarFiltrosInscritos()">
+              <input type="text" class="form-control" id="buscar-inscrito" placeholder="Buscar por cédula, estudiante, curso o turno (Mañana / Tarde)..." oninput="aplicarFiltrosInscritos()">
             </div>
           </div>
 
@@ -195,7 +199,6 @@
             <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-inscritos-lapso">
               <thead>
                 <tr>
-                  <th class="font-weight-bold">Planilla</th>
                   <th class="font-weight-bold">Cédula</th>
                   <th class="font-weight-bold">Estudiante</th>
                   <th class="font-weight-bold">Motor</th>
@@ -211,26 +214,31 @@
                 <?php if (!empty($planillas_lista)): ?>
                   <?php foreach ($planillas_lista as $pl):
                     $numCurso = (int)($pl['num_curso'] ?? 1);
-                    $codPl    = htmlspecialchars($pl['codigo_planilla'] ?: ('PLN-' . $pl['cod_planilla']), ENT_QUOTES, 'UTF-8');
+                    $fechaNacimiento = (string)($pl['fecha_nacimiento'] ?? '');
+                    $nacimiento = DateTime::createFromFormat('!Y-m-d', $fechaNacimiento);
+                    $hoy = new DateTime('today');
+                    $edadActual = ($fechaNacimiento !== '' && $fechaNacimiento !== '0000-00-00' && $nacimiento && $nacimiento->format('Y-m-d') === $fechaNacimiento && $nacimiento <= $hoy)
+                      ? (int)$nacimiento->diff($hoy)->y
+                      : '';
                     $cedSt    = htmlspecialchars($pl['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
                     $nomSt    = htmlspecialchars(($pl['apellidos'] ?? '') . ' ' . ($pl['nombres'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $nomMo    = htmlspecialchars($pl['nombre_motor'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
                     $nomPr    = htmlspecialchars($pl['nombre_programa'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
-                    $nomCu    = htmlspecialchars($pl['nombre_curso'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
-                    $nomLp    = htmlspecialchars(trim(($pl['codigo_lapso_str'] ?? '') . ' - ' . ($pl['descripcion_lapso'] ?? ''), ' -'), ENT_QUOTES, 'UTF-8');
+                    $nombreCursoCompleto = ($pl['nombre_curso'] ?? 'N/A') . ' (Sección ' . ($pl['seccion_curso'] ?? 'Única') . ')';
+                    $nomCu    = htmlspecialchars($nombreCursoCompleto, ENT_QUOTES, 'UTF-8');
+                    $nomLp    = htmlspecialchars($pl['descripcion_lapso'] ?? '', ENT_QUOTES, 'UTF-8');
                     $turPl    = htmlspecialchars($pl['turno_actual'] ?? 'Mañana', ENT_QUOTES, 'UTF-8');
                     $estPl    = htmlspecialchars($pl['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
 
                     $jsonDetalle = htmlspecialchars(json_encode([
                         'cod_planilla'         => $pl['cod_planilla'],
                         'num_curso'            => $numCurso,
-                        'codigo_planilla'      => $pl['codigo_planilla'] ?: ('PLN-' . $pl['cod_planilla']),
                         'fecha_inscripcion'    => $pl['fecha_inscripcion'] ?? '',
                         'cedula'               => $pl['cedula'] ?? '',
                         'nombres'              => $pl['nombres'] ?? '',
                         'apellidos'            => $pl['apellidos'] ?? '',
                         'fecha_nacimiento'     => $pl['fecha_nacimiento'] ?? '',
-                        'edad'                 => $pl['edad'] ?? '',
+                        'edad'                 => $edadActual,
                         'sexo'                 => $pl['sexo'] ?? '',
                         'lugar_nacimiento'     => $pl['lugar_nacimiento'] ?? '',
                         'telefono'             => $pl['telefono'] ?? '',
@@ -246,7 +254,7 @@
                         'grado_instruccion'    => $pl['grado_instruccion'] ?? '',
                         'nombre_motor'         => $pl['nombre_motor'] ?? 'N/A',
                         'nombre_programa'      => $pl['nombre_programa'] ?? 'N/A',
-                        'nombre_curso'         => $pl['nombre_curso'] ?? 'N/A',
+                        'nombre_curso'         => $nombreCursoCompleto,
                         'lapso'                => $nomLp ?: 'Sin lapso',
                         'turno'                => $pl['turno_actual'] ?? 'Mañana',
                         'estado'               => $pl['estado'] ?? 'Activo'
@@ -257,10 +265,6 @@
                         data-motor="<?php echo (int)($pl['codigo_motor'] ?? 0); ?>"
                         data-programa="<?php echo (int)($pl['codigo_programa'] ?? 0); ?>"
                         data-curso="<?php echo (int)($pl['codigo_curso'] ?? 0); ?>">
-                      <td>
-                        <span class="badge badge-light border text-dark font-weight-bold"><?php echo $codPl; ?></span>
-                        <br><small class="text-muted">Curso <?php echo $numCurso; ?></small>
-                      </td>
                       <td class="font-weight-bold text-dark"><?php echo $cedSt; ?></td>
                       <td><?php echo $nomSt; ?></td>
                       <td><?php echo $nomMo; ?></td>
@@ -294,7 +298,7 @@
                     </tr>
                   <?php endforeach; ?>
                 <?php else: ?>
-                  <tr><td colspan="10" class="text-center text-muted py-4">No hay planillas registradas</td></tr>
+                  <tr><td colspan="9" class="text-center text-muted py-4">No hay planillas registradas</td></tr>
                 <?php endif; ?>
               </tbody>
             </table>
@@ -322,7 +326,6 @@
           <i class="mdi mdi-file-document-outline text-warning mr-1"></i> Información de la Inscripción
         </h6>
         <div class="row mb-3">
-          <div class="col-md-4"><strong>Código Planilla:</strong> <br><span id="vi-planilla" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Fecha Inscripción:</strong> <br><span id="vi-fecha" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Estado Planilla:</strong> <br><span id="vi-estado" class="text-muted"></span></div>
         </div>
@@ -385,8 +388,11 @@ function cascadaMotorInscritos() {
 
     Array.from(selProg.options).forEach(opt => {
         if (!opt.value) return;
-        opt.style.display = (!idMotor || opt.getAttribute('data-motor') === idMotor) ? '' : 'none';
+        const coincide = !!idMotor && opt.getAttribute('data-motor') === idMotor;
+        opt.hidden = !coincide;
+        opt.disabled = !coincide;
     });
+    selProg.disabled = !idMotor;
     cascadaProgramaInscritos();
 }
 
@@ -397,8 +403,11 @@ function cascadaProgramaInscritos() {
 
     Array.from(selCur.options).forEach(opt => {
         if (!opt.value) return;
-        opt.style.display = (!idProg || opt.getAttribute('data-programa') === idProg) ? '' : 'none';
+        const coincide = !!idProg && opt.getAttribute('data-programa') === idProg;
+        opt.hidden = !coincide;
+        opt.disabled = !coincide;
     });
+    selCur.disabled = !idProg;
     aplicarFiltrosInscritos();
 }
 
@@ -430,6 +439,8 @@ function aplicarFiltrosInscritos() {
     if (badge) {
         badge.textContent = visibles + ' registro' + (visibles !== 1 ? 's' : '');
     }
+
+    actualizarBotonReporteMatricula();
 }
 
 function limpiarFiltrosInscritos() {
@@ -440,10 +451,42 @@ function limpiarFiltrosInscritos() {
     aplicarFiltrosInscritos();
 }
 
+function actualizarBotonReporteMatricula() {
+    const boton = document.getElementById('btn-generar-reporte-matricula');
+    const motor = document.getElementById('f-motor');
+    const programa = document.getElementById('f-programa');
+    const curso = document.getElementById('f-curso');
+    if (!boton || !motor || !programa || !curso) return;
+
+    const programaSeleccionado = programa.options[programa.selectedIndex];
+    const cursoSeleccionado = curso.options[curso.selectedIndex];
+    const seleccionValida = !!motor.value && !!programa.value && !!curso.value
+        && programaSeleccionado.getAttribute('data-motor') === motor.value
+        && cursoSeleccionado.getAttribute('data-programa') === programa.value;
+    boton.disabled = !seleccionValida;
+    boton.title = seleccionValida
+        ? 'Generar matrícula inicial del curso y sección seleccionados'
+        : 'Seleccione un motor, programa y curso específico';
+}
+
+function abrirReporteMatriculaInicial() {
+    actualizarBotonReporteMatricula();
+    const boton = document.getElementById('btn-generar-reporte-matricula');
+    if (!boton || boton.disabled) return;
+
+    const parametros = new URLSearchParams({
+        cod_curso: document.getElementById('f-curso').value,
+        modo: 'editar'
+    });
+    const lapso = document.getElementById('f-lapso').value;
+    if (lapso) parametros.set('codigo_lapso', lapso);
+
+    window.open(boton.dataset.reportUrl + '?' + parametros.toString(), '_blank', 'noopener');
+}
+
 function verDetalleInscrito(btn) {
     const d = JSON.parse(btn.getAttribute('data-inscrito') || '{}');
 
-    document.getElementById('vi-planilla').textContent    = (d.codigo_planilla || 'N/A') + ' (Curso ' + (d.num_curso || 1) + ')';
     document.getElementById('vi-fecha').textContent       = d.fecha_inscripcion || 'N/A';
     document.getElementById('vi-estado').textContent      = d.estado || 'N/A';
     document.getElementById('vi-lapso').textContent       = d.lapso || 'N/A';
@@ -478,6 +521,7 @@ function verDetalleInscrito(btn) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    cascadaMotorInscritos();
     aplicarFiltrosInscritos();
 });
 </script>

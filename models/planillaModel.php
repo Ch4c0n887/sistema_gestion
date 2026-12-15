@@ -75,20 +75,17 @@ class planillaModel extends mainModel {
         $this->asegurar_estructura_planilla();
         $pdo = self::conectar();
 
-        $nextId = (int)$pdo->query("SELECT COALESCE(MAX(cod_planilla), 0) + 1 FROM planilla")->fetchColumn();
-
         $sql = $pdo->prepare("
             INSERT INTO planilla (
-                cod_planilla, codigo_planilla, fecha_inscripcion, turno, turno_2,
+                codigo_planilla, fecha_inscripcion, turno, turno_2,
                 cancelacion_ficha, cod_curso, cod_curso_2, cod_estudiante, codigo_lapso, estado
             ) VALUES (
-                :Id, :CodigoPlanilla, :Fecha, :Turno1, :Turno2,
+                :CodigoPlanilla, :Fecha, :Turno1, :Turno2,
                 :Ficha, :Curso1, :Curso2, :Estudiante, :Lapso, :Estado
             )
         ");
 
-        $sql->bindValue(":Id", $nextId, PDO::PARAM_INT);
-        $sql->bindValue(":CodigoPlanilla", $datos['CodigoPlanilla'], PDO::PARAM_STR);
+        $sql->bindValue(":CodigoPlanilla", '', PDO::PARAM_STR);
         $sql->bindValue(":Fecha", $datos['Fecha'], PDO::PARAM_STR);
         $sql->bindValue(":Turno1", $datos['Turno1'], PDO::PARAM_STR);
 
@@ -112,6 +109,7 @@ class planillaModel extends mainModel {
         $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
 
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "planilla", "codigo_planilla", "cod_planilla", $pdo->lastInsertId());
         return $sql;
     }
 

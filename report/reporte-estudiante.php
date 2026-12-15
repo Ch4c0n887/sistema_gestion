@@ -29,7 +29,7 @@ class reporteEstudianteModel extends mainModel {
                        e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
                        e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
                        e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
-                       e.religion, e.estudia, e.institucion, e.grado_instruccion, e.edad,
+                       e.religion, e.estudia, e.institucion, e.grado_instruccion,
                        c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.turno AS turno_curso_1,
                        c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.turno AS turno_curso_2,
                        l.codigo AS codigo_lapso_str, l.descripcion_lapso
@@ -48,7 +48,7 @@ class reporteEstudianteModel extends mainModel {
                        e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
                        e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
                        e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
-                       e.religion, e.estudia, e.institucion, e.grado_instruccion, e.edad,
+                       e.religion, e.estudia, e.institucion, e.grado_instruccion,
                        c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.turno AS turno_curso_1,
                        c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.turno AS turno_curso_2,
                        l.codigo AS codigo_lapso_str, l.descripcion_lapso
@@ -82,6 +82,11 @@ class reporteEstudianteController extends reporteEstudianteModel {
 
         $fecha_nac_raw = $db['fecha_nacimiento'] ?? '';
         $fecha_nac_fmt = ($fecha_nac_raw && $fecha_nac_raw !== '0000-00-00') ? date('d/m/Y', strtotime($fecha_nac_raw)) : '';
+        $nacimiento = DateTime::createFromFormat('!Y-m-d', (string)$fecha_nac_raw);
+        $hoy = new DateTime('today');
+        $edad_actual = ($fecha_nac_raw !== '' && $fecha_nac_raw !== '0000-00-00' && $nacimiento && $nacimiento->format('Y-m-d') === $fecha_nac_raw && $nacimiento <= $hoy)
+            ? (string)$nacimiento->diff($hoy)->y
+            : '';
 
         $fecha_ins_raw = $db['fecha_inscripcion'] ?? '';
         $fecha_ins_fmt = ($fecha_ins_raw && $fecha_ins_raw !== '0000-00-00') ? date('d-m-y', strtotime($fecha_ins_raw)) : date('d-m-y');
@@ -108,13 +113,13 @@ class reporteEstudianteController extends reporteEstudianteModel {
         $datos = [
             'cod_planilla'         => $db['cod_planilla'] ?? $cod_planilla,
             'num_curso'            => (int)$num_curso,
-            'anio_escolar'         => '2026/2027',
+            'anio_escolar'         => date('Y') . '/' . ((int)date('Y') + 1),
             'cedula'               => $db['cedula'] ?? '',
             'apellidos'            => $apellidos_db,
             'nombres'              => $nombres_db,
             'lugar_nacimiento'     => $db['lugar_nacimiento'] ?? '',
             'fecha_nacimiento'     => $fecha_nac_fmt,
-            'edad'                 => (string)($db['edad'] ?? ''),
+            'edad'                 => $edad_actual,
             'sexo'                 => strtoupper($db['sexo'] ?? ''),
             'direccion_habitacion' => $db['direccion_habitacion'] ?? '',
             'telefono'             => $db['telefono'] ?? '',
@@ -149,7 +154,7 @@ class reporteEstudianteController extends reporteEstudianteModel {
 
         if (!empty($postData)) {
             foreach ($datos as $key => $val) {
-                if (isset($postData[$key])) {
+                if ($key !== 'edad' && isset($postData[$key])) {
                     $datos[$key] = trim((string)$postData[$key]);
                 }
             }
@@ -192,6 +197,14 @@ $acuerdos = [
     "19 PROHIBIDO SENTARSE EN LOS VENTANALES.",
     "20 PRESENTAR POR ESCRITO ANTE LA DIRECCION DEL PLANTEL CUALQUIER SITUACION QUE AFECTE EL PROCESO DE ENSEÑANZA APRENDIZAJE."
 ];
+
+if (isset($_POST['acuerdos']) && is_array($_POST['acuerdos'])) {
+    foreach ($acuerdos as $idx => $acuerdo) {
+        if (isset($_POST['acuerdos'][$idx]) && is_string($_POST['acuerdos'][$idx])) {
+            $acuerdos[$idx] = trim(mb_substr(strip_tags($_POST['acuerdos'][$idx]), 0, 500, 'UTF-8'));
+        }
+    }
+}
 
 /* ==========================================================================
    4. VISTA EDITABLE EN PANTALLA (IDÉNTICA AL FORMATO FÍSICO DE LA FICHA)
@@ -254,8 +267,16 @@ if ($modo !== 'pdf'):
       font-weight: bold;
       line-height: 1.25;
     }
+    .cintillo-logo {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 9mm;
+      object-fit: contain;
+      object-position: left center;
+    }
     .cintillo-col { padding: 2px 8px; }
-    .cintillo-col.col-1 { width: 28%; padding-left: 0; }
+    .cintillo-col.col-1 { width: 28%; padding-left: 0; padding-right: 0; display: flex; align-items: center; }
     .cintillo-col.col-2 { width: 25%; border-left: 1px solid #000; }
     .cintillo-col.col-3 { width: 26%; border-left: 1px solid #000; }
     .cintillo-col.col-4 { width: 21%; border-left: 1px solid #000; }
@@ -329,6 +350,26 @@ if ($modo !== 'pdf'):
       margin-bottom: 1.5px;
       text-align: left;
     }
+    .acuerdo-input {
+      display: block;
+      width: 100%;
+      min-height: 15px;
+      padding: 0;
+      border: 0;
+      border-bottom: 1px dashed transparent;
+      border-radius: 0;
+      resize: none;
+      overflow: hidden;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      line-height: inherit;
+      outline: none;
+    }
+    .acuerdo-input:focus {
+      border-bottom-color: #777;
+      background-color: #fff9db;
+    }
     .acuerdo-bold { font-weight: bold; }
 
     @media print {
@@ -341,6 +382,10 @@ if ($modo !== 'pdf'):
         min-height: auto;
       }
       .input-anio { border-bottom: none; }
+      .acuerdo-input {
+        border: none !important;
+        background: transparent !important;
+      }
     }
   </style>
 </head>
@@ -364,7 +409,9 @@ if ($modo !== 'pdf'):
     <div class="hoja-a4">
       <!-- CINTILLO INSTITUCIONAL -->
       <div class="cintillo">
-        <div class="cintillo-col col-1">Ministerio<br>del Poder Popular<br>para la Educación</div>
+        <div class="cintillo-col col-1">
+          <img class="cintillo-logo" src="<?php echo APP_URL; ?>views/assets/images/brand_icons/logo-educacion-ministerio-header.png" alt="Logo del Ministerio de Educación">
+        </div>
         <div class="cintillo-col col-2">ZONA EDUCATIVA<br>ESTADO PORTUGUESA</div>
         <div class="cintillo-col col-3">DIRECCION DE EDUCACIÓN<br>ESTADO PORTUGUESA</div>
         <div class="cintillo-col col-4">MUNICIPIO ESCOLAR<br>TUREN</div>
@@ -402,7 +449,7 @@ if ($modo !== 'pdf'):
         <span class="lbl" style="padding-left: 6px;">FECHA DE NAC.</span>
         <input type="text" name="fecha_nacimiento" class="linea-input" style="width: 16%; text-align: center;" value="<?php echo htmlspecialchars($d['fecha_nacimiento'], ENT_QUOTES, 'UTF-8'); ?>">
         <span class="lbl" style="padding-left: 6px;">EDAD:</span>
-        <input type="text" name="edad" class="linea-input" style="width: 7%; text-align: center;" value="<?php echo htmlspecialchars($d['edad'], ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="text" name="edad" class="linea-input" style="width: 7%; text-align: center;" value="<?php echo htmlspecialchars($d['edad'], ENT_QUOTES, 'UTF-8'); ?>" readonly>
         <span class="lbl" style="padding-left: 6px;">SEXO:</span>
         <input type="text" name="sexo" class="linea-input" style="flex: 1; text-align: center;" value="<?php echo htmlspecialchars($d['sexo'], ENT_QUOTES, 'UTF-8'); ?>">
       </div>
@@ -501,7 +548,7 @@ if ($modo !== 'pdf'):
       <div class="lista-acuerdos">
         <?php foreach ($acuerdos as $idx => $texto_acuerdo): ?>
           <div class="acuerdo-item <?php echo ($idx === 7 || $idx === 8) ? 'acuerdo-bold' : ''; ?>">
-            <?php echo htmlspecialchars($texto_acuerdo, ENT_QUOTES, 'UTF-8'); ?>
+            <textarea class="acuerdo-input" name="acuerdos[<?php echo $idx; ?>]" rows="1" maxlength="500" aria-label="Acuerdo <?php echo $idx + 1; ?>"><?php echo htmlspecialchars($texto_acuerdo, ENT_QUOTES, 'UTF-8'); ?></textarea>
           </div>
         <?php endforeach; ?>
       </div>
@@ -527,6 +574,24 @@ if ($modo !== 'pdf'):
     </div>
   </form>
 
+  <script>
+    (function () {
+      var campos = document.querySelectorAll('.acuerdo-input');
+      function ajustarAltura(campo) {
+        campo.style.height = 'auto';
+        campo.style.height = campo.scrollHeight + 'px';
+      }
+      campos.forEach(function (campo) {
+        ajustarAltura(campo);
+        campo.addEventListener('input', function () {
+          ajustarAltura(campo);
+        });
+      });
+      window.addEventListener('beforeprint', function () {
+        campos.forEach(ajustarAltura);
+      });
+    })();
+  </script>
 </body>
 </html>
 <?php
@@ -567,10 +632,11 @@ $pdf->AddFont('DejaVu', 'I', 'DejaVuSans-Oblique.ttf', true);
 $pdf->AddPage();
 
 // ENCABEZADO INSTITUCIONAL (CINTILLO)
+$logo_path = __DIR__ . '/../views/assets/images/brand_icons/logo-educacion-ministerio-header.png';
 $pdf->SetFont('DejaVu', 'B', 6.5);
 $y_cintillo = $pdf->GetY();
 
-$pdf->MultiCell(52, 3, "Ministerio\ndel Poder Popular\npara la Educación", 0, 'L');
+$pdf->Image($logo_path, 12, $y_cintillo + 1, 52);
 $pdf->SetXY(12 + 52, $y_cintillo);
 
 $pdf->MultiCell(46, 4.5, "ZONA EDUCATIVA\nESTADO PORTUGUESA", 'L', 'L');

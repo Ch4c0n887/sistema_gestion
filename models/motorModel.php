@@ -6,7 +6,8 @@
         
         // Registrar motor
         protected function add_motor_model($data){
-            $sql = mainModel::conectar()->prepare("INSERT INTO motor_asociado(codigo, nombre, descripcion, estado) 
+            $pdo = mainModel::conectar();
+            $sql = $pdo->prepare("INSERT INTO motor_asociado(codigo, nombre, descripcion, estado)
             VALUES(:Codigo, :Nombre, :Descripcion, :Estado)");
             
             $sql->bindParam(":Codigo", $data['Codigo']);
@@ -15,15 +16,15 @@
             $sql->bindParam(":Estado", $data['Estado']);
             
             $sql->execute();
+            self::guardar_codigo_autoincremental($pdo, "motor_asociado", "codigo", "codigo_motor", $pdo->lastInsertId());
             return $sql;
         }
 
         // Actualizar motor
         protected function update_motor_model($data){
-            $sql = mainModel::conectar()->prepare("UPDATE motor_asociado SET codigo=:Codigo, nombre=:Nombre, descripcion=:Descripcion, estado=:Estado WHERE codigo_motor=:CodigoMotor");
+            $sql = mainModel::conectar()->prepare("UPDATE motor_asociado SET nombre=:Nombre, descripcion=:Descripcion, estado=:Estado WHERE codigo_motor=:CodigoMotor");
             
             $sql->bindParam(":CodigoMotor", $data['CodigoMotor']);
-            $sql->bindParam(":Codigo", $data['Codigo']);
             $sql->bindParam(":Nombre", $data['Nombre']);
             $sql->bindParam(":Descripcion", $data['Descripcion']);
             $sql->bindParam(":Estado", $data['Estado']);

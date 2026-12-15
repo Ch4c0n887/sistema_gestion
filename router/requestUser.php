@@ -7,6 +7,15 @@
     require_once "../config/session.php";
     app_require_authenticated_session(true);
 
+    $adminOperation = isset($_POST['guardarUsuario'])
+        || isset($_POST['actualizarUsuario'])
+        || isset($_POST['actualizarEstatusUsuario'])
+        || isset($_POST['eliminarUsuario'])
+        || isset($_POST['usuario_id']);
+    if($adminOperation){
+        app_require_administrator(true);
+    }
+
     if(
         isset($_POST['guardarUsuario']) ||
         isset($_POST['actualizarUsuario']) ||

@@ -65,7 +65,7 @@
 
         <!-- TAB 1: CREAR ESPECIALIDAD (Campos limitados + Entidad Área de Conocimiento) -->
         <div class="tab-pane fade show active" id="tab-crear-esp" role="tabpanel">
-          <form class="FormularioAjax dash-form w-100" action="<?php echo APP_URL; ?>router/requestEspecialidad.php" method="POST" data-form="save" autocomplete="off">
+          <form class="FormularioAjax dash-form w-100" id="form-especialidad" action="<?php echo APP_URL; ?>router/requestEspecialidad.php" method="POST" data-form="save" autocomplete="off">
             <input type="hidden" name="guardarEspecialidad" value="1">
             <div class="card dash-subcard mb-4 shadow-none w-100">
               <div class="card-header dash-subcard-header">
@@ -75,14 +75,7 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-3 mb-3">
-                    <label class="font-weight-bold text-dark">
-                      Código <span class="text-gold">*</span>
-                    </label>
-                    <input type="text" class="form-control dash-input" name="codigo" id="e-codigo" maxlength="15" placeholder="Ej: ESP-SIST" required>
-                    <small class="text-muted">Máx. 15 caracteres</small>
-                  </div>
-                  <div class="col-md-5 mb-3">
+                  <div class="col-md-8 mb-3">
                     <label class="font-weight-bold text-dark">
                       Nombre de Especialidad <span class="text-gold">*</span>
                     </label>
@@ -91,7 +84,7 @@
                   <div class="col-md-4 mb-3">
                     <label class="font-weight-bold text-dark">
                       Área de Conocimiento <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>area-conocimiento" class="ml-2 dash-link-sm">
+                      <a href="<?php echo APP_URL; ?>area-conocimiento/?return_to=especialidades" class="ml-2 dash-link-sm" data-save-form-draft="especialidades" data-draft-form="#form-especialidad">
                         <i class="mdi mdi-cog-outline"></i> Gestionar
                       </a>
                     </label>
@@ -113,20 +106,11 @@
                   </div>
                 </div>
 
-                <!-- Vista previa -->
-                <div id="esp-preview" class="w-100 dash-preview-box dash-hidden mt-2">
-                  <p class="mb-2 font-weight-bold text-gold"><i class="mdi mdi-eye mr-1"></i>Vista Previa</p>
-                  <div class="row">
-                    <div class="col-md-4"><small class="text-muted">Código</small><br><strong id="prev-e-codigo" class="text-dark">—</strong></div>
-                    <div class="col-md-8"><small class="text-muted">Descripción</small><br><strong id="prev-e-desc" class="text-dark">—</strong></div>
-                  </div>
-                </div>
-
                 <div class="d-flex justify-content-start mt-3">
                   <button type="submit" class="btn btn-dash-primary px-4 mr-3">
                     <i class="mdi mdi-content-save mr-1"></i>Guardar Especialidad
                   </button>
-                  <button type="reset" class="btn btn-dash-light px-4" onclick="limpiarPreviewEsp()">
+                  <button type="reset" class="btn btn-dash-light px-4">
                     <i class="mdi mdi-refresh mr-1"></i>Limpiar
                   </button>
                 </div>
@@ -156,7 +140,6 @@
                   <?php foreach ($especialidades_bd as $e):
                     $esAct  = (($e['estado'] ?? 'Activo') === 'Activo');
                     $idEsp  = (int)$e['codigo_especialidad'];
-                    $codEsp = htmlspecialchars($e['codigo'] ?? ('ESP-' . $idEsp), ENT_QUOTES, 'UTF-8');
                     $desEsp = htmlspecialchars($e['descripcion'] ?? '', ENT_QUOTES, 'UTF-8');
                     $idAC   = (int)($e['id_area_conocimiento'] ?? 0);
                     $nomAC  = htmlspecialchars($e['nombre_area_conocimiento'] ?? 'Sin área asignada', ENT_QUOTES, 'UTF-8');
@@ -166,7 +149,6 @@
                       <div class="card mb-0 h-100 dash-item-card <?php echo $esAct ? '' : 'dash-item-card-muted'; ?>">
                         <div class="card-body p-4 d-flex flex-column">
                           <div class="d-flex justify-content-between align-items-start mb-3">
-                            <span class="badge bg-warning text-dark font-weight-bold px-2 py-1"><?php echo $codEsp; ?></span>
                             <span class="badge <?php echo $esAct ? 'bg-success' : 'bg-secondary'; ?> text-white px-2 py-1"><?php echo $estEsp; ?></span>
                           </div>
                           <h6 class="font-weight-bold mb-2 text-dark"><?php echo $desEsp; ?></h6>
@@ -176,7 +158,6 @@
                           <div class="mt-auto pt-2 border-top dash-divider d-flex justify-content-end">
                             <div class="acciones-grupo">
                               <button type="button" class="btn btn-accion-ver"
-                                      data-codigo="<?php echo $codEsp; ?>"
                                       data-desc="<?php echo $desEsp; ?>"
                                       data-area="<?php echo $nomAC; ?>"
                                       data-estado="<?php echo $estEsp; ?>"
@@ -186,7 +167,6 @@
                               </button>
                               <button type="button" class="btn btn-accion-editar"
                                       data-id="<?php echo $idEsp; ?>"
-                                      data-codigo="<?php echo $codEsp; ?>"
                                       data-desc="<?php echo $desEsp; ?>"
                                       data-idarea="<?php echo $idAC; ?>"
                                       data-estado="<?php echo $estEsp; ?>"
@@ -234,7 +214,6 @@
         <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body p-4">
-        <div class="mb-3"><strong>Código:</strong> <br><span id="ce-codigo" class="text-muted"></span></div>
         <div class="mb-3"><strong>Descripción:</strong> <br><span id="ce-descripcion" class="text-muted"></span></div>
         <div class="mb-3"><strong>Área de Conocimiento:</strong> <br><span id="ce-area" class="text-muted"></span></div>
         <div class="mb-0"><strong>Estado:</strong> <br><span id="ce-estado" class="text-muted"></span></div>
@@ -258,10 +237,6 @@
         <div class="modal-body">
           <input type="hidden" name="actualizarEspecialidad" value="1">
           <input type="hidden" name="codigo_especialidad_up" id="up-esp-id">
-          <div class="form-group">
-            <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-            <input type="text" class="form-control dash-input" name="codigo_up" id="up-esp-codigo" maxlength="15" required>
-          </div>
           <div class="form-group">
             <label class="font-weight-bold text-dark">Descripción <span class="text-gold">*</span></label>
             <input type="text" class="form-control dash-input" name="descripcion_up" id="up-esp-descripcion" maxlength="65" data-letters-only required>
@@ -294,27 +269,7 @@
 </div>
 
 <script>
-['e-codigo','e-descripcion'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    const cod = document.getElementById('e-codigo').value.trim();
-    const des = document.getElementById('e-descripcion').value.trim();
-    const prv = document.getElementById('esp-preview');
-    if (cod || des) {
-      prv.style.display = 'block';
-      document.getElementById('prev-e-codigo').textContent = cod || '—';
-      document.getElementById('prev-e-desc').textContent   = des || '—';
-    } else {
-      prv.style.display = 'none';
-    }
-  });
-});
-
-function limpiarPreviewEsp() {
-  document.getElementById('esp-preview').style.display = 'none';
-}
-
 function verEspecialidadModal(b) {
-  document.getElementById('ce-codigo').textContent      = b.getAttribute('data-codigo') || '—';
   document.getElementById('ce-descripcion').textContent = b.getAttribute('data-desc') || '—';
   document.getElementById('ce-area').textContent        = b.getAttribute('data-area') || '—';
   document.getElementById('ce-estado').textContent      = b.getAttribute('data-estado') || 'Activo';
@@ -322,7 +277,6 @@ function verEspecialidadModal(b) {
 
 function editarEspecialidadModal(b) {
   document.getElementById('up-esp-id').value          = b.getAttribute('data-id') || '';
-  document.getElementById('up-esp-codigo').value      = b.getAttribute('data-codigo') || '';
   document.getElementById('up-esp-descripcion').value = b.getAttribute('data-desc') || '';
   document.getElementById('up-esp-area').value        = b.getAttribute('data-idarea') || '';
   document.getElementById('up-esp-estado').value      = b.getAttribute('data-estado') || 'Activo';

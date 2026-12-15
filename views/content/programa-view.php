@@ -57,7 +57,7 @@
                         $ins_motor = new motorModel();
                         $datos_motores = $ins_motor->data_motor_model("Active", 0);
                         while($motor = $datos_motores->fetch()){
-                            echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].' (Nro: '.$motor['codigo'].')</option>';
+                            echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].'</option>';
                         }
                       ?>
                     </select>
@@ -111,7 +111,6 @@
                 <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-programas">
                   <thead>
                     <tr>
-                      <th class="font-weight-bold">ID</th>
                       <th class="font-weight-bold">Nombre del Programa</th>
                       <th class="font-weight-bold">Motor Enlazado</th>
                       <th class="font-weight-bold text-center">Estado</th>
@@ -163,7 +162,7 @@
                   $ins_motor = new motorModel();
                   $datos_motores = $ins_motor->data_motor_model("Active", 0);
                   while($motor = $datos_motores->fetch()){
-                      echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].' (Nro: '.$motor['codigo'].')</option>';
+                      echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].'</option>';
                   }
                 ?>
               </select>
@@ -202,8 +201,7 @@
       </div>
       <div class="modal-body p-4">
         <div class="row mb-3">
-          <div class="col-md-6"><strong>ID del Programa:</strong> <br><span id="c-codigo_programa" class="text-muted"></span></div>
-          <div class="col-md-6"><strong>Estado:</strong> <br><span id="c-estado" class="text-muted"></span></div>
+          <div class="col-md-12"><strong>Estado:</strong> <br><span id="c-estado" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
           <div class="col-md-12"><strong>Nombre del Programa:</strong> <br><span id="c-nombre_programa" class="text-muted"></span></div>
@@ -228,7 +226,6 @@ function cargarDatosUpdatePrograma(boton) {
 }
 
 function cargarDatosConsultaPrograma(boton) {
-    document.getElementById('c-codigo_programa').textContent = boton.getAttribute('data-codigo') || 'N/A';
     document.getElementById('c-nombre_programa').textContent = boton.getAttribute('data-nombre') || 'N/A';
     document.getElementById('c-nombre_motor').textContent = boton.getAttribute('data-motornombre') || 'Sin motor enlazado';
     document.getElementById('c-estado').textContent = boton.getAttribute('data-estado') || 'N/A';

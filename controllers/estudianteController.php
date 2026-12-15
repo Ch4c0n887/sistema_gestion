@@ -7,15 +7,42 @@ if (isset($peticionAjax) && $peticionAjax) {
 
 class estudianteController extends estudianteModel {
 
-    private function calcular_edad_servidor($fecha_nac, $edad_post) {
-        if (!empty($fecha_nac)) {
-            try {
-                $nac = new DateTime($fecha_nac);
-                $hoy = new DateTime();
-                return (int)$hoy->diff($nac)->y;
-            } catch (Throwable $e) {}
+    private function calcular_edad_servidor($fecha_nac) {
+        if ($fecha_nac === '' || $fecha_nac === '0000-00-00') {
+            return null;
         }
-        return ($edad_post !== '' && $edad_post !== null) ? (int)$edad_post : null;
+        $nacimiento = DateTime::createFromFormat('!Y-m-d', $fecha_nac);
+        $hoy = new DateTime('today');
+        if (!$nacimiento || $nacimiento->format('Y-m-d') !== $fecha_nac || $nacimiento > $hoy) {
+            return null;
+        }
+        return (int)$hoy->diff($nacimiento)->y;
+    }
+
+    private function decimal_opcional($valor) {
+        $valor = trim(str_replace(',', '.', (string)$valor));
+        if ($valor === '') {
+            return null;
+        }
+        return is_numeric($valor) ? number_format((float)$valor, 2, '.', '') : false;
+    }
+
+    private function datos_tallas($sufijo = '') {
+        $peso = $this->decimal_opcional($_POST['peso' . $sufijo] ?? '');
+        $talla = $this->decimal_opcional($_POST['talla' . $sufijo] ?? '');
+        if (($peso !== null && ($peso === false || (float)$peso <= 0 || (float)$peso > 500))
+            || ($talla !== null && ($talla === false || (float)$talla <= 0 || (float)$talla > 3))) {
+            throw new InvalidArgumentException("Ingrese un peso válido (hasta 500 kg) y una estatura válida en metros (hasta 3 m).");
+        }
+
+        return [
+            "Lateralidad" => substr(self::clean_string($_POST['lateralidad' . $sufijo] ?? ''), 0, 20) ?: null,
+            "Peso" => $peso,
+            "Talla" => $talla,
+            "TallaCamisa" => substr(self::clean_string($_POST['talla_camisa' . $sufijo] ?? ''), 0, 15) ?: null,
+            "TallaPantalon" => substr(self::clean_string($_POST['talla_pantalon' . $sufijo] ?? ''), 0, 15) ?: null,
+            "TallaZapatos" => substr(self::clean_string($_POST['talla_zapatos' . $sufijo] ?? ''), 0, 15) ?: null
+        ];
     }
 
     private function normalizar_sexo($sexo_raw) {
@@ -52,7 +79,16 @@ class estudianteController extends estudianteModel {
             }
 
             $fecha_nac    = self::clean_string($_POST['fecha_nacimiento'] ?? '');
-            $edad         = $this->calcular_edad_servidor($fecha_nac, $_POST['edad'] ?? '');
+            $edad         = $this->calcular_edad_servidor($fecha_nac);
+            if ($edad === null) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Fecha de nacimiento inválida",
+                    "Texto"  => "Indique una fecha válida que no sea posterior al día de hoy.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            $tallas = $this->datos_tallas();
             $sexo         = $this->normalizar_sexo($_POST['sexo'] ?? '');
             $id_estado    = !empty($_POST['id_estado']) ? (int)$_POST['id_estado'] : null;
             $id_municipio = !empty($_POST['id_municipio']) ? (int)$_POST['id_municipio'] : null;
@@ -84,6 +120,12 @@ class estudianteController extends estudianteModel {
                 "Institucion"      => $institucion,
                 "GradoInstruccion" => self::clean_string($_POST['grado_instruccion'] ?? ''),
                 "Edad"             => $edad,
+                "Lateralidad"      => $tallas['Lateralidad'],
+                "Peso"             => $tallas['Peso'],
+                "Talla"            => $tallas['Talla'],
+                "TallaCamisa"      => $tallas['TallaCamisa'],
+                "TallaPantalon"    => $tallas['TallaPantalon'],
+                "TallaZapatos"     => $tallas['TallaZapatos'],
                 "IdEstado"         => $id_estado,
                 "IdMunicipio"      => $id_municipio,
                 "IdParroquia"      => $id_parroquia,
@@ -131,7 +173,16 @@ class estudianteController extends estudianteModel {
             }
 
             $fecha_nac    = self::clean_string($_POST['fecha_nacimiento_up'] ?? '');
-            $edad         = $this->calcular_edad_servidor($fecha_nac, $_POST['edad_up'] ?? '');
+            $edad         = $this->calcular_edad_servidor($fecha_nac);
+            if ($edad === null) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Fecha de nacimiento inválida",
+                    "Texto"  => "Indique una fecha válida que no sea posterior al día de hoy.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            $tallas = $this->datos_tallas('_up');
             $sexo         = $this->normalizar_sexo($_POST['sexo_up'] ?? '');
             $id_estado    = !empty($_POST['id_estado_up']) ? (int)$_POST['id_estado_up'] : null;
             $id_municipio = !empty($_POST['id_municipio_up']) ? (int)$_POST['id_municipio_up'] : null;
@@ -162,6 +213,12 @@ class estudianteController extends estudianteModel {
                 "Institucion"      => $institucion,
                 "GradoInstruccion" => self::clean_string($_POST['grado_instruccion_up'] ?? ''),
                 "Edad"             => $edad,
+                "Lateralidad"      => $tallas['Lateralidad'],
+                "Peso"             => $tallas['Peso'],
+                "Talla"            => $tallas['Talla'],
+                "TallaCamisa"      => $tallas['TallaCamisa'],
+                "TallaPantalon"    => $tallas['TallaPantalon'],
+                "TallaZapatos"     => $tallas['TallaZapatos'],
                 "IdEstado"         => $id_estado,
                 "IdMunicipio"      => $id_municipio,
                 "IdParroquia"      => $id_parroquia
@@ -212,6 +269,7 @@ class estudianteController extends estudianteModel {
             $datos = $this->data_estudiante_model("All", "");
             if ($datos->rowCount() > 0) {
                 foreach ($datos->fetchAll(PDO::FETCH_ASSOC) as $rows) {
+                    $rows['edad'] = $this->calcular_edad_servidor((string)($rows['fecha_nacimiento'] ?? '')) ?? '';
                     $estadoEst = $rows['estado'] ?? 'Activo';
                     $esActivo  = ($estadoEst === 'Activo');
                     $badge     = $esActivo ? 'bg-success' : 'bg-secondary';
@@ -231,6 +289,16 @@ class estudianteController extends estudianteModel {
                         <td>' . htmlspecialchars($rows['lugar_nacimiento'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
                         <td>' . htmlspecialchars($rows['telefono'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
                         <td>' . htmlspecialchars($rows['grado_instruccion'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
+                        <td>' . htmlspecialchars(implode(' / ', array_filter([
+                            $rows['lateralidad'] ?? '',
+                            isset($rows['peso']) && $rows['peso'] !== null ? $rows['peso'] . ' kg' : '',
+                            isset($rows['talla']) && $rows['talla'] !== null ? $rows['talla'] . ' m' : ''
+                        ], 'strlen')) ?: '—', ENT_QUOTES, 'UTF-8') . '</td>
+                        <td>' . htmlspecialchars(implode(' / ', array_filter([
+                            $rows['talla_camisa'] ?? '',
+                            $rows['talla_pantalon'] ?? '',
+                            $rows['talla_zapatos'] ?? ''
+                        ], 'strlen')) ?: '—', ENT_QUOTES, 'UTF-8') . '</td>
                         <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . htmlspecialchars($estadoEst, ENT_QUOTES, 'UTF-8') . '</span></td>
                         <td class="text-center">
                             <div class="acciones-grupo">
@@ -259,10 +327,10 @@ class estudianteController extends estudianteModel {
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="8" class="text-center text-muted py-4">No hay estudiantes registrados</td></tr>';
+                $tabla .= '<tr><td colspan="10" class="text-center text-muted py-4">No hay estudiantes registrados</td></tr>';
             }
         } catch (Throwable $e) {
-            $tabla .= '<tr><td colspan="8" class="text-center text-danger py-4">Error al cargar estudiantes: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
+            $tabla .= '<tr><td colspan="10" class="text-center text-danger py-4">Error al cargar estudiantes: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
         }
         return $tabla;
     }

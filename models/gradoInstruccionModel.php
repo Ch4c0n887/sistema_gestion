@@ -12,15 +12,17 @@ if (!class_exists('mainModel')) {
 class gradoInstruccionModel extends mainModel {
 
     public function add_grado_model($datos) {
-        $sql = self::conectar()->prepare("
-            INSERT INTO grado_instruccion (codigo_grado, nombre_grado, nivel_orden, estado) 
-            VALUES (:Codigo, :Nombre, :Orden, :Estado)
+        $pdo = self::conectar();
+        $codigo = 'TMP-' . bin2hex(random_bytes(8));
+        $sql = $pdo->prepare("
+            INSERT INTO grado_instruccion (codigo_grado, nombre_grado, estado)
+            VALUES (:Codigo, :Nombre, :Estado)
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
+        $sql->bindParam(":Codigo", $codigo);
         $sql->bindParam(":Nombre", $datos['Nombre']);
-        $sql->bindParam(":Orden", $datos['Orden']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "grado_instruccion", "codigo_grado", "id_grado", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -29,9 +31,9 @@ class gradoInstruccionModel extends mainModel {
             $sql = self::conectar()->prepare("SELECT * FROM grado_instruccion WHERE id_grado = :ID");
             $sql->bindParam(":ID", $id);
         } elseif ($tipo == "Active") {
-            $sql = self::conectar()->prepare("SELECT * FROM grado_instruccion WHERE estado = 'Activo' ORDER BY nivel_orden ASC, id_grado ASC");
+            $sql = self::conectar()->prepare("SELECT * FROM grado_instruccion WHERE estado = 'Activo' ORDER BY id_grado ASC");
         } else {
-            $sql = self::conectar()->prepare("SELECT * FROM grado_instruccion ORDER BY nivel_orden ASC, id_grado ASC");
+            $sql = self::conectar()->prepare("SELECT * FROM grado_instruccion ORDER BY id_grado ASC");
         }
         $sql->execute();
         return $sql;
@@ -40,15 +42,11 @@ class gradoInstruccionModel extends mainModel {
     public function update_grado_model($datos) {
         $sql = self::conectar()->prepare("
             UPDATE grado_instruccion 
-            SET codigo_grado = :Codigo, 
-                nombre_grado = :Nombre, 
-                nivel_orden = :Orden, 
+            SET nombre_grado = :Nombre,
                 estado = :Estado 
             WHERE id_grado = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
-        $sql->bindParam(":Orden", $datos['Orden']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->bindParam(":ID", $datos['ID']);
         $sql->execute();

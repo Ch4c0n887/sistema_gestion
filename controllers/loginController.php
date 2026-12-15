@@ -35,7 +35,7 @@
                     });
                 </script>
                 ';
-                exit();
+                return;
             }
 
             /*== Verificando integridad de los datos ==*/
@@ -50,19 +50,10 @@
                     });
                 </script>
                 ';
-                exit();
-            }elseif(mainModel::verificar_datos("[a-zA-Z0-9ñÑ$@.-]{7,35}", $password)){
-                echo '
-                <script>
-                    Swal.fire({
-                        title: "Ocurrió un error inesperado",
-                        text: "La CLAVE no coincide con el formato solicitado",
-                        icon: "error",
-                        confirmButtonText: "Aceptar"
-                    });
-                </script>
-                ';
-                exit();
+                return;
+            }
+            if(strlen($password) > 255){
+                $password = substr($password, 0, 255);
             }
 
             /*== Comprobando si el usuario existe ==*/
@@ -71,10 +62,10 @@
                 "password" => mainModel::encryption($password)
             ];
 
-            $checkLogin = loginModel::log_in_model($datosLogin);
+            $resultadoLogin = loginModel::authenticate_user_model($datosLogin);
 
-            if($checkLogin->rowCount() == 1){
-                $row = $checkLogin->fetch(PDO::FETCH_ASSOC);
+            if(($resultadoLogin['status'] ?? '') === 'authenticated'){
+                $row = $resultadoLogin;
 
                 /*== Generando una nueva sesion ==*/
                 app_start_session();
@@ -83,6 +74,7 @@
                 $_SESSION['nombre_ea'] = $row['usuario_nombre']." ".$row['usuario_apellido'];
                 $_SESSION['usuario_ea'] = $row['usuario_username'];
                 $_SESSION['rol_ea'] = $row['usuario_rol'];
+                $_SESSION['rol_nombre_ea'] = $row['rol_descripcion'] ?? '';
                 $_SESSION['token_ea'] = bin2hex(random_bytes(32));
 
                 if(headers_sent()){
@@ -92,17 +84,21 @@
                     return header('Location: '.APP_URL.'dashboard/');
                 }
             }else{
+                $blocked = ($resultadoLogin['status'] ?? '') === 'blocked';
+                $message = $blocked
+                    ? "La cuenta fue bloqueada por 4 intentos fallidos. Usa Recuperación para responder tus preguntas de seguridad y desbloquearla."
+                    : "El nombre de usuario o la contraseña son incorrectos, o la cuenta está inactiva.";
                 echo '
                 <script>
                     Swal.fire({
-                        title: "Ocurrió un error inesperado",
-                        text: "El NOMBRE DE USUARIO o la CLAVE son incorrectos, o la cuenta está inactiva",
-                        icon: "error",
+                        title: "'.($blocked ? 'Cuenta bloqueada' : 'No se pudo iniciar sesión').'",
+                        text: "'.$message.'",
+                        icon: "'.($blocked ? 'warning' : 'error').'",
                         confirmButtonText: "Aceptar"
                     });
                 </script>
                 ';
-                exit();
+                return;
             }
         } // Fin del controlador log_in_controller
 

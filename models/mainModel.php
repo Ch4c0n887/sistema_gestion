@@ -1,10 +1,6 @@
 <?php
 
-if(isset($peticionAjax) && $peticionAjax){
-    require_once "../config/SERVER.php";
-} else {
-    require_once "./config/SERVER.php";
-}
+require_once __DIR__ . '/../config/SERVER.php';
 
 class mainModel{
     /*----------Funcion para conectar a la base de datos----------*/
@@ -12,6 +8,34 @@ class mainModel{
         $conexion = new PDO("mysql:host=localhost;dbname=sistema_gestion", "root", "");
         $conexion->exec("SET CHARACTER SET utf8");
         return $conexion;
+    }
+
+    protected static function guardar_codigo_autoincremental($conexion, $tabla, $columnaCodigo, $columnaId, $id){
+        $columnas = [
+            "area_conocimiento" => ["codigo_area_conocimiento" => "id_area_conocimiento"],
+            "area_de_formacion" => ["codigo" => "codigo_area_formacion"],
+            "cursos" => ["codigo" => "codigo_curso"],
+            "especialidad" => ["codigo" => "codigo_especialidad"],
+            "estado" => ["codigo_estado" => "id_estado"],
+            "grado_instruccion" => ["codigo_grado" => "id_grado"],
+            "institucion_educativa" => ["codigo_institucion" => "id_institucion"],
+            "lapso" => ["codigo" => "codigo_lapso"],
+            "lugar_trabajo" => ["codigo_trabajo" => "id_lugar_trabajo"],
+            "motor_asociado" => ["codigo" => "codigo_motor"],
+            "municipio" => ["codigo_municipio" => "id_municipio"],
+            "parroquia" => ["codigo_parroquia" => "id_parroquia"],
+            "planilla" => ["codigo_planilla" => "cod_planilla"]
+        ];
+
+        if (!isset($columnas[$tabla][$columnaCodigo]) || $columnas[$tabla][$columnaCodigo] !== $columnaId){
+            throw new InvalidArgumentException("La combinación de tabla y código no está permitida.");
+        }
+
+        $sql = $conexion->prepare("UPDATE `$tabla` SET `$columnaCodigo` = :Codigo WHERE `$columnaId` = :ID");
+        $sql->execute([
+            ":Codigo" => (string)$id,
+            ":ID" => (int)$id
+        ]);
     }
 
     /*----------Funcion para ejecutar consultas simples----------*/
@@ -83,6 +107,32 @@ class mainModel{
 			$cadena=stripslashes($cadena);
 			$cadena=trim($cadena);
 			return $cadena;
+		}
+
+		protected static function normalize_security_answer($answer){
+			$answer = trim((string)$answer);
+			$normalized = preg_replace('/\s+/u', ' ', $answer);
+			if($normalized === null){
+				$normalized = $answer;
+			}
+			return function_exists('mb_strtolower')
+				? mb_strtolower($normalized, 'UTF-8')
+				: strtolower($normalized);
+		}
+
+		protected static function security_answer_digest($answer){
+			return hash('sha256', self::normalize_security_answer($answer));
+		}
+
+		protected static function security_question_catalog(){
+			return [
+				1 => "¿Cuál es el nombre de tu primera mascota?",
+				2 => "¿En qué ciudad naciste?",
+				3 => "¿Cuál era el apodo que tenías de niño?",
+				4 => "¿Cuál es el segundo nombre de tu madre?",
+				5 => "¿Cuál fue el primer colegio al que asististe?",
+				6 => "¿Cuál es tu comida favorita?"
+			];
 		}
 
 		/*---------- Funcion verificar datos (expresion regular) ----------*/

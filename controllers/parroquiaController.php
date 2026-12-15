@@ -14,23 +14,12 @@ class parroquiaController extends parroquiaModel {
             $id_municipio = self::clean_String($_POST['id_municipio'] ?? '');
             $estado       = self::clean_String($_POST['estado'] ?? 'Activo');
 
-            if ($codigo === "" || $nombre === "" || $id_municipio === "") {
+            if ($nombre === "" || $id_municipio === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos incompletos",
                     "Texto"  => "Por favor, seleccione el Estado, el Municipio y complete todos los campos obligatorios.",
                     "Tipo"   => "warning"
-                ]);
-            }
-
-            // Verificar código duplicado
-            $check = self::ejecutar_consulta_simple("SELECT codigo_parroquia FROM parroquia WHERE codigo_parroquia = '$codigo'");
-            if ($check->rowCount() > 0) {
-                return json_encode([
-                    "Alerta" => "simple",
-                    "Titulo" => "Código duplicado",
-                    "Texto"  => "El código de parroquia ingresado ya se encuentra registrado.",
-                    "Tipo"   => "error"
                 ]);
             }
 
@@ -69,12 +58,12 @@ class parroquiaController extends parroquiaModel {
     public function update_parroquia_controller() {
         try {
             $id           = self::clean_String($_POST['id_parroquia_up'] ?? '');
-            $codigo       = self::clean_String($_POST['codigo_parroquia_up'] ?? '');
+            $codigo       = '';
             $nombre       = self::clean_String($_POST['nombre_parroquia_up'] ?? '');
             $id_municipio = self::clean_String($_POST['id_municipio_up'] ?? '');
             $estado       = self::clean_String($_POST['estado_up'] ?? 'Activo');
 
-            if ($id === "" || $codigo === "" || $nombre === "" || $id_municipio === "") {
+            if ($id === "" || $nombre === "" || $id_municipio === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
@@ -148,7 +137,6 @@ class parroquiaController extends parroquiaModel {
                     $iconoEst  = $esActivo ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off';
 
                     $idPar      = (int)$rows['id_parroquia'];
-                    $codPar     = htmlspecialchars($rows['codigo_parroquia'] ?? '', ENT_QUOTES, 'UTF-8');
                     $nomPar     = htmlspecialchars($rows['nombre_parroquia'] ?? '', ENT_QUOTES, 'UTF-8');
                     $idMun      = (int)($rows['id_municipio'] ?? 0);
                     $idEst      = (int)($rows['id_estado'] ?? 0);
@@ -159,8 +147,6 @@ class parroquiaController extends parroquiaModel {
 
                     $tabla .= '
                     <tr>
-                        <td class="font-weight-bold text-dark">' . $idPar . '</td>
-                        <td><span class="badge badge-light border text-dark font-weight-bold">' . $codPar . '</span></td>
                         <td class="font-weight-bold text-dark">' . $nomPar . '</td>
                         <td>
                             <span class="text-dark font-weight-bold">' . $nomMun . '</span>
@@ -173,7 +159,6 @@ class parroquiaController extends parroquiaModel {
                             <div class="acciones-grupo">
                                 <button type="button" class="btn btn-accion-ver"
                                         data-id="' . $idPar . '"
-                                        data-codigo="' . $codPar . '"
                                         data-nombre="' . $nomPar . '"
                                         data-municipio="' . $nomMun . '"
                                         data-estadonom="' . $nomEst . '"
@@ -184,7 +169,6 @@ class parroquiaController extends parroquiaModel {
                                 </button>
                                 <button type="button" class="btn btn-accion-editar"
                                         data-id="' . $idPar . '"
-                                        data-codigo="' . $codPar . '"
                                         data-nombre="' . $nomPar . '"
                                         data-municipioid="' . $idMun . '"
                                         data-estadoid="' . $idEst . '"
@@ -206,10 +190,10 @@ class parroquiaController extends parroquiaModel {
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="6" class="text-center text-muted py-4">No hay parroquias registradas</td></tr>';
+                $tabla .= '<tr><td colspan="4" class="text-center text-muted py-4">No hay parroquias registradas</td></tr>';
             }
         } catch (Throwable $e) {
-            $tabla .= '<tr><td colspan="6" class="text-center text-danger py-4">Error al cargar parroquias: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
+            $tabla .= '<tr><td colspan="4" class="text-center text-danger py-4">Error al cargar parroquias: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
         }
         return $tabla;
     }

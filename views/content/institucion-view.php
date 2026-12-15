@@ -46,11 +46,7 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-4 form-group">
-                    <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="codigo_institucion" id="inst-codigo" type="text" required placeholder="Ej: INST-UPTP">
-                  </div>
-                  <div class="col-md-8 form-group">
+                  <div class="col-md-12 form-group">
                     <label class="font-weight-bold text-dark">Nombre de la Institución <span class="text-gold">*</span></label>
                     <input class="form-control dash-input" name="nombre_institucion" id="inst-nombre" type="text" required placeholder="Ej: UPTP Juan de Jesús Montilla">
                   </div>
@@ -104,8 +100,6 @@
                 <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-instituciones">
                   <thead>
                     <tr>
-                      <th class="font-weight-bold">ID</th>
-                      <th class="font-weight-bold">Código</th>
                       <th class="font-weight-bold">Nombre de la Institución</th>
                       <th class="font-weight-bold">Tipo</th>
                       <th class="font-weight-bold text-center">Estado</th>
@@ -145,11 +139,7 @@
           <input type="hidden" name="actualizarInstitucion" value="1">
           <input type="hidden" name="id_institucion_up" id="up-id_institucion">
           <div class="row">
-            <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="codigo_institucion_up" id="up-codigo_institucion" type="text" required>
-            </div>
-            <div class="col-md-8 form-group">
+            <div class="col-md-12 form-group">
               <label class="font-weight-bold text-dark">Nombre de la Institución <span class="text-gold">*</span></label>
               <input class="form-control dash-input" name="nombre_institucion_up" id="up-nombre_institucion" type="text" required>
             </div>
@@ -189,7 +179,6 @@
       </div>
       <div class="modal-body p-4">
         <div class="row mb-3">
-          <div class="col-md-6"><strong>Código:</strong> <br><span id="ci-codigo" class="text-muted"></span></div>
           <div class="col-md-6"><strong>Estado:</strong> <br><span id="ci-estado" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
@@ -209,14 +198,12 @@
 <script>
 function cargarDatosUpdateInst(boton) {
     document.getElementById('up-id_institucion').value     = boton.getAttribute('data-id') || '';
-    document.getElementById('up-codigo_institucion').value = boton.getAttribute('data-codigo') || '';
     document.getElementById('up-nombre_institucion').value = boton.getAttribute('data-nombre') || '';
     document.getElementById('up-tipo_institucion').value   = boton.getAttribute('data-tipo') || 'Pública';
     document.getElementById('up-estado_institucion').value = boton.getAttribute('data-estado') || 'Activo';
 }
 
 function cargarDatosConsultaInst(boton) {
-    document.getElementById('ci-codigo').textContent = boton.getAttribute('data-codigo') || 'N/A';
     document.getElementById('ci-nombre').textContent = boton.getAttribute('data-nombre') || 'N/A';
     document.getElementById('ci-tipo').textContent   = boton.getAttribute('data-tipo') || 'N/A';
     document.getElementById('ci-estado').textContent = boton.getAttribute('data-estado') || 'N/A';

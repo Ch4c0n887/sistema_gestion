@@ -12,8 +12,8 @@ class estadoController extends estadoModel {
         $nombre = mainModel::clean_string($_POST['nombre_estado'] ?? '');
         $estado = mainModel::clean_string($_POST['estado'] ?? 'Activo');
 
-        if ($codigo == "" || $nombre == "") {
-            return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete todos los campos obligatorios", "Tipo" => "warning"]);
+        if ($nombre == "") {
+            return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Indique el nombre del estado", "Tipo" => "warning"]);
         }
 
         $guardar = estadoModel::add_estado_model([
@@ -30,7 +30,7 @@ class estadoController extends estadoModel {
 
     public function update_estado_controller() {
         $id     = mainModel::clean_string($_POST['id_estado_up'] ?? '');
-        $codigo = mainModel::clean_string($_POST['codigo_estado_up'] ?? '');
+        $codigo = '';
         $nombre = mainModel::clean_string($_POST['nombre_estado_up'] ?? '');
         $estado = mainModel::clean_string($_POST['estado_up'] ?? 'Activo');
 
@@ -65,12 +65,14 @@ class estadoController extends estadoModel {
                 $badge     = $esActivo ? 'bg-success' : 'bg-secondary';
                 $btnEstado = $esActivo ? 'btn-accion-activo' : 'btn-accion-inactivo';
                 $iconoEst  = $esActivo ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off';
-                $json      = htmlspecialchars(json_encode($rows, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                $json      = htmlspecialchars(json_encode([
+                    'id_estado' => $rows['id_estado'],
+                    'nombre_estado' => $rows['nombre_estado'],
+                    'estado' => $rows['estado']
+                ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 
                 $tabla .= '
                 <tr>
-                    <td class="font-weight-bold text-dark">' . $rows['id_estado'] . '</td>
-                    <td><span class="badge badge-light border text-dark font-weight-bold">' . htmlspecialchars($rows['codigo_estado'], ENT_QUOTES, 'UTF-8') . '</span></td>
                     <td class="font-weight-bold text-dark">' . htmlspecialchars($rows['nombre_estado'], ENT_QUOTES, 'UTF-8') . '</td>
                     <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $rows['estado'] . '</span></td>
                     <td class="text-center">
@@ -94,7 +96,7 @@ class estadoController extends estadoModel {
                 </tr>';
             }
         } else {
-            $tabla .= '<tr><td colspan="5" class="text-center text-muted py-4">No hay estados registrados</td></tr>';
+            $tabla .= '<tr><td colspan="3" class="text-center text-muted py-4">No hay estados registrados</td></tr>';
         }
         return $tabla;
     }

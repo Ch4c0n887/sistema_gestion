@@ -22,12 +22,12 @@
                   name="username_login"
                   placeholder="Ingresa tu usuario"
                   pattern="[a-zA-Z0-9]{5,35}"
-                  minlength="5"
+                  minlength="1"
                   maxlength="35"
                   style="background-color: #F9F3E3; border: 1px solid #DFD6BE;"
                   required
                 >
-                <div class="invalid-feedback">Ingresa un nombre de usuario válido (5 a 35 caracteres).</div>
+                <div class="invalid-feedback">Ingresa un nombre de usuario válido (1 a 35 caracteres).</div>
               </div>
 
               <div class="form-group mb-4">
@@ -41,9 +41,7 @@
                   id="loginPassword"
                   name="password_login"
                   placeholder="Ingresa tu contraseña"
-                  pattern="[a-zA-Z0-9ñÑ$@.\-]{7,35}"
-                  minlength="7"
-                  maxlength="35"
+                  maxlength="255"
                   style="background-color: #F9F3E3; border: 1px solid #DFD6BE;"
                   required
                 >

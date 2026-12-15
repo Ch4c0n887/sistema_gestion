@@ -2,6 +2,13 @@
 require_once "./config/APP.php";
 require_once "./controllers/recoveryController.php";
 
+if(isset($_GET["reset-security"]) && $_GET["reset-security"] === "1"){
+    unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+}
+if(isset($_SESSION["recovery_security_verified_at"])
+    && (int)$_SESSION["recovery_security_verified_at"] < time() - 600){
+    unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+}
 if(!isset($_SESSION["recovery_csrf"]) || !is_string($_SESSION["recovery_csrf"])){
     $_SESSION["recovery_csrf"] = bin2hex(random_bytes(32));
 }
@@ -14,6 +21,10 @@ $action = $requestMethod === "POST" && is_string($actionInput) ? $actionInput : 
 $resetTokenInput = $_GET["token"] ?? $_POST["reset_token"] ?? "";
 $resetToken = is_string($resetTokenInput) ? $resetTokenInput : "";
 $resetMode = $resetToken !== "";
+$securityRecovery = null;
+$securityQuestions = [];
+$securityResetComplete = false;
+$selectedRecoveryMethod = "email";
 
 if($requestMethod === "POST"){
     $csrfTokenInput = $_POST["csrf_token"] ?? "";
@@ -24,6 +35,8 @@ if($requestMethod === "POST"){
             "message" => "La solicitud expiró. Recarga la página e inténtalo nuevamente."
         ];
     }elseif($action === "request"){
+        $selectedRecoveryMethod = "email";
+        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
         $emailInput = $_POST["recovery_email"] ?? "";
         $feedback = $recovery->request_password_reset_controller(
             is_string($emailInput) ? $emailInput : ""
@@ -36,7 +49,71 @@ if($requestMethod === "POST"){
             is_string($passwordInput) ? $passwordInput : "",
             is_string($confirmationInput) ? $confirmationInput : ""
         );
+        if(($feedback["status"] ?? "") === "success"){
+            unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+        }
+    }elseif($action === "security_lookup"){
+        $selectedRecoveryMethod = "questions";
+        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+        $identityInput = $_POST["recovery_identity"] ?? "";
+        $identity = is_string($identityInput) ? $identityInput : "";
+        $recoveryData = $recovery->get_security_questions_controller(
+            $identity
+        );
+        if($recoveryData){
+            $_SESSION["recovery_security_user"] = $recoveryData["user_id"];
+            $_SESSION["recovery_security_identity"] = $identity;
+            $securityQuestions = $recoveryData["questions"];
+        }else{
+            $feedback = [
+                "status" => "info",
+                "message" => "No se pudo mostrar la recuperación. Verifica los datos o contacta al administrador."
+            ];
+        }
+    }elseif($action === "security_verify"){
+        $selectedRecoveryMethod = "questions";
+        $userId = (int)($_SESSION["recovery_security_user"] ?? 0);
+        $answers = [];
+        for($index = 1; $index <= 3; $index++){
+            $answerInput = $_POST["security_answer_{$index}"] ?? "";
+            $answers[$index] = is_string($answerInput) ? $answerInput : "";
+        }
+        $feedback = $recovery->verify_security_answers_controller($userId, $answers);
+        if(($feedback["status"] ?? "") === "success"){
+            $_SESSION["recovery_security_verified_user"] = $userId;
+            $_SESSION["recovery_security_verified_at"] = time();
+        }elseif($userId > 0){
+            $identityInput = $_SESSION["recovery_security_identity"] ?? "";
+            if(is_string($identityInput)){
+                $recoveryData = $recovery->get_security_questions_controller($identityInput);
+                $securityQuestions = $recoveryData["questions"] ?? [];
+            }
+        }
+    }elseif($action === "security_reset"){
+        $selectedRecoveryMethod = "questions";
+        $verifiedUserId = (int)($_SESSION["recovery_security_verified_user"] ?? 0);
+        $verifiedAt = (int)($_SESSION["recovery_security_verified_at"] ?? 0);
+        if($verifiedUserId < 1 || $verifiedAt < time() - 600){
+            unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+            $feedback = [
+                "status" => "danger",
+                "message" => "La verificación expiró. Vuelve a responder las preguntas de seguridad."
+            ];
+        }else{
+            $passwordInput = $_POST["new_password"] ?? "";
+            $confirmationInput = $_POST["confirm_password"] ?? "";
+            $feedback = $recovery->reset_password_with_security_controller(
+                $verifiedUserId,
+                is_string($passwordInput) ? $passwordInput : "",
+                is_string($confirmationInput) ? $confirmationInput : ""
+            );
+            if(($feedback["status"] ?? "") === "success"){
+                unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+                $securityResetComplete = true;
+            }
+        }
     }else{
+        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
         $feedback = [
             "status" => "danger",
             "message" => "No se pudo procesar la solicitud."
@@ -44,7 +121,26 @@ if($requestMethod === "POST"){
     }
 }
 
+$securityRecoveryUser = (int)($_SESSION["recovery_security_user"] ?? 0);
+$verifiedSecurityUser = (int)($_SESSION["recovery_security_verified_user"] ?? 0);
+$verifiedSecurityAt = (int)($_SESSION["recovery_security_verified_at"] ?? 0);
+$securityResetAuthorized = $securityRecoveryUser > 0
+    && $verifiedSecurityUser === $securityRecoveryUser
+    && $verifiedSecurityAt >= time() - 600;
+if($securityRecoveryUser > 0 && $securityQuestions === [] && !$securityResetComplete){
+    $identityForQuestions = $_SESSION["recovery_security_identity"] ?? "";
+    if(is_string($identityForQuestions)){
+        $recoveryData = $recovery->get_security_questions_controller($identityForQuestions);
+        $securityQuestions = $recoveryData["questions"] ?? [];
+    }
+}
+$securityRecovery = $securityRecoveryUser > 0 && $securityQuestions !== [] && !$securityResetAuthorized;
 $resetTokenValid = $resetMode && $recovery->is_valid_reset_token_controller($resetToken);
+$selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
+    || $securityRecovery
+    || $securityResetAuthorized
+    ? "questions"
+    : $selectedRecoveryMethod;
 ?>
 <div class="container-scroller">
   <div class="container-fluid page-body-wrapper full-page-wrapper">
@@ -64,7 +160,14 @@ $resetTokenValid = $resetMode && $recovery->is_valid_reset_token_controller($res
               </div>
             <?php endif; ?>
 
-            <?php if($resetMode): ?>
+            <?php if($securityResetComplete && !$resetMode): ?>
+              <h4 class="text-center font-weight-bold text-dark mb-1">Contraseña actualizada</h4>
+              <h6 class="font-weight-normal text-muted text-center mb-4"><?php echo htmlspecialchars($feedback["message"] ?? "La contraseña se actualizó correctamente.", ENT_QUOTES, "UTF-8"); ?></h6>
+              <a class="btn btn-primary w-100" href="<?php echo APP_URL; ?>login/">
+                <i class="mdi mdi-login mr-1" aria-hidden="true"></i> Volver al inicio de sesión
+              </a>
+
+            <?php elseif($resetMode): ?>
               <?php if($feedback !== null && $action === "reset" && $feedback["status"] === "success"): ?>
                 <h4 class="text-center font-weight-bold text-dark mb-1">Contraseña actualizada</h4>
                 <h6 class="font-weight-normal text-muted text-center mb-4">Ya puedes ingresar con tu nueva contraseña.</h6>
@@ -130,33 +233,87 @@ $resetTokenValid = $resetMode && $recovery->is_valid_reset_token_controller($res
               <?php endif; ?>
 
             <?php else: ?>
-              <h4 class="text-center font-weight-bold text-dark mb-1">¿Olvidaste tu contraseña?</h4>
-              <h6 class="font-weight-normal text-muted text-center mb-4">Ingresa el correo asociado a tu cuenta y te enviaremos un enlace de recuperación.</h6>
-              <form class="pt-2" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
-                <input type="hidden" name="recovery_action" value="request">
-                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["recovery_csrf"], ENT_QUOTES, "UTF-8"); ?>">
+              <h4 class="text-center font-weight-bold text-dark mb-1">Recuperar acceso</h4>
+              <h6 class="font-weight-normal text-muted text-center mb-4">Elige cómo quieres restablecer tu contraseña.</h6>
 
-                <div class="form-group mb-4">
-                  <label class="text-dark font-weight-bold" for="recoveryEmail">Correo electrónico</label>
-                  <input
-                    type="email"
-                    class="form-control form-control-lg"
-                    id="recoveryEmail"
-                    name="recovery_email"
-                    placeholder="usuario@correo.com"
-                    maxlength="80"
-                    autocomplete="email"
-                    style="background-color: #F9F3E3; border: 1px solid #DFD6BE;"
-                    required
-                  >
-                </div>
-
-                <div class="mt-3">
+              <details class="mb-3" <?php echo $selectedRecoveryMethod === "email" ? "open" : ""; ?>>
+                <summary class="font-weight-bold text-dark py-2">Restablecer por correo electrónico</summary>
+                <p class="small text-muted mt-2">Te enviaremos un enlace de un solo uso para crear una contraseña nueva.</p>
+                <form class="pt-2" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
+                  <input type="hidden" name="recovery_action" value="request">
+                  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["recovery_csrf"], ENT_QUOTES, "UTF-8"); ?>">
+                  <div class="form-group mb-4">
+                    <label class="text-dark font-weight-bold" for="recoveryEmail">Correo electrónico asociado a la cuenta</label>
+                    <input type="email" class="form-control form-control-lg" id="recoveryEmail" name="recovery_email"
+                      placeholder="usuario@correo.com" maxlength="80" autocomplete="email"
+                      style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
+                  </div>
                   <button class="btn btn-primary w-100" type="submit">
                     <i class="mdi mdi-email-send-outline mr-1" aria-hidden="true"></i> Enviar enlace de recuperación
                   </button>
-                </div>
-              </form>
+                </form>
+              </details>
+
+              <details class="mb-3" <?php echo $selectedRecoveryMethod === "questions" ? "open" : ""; ?>>
+                <summary class="font-weight-bold text-dark py-2">Restablecer con preguntas de seguridad</summary>
+                <p class="small text-muted mt-2">Confirma tu identidad con las tres respuestas que configuraste en tu cuenta.</p>
+                <?php if($securityResetAuthorized): ?>
+                  <form class="pt-2" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
+                    <input type="hidden" name="recovery_action" value="security_reset">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["recovery_csrf"], ENT_QUOTES, "UTF-8"); ?>">
+                    <div class="form-group mb-3">
+                      <label class="text-dark font-weight-bold" for="securityNewPassword">Nueva contraseña</label>
+                      <input type="password" class="form-control form-control-lg" id="securityNewPassword" name="new_password"
+                        placeholder="Mínimo 7 caracteres" minlength="7" maxlength="35" pattern="[A-Za-z0-9ñÑ$@.\-]{7,35}"
+                        autocomplete="new-password" style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
+                    </div>
+                    <div class="form-group mb-4">
+                      <label class="text-dark font-weight-bold" for="securityConfirmPassword">Confirmar nueva contraseña</label>
+                      <input type="password" class="form-control form-control-lg" id="securityConfirmPassword" name="confirm_password"
+                        placeholder="Repite la nueva contraseña" minlength="7" maxlength="35" pattern="[A-Za-z0-9ñÑ$@.\-]{7,35}"
+                        autocomplete="new-password" style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">
+                      <i class="mdi mdi-content-save mr-1" aria-hidden="true"></i> Guardar nueva contraseña
+                    </button>
+                  </form>
+                  <a class="d-block text-center small mt-3" href="<?php echo APP_URL; ?>recovery/?reset-security=1">Empezar de nuevo</a>
+                <?php elseif($securityRecovery): ?>
+                  <form class="pt-2 mb-3" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
+                    <input type="hidden" name="recovery_action" value="security_verify">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["recovery_csrf"], ENT_QUOTES, "UTF-8"); ?>">
+                    <?php foreach($securityQuestions as $index => $question): ?>
+                      <?php $answerIndex = $index + 1; ?>
+                      <div class="form-group mb-3">
+                        <label class="text-dark font-weight-bold" for="securityAnswer<?php echo $answerIndex; ?>">
+                          <?php echo htmlspecialchars($question["text"], ENT_QUOTES, "UTF-8"); ?>
+                        </label>
+                        <input type="text" class="form-control form-control-lg" id="securityAnswer<?php echo $answerIndex; ?>"
+                          name="security_answer_<?php echo $answerIndex; ?>" maxlength="100" autocomplete="off" required
+                          style="background-color: #F9F3E3; border: 1px solid #DFD6BE;">
+                      </div>
+                    <?php endforeach; ?>
+                    <button class="btn btn-primary w-100" type="submit">
+                      <i class="mdi mdi-shield-check-outline mr-1" aria-hidden="true"></i> Verificar respuestas
+                    </button>
+                  </form>
+                  <a class="d-block text-center small" href="<?php echo APP_URL; ?>recovery/?reset-security=1">Usar otra cuenta</a>
+                <?php else: ?>
+                  <form class="pt-2 mb-3" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
+                    <input type="hidden" name="recovery_action" value="security_lookup">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION["recovery_csrf"], ENT_QUOTES, "UTF-8"); ?>">
+                    <div class="form-group mb-3">
+                      <label class="text-dark font-weight-bold" for="recoveryIdentity">Nombre de usuario o correo</label>
+                      <input type="text" class="form-control form-control-lg" id="recoveryIdentity" name="recovery_identity"
+                        placeholder="Nombre de usuario o correo" maxlength="80" autocomplete="username"
+                        style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
+                    </div>
+                    <button class="btn btn-outline-primary w-100" type="submit">
+                      <i class="mdi mdi-shield-question-outline mr-1" aria-hidden="true"></i> Mostrar preguntas de seguridad
+                    </button>
+                  </form>
+                <?php endif; ?>
+              </details>
             <?php endif; ?>
 
             <div class="text-center mt-4 pt-2 border-top" style="border-color: #E6DEC8 !important;">

@@ -1,4 +1,9 @@
 <?php
+  require_once __DIR__ . '/../../config/APP.php';
+  require_once __DIR__ . '/../../config/session.php';
+  app_require_authenticated_session();
+  app_require_administrator();
+
   $peticionAjax = false;
   if(file_exists("./controller/userController.php")){
       require_once "./controller/userController.php";
@@ -8,11 +13,8 @@
   $ins_usuario = new userController();
 
   $lista_roles_activos = [];
-  try {
-      if(method_exists($ins_usuario, 'obtener_roles_controller')){
-          $lista_roles_activos = $ins_usuario->obtener_roles_controller();
-      }
-  } catch (Throwable $e) {}
+  $lista_roles_activos = $ins_usuario->obtener_roles_controller();
+  $preguntas_seguridad = $ins_usuario->obtener_preguntas_seguridad_controller();
 ?>
 
 <div class="main-panel w-100">
@@ -116,8 +118,6 @@
                             <?php echo htmlspecialchars($rol['rol_descripcion'], ENT_QUOTES, 'UTF-8'); ?>
                           </option>
                         <?php endforeach; ?>
-                      <?php elseif(method_exists($ins_usuario, 'generar_select_db')): ?>
-                        <?php echo $ins_usuario->generar_select_db("rol", "rol_id", "rol_descripcion", null, "rol_estatus"); ?>
                       <?php endif; ?>
                     </select>
                     <div class="invalid-feedback">Seleccione un rol para el usuario.</div>
@@ -169,6 +169,35 @@
                     >
                     <div class="invalid-feedback">Debe confirmar la contraseña.</div>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card dash-subcard mb-4 shadow-none">
+              <div class="card-header dash-subcard-header">
+                <h6 class="text-dark font-weight-bold mb-0">
+                  <i class="mdi mdi-shield-question text-warning mr-2" aria-hidden="true"></i>Preguntas de Seguridad
+                </h6>
+                <small class="text-muted">Las tres preguntas son obligatorias y se usarán para desbloquear la cuenta.</small>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <?php for($i = 1; $i <= 3; $i++): ?>
+                    <div class="col-md-6 form-group">
+                      <label class="font-weight-bold text-dark" for="Pregunta<?php echo $i; ?>">Pregunta <?php echo $i; ?> <span class="text-gold">*</span></label>
+                      <select class="form-control dash-input" id="Pregunta<?php echo $i; ?>" name="Pregunta<?php echo $i; ?>_reg" required>
+                        <option value="">— Seleccione una pregunta —</option>
+                        <?php foreach($preguntas_seguridad as $questionId => $questionText): ?>
+                          <option value="<?php echo (int)$questionId; ?>"><?php echo htmlspecialchars($questionText, ENT_QUOTES, 'UTF-8'); ?></option>
+                        <?php endforeach; ?>
+                      </select>
+                    </div>
+                    <div class="col-md-6 form-group">
+                      <label class="font-weight-bold text-dark" for="Respuesta<?php echo $i; ?>">Respuesta <?php echo $i; ?> <span class="text-gold">*</span></label>
+                      <input class="form-control dash-input" id="Respuesta<?php echo $i; ?>" name="Respuesta<?php echo $i; ?>_reg"
+                        type="text" maxlength="100" autocomplete="off" required>
+                    </div>
+                  <?php endfor; ?>
                 </div>
               </div>
             </div>

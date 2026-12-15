@@ -8,7 +8,8 @@ if (!class_exists('mainModel')) {
 class areaConocimientoModel extends mainModel {
 
     public static function add_area_conocimiento_model($datos) {
-        $sql = self::conectar()->prepare("
+        $pdo = self::conectar();
+        $sql = $pdo->prepare("
             INSERT INTO area_conocimiento (codigo_area_conocimiento, nombre_area_conocimiento, descripcion, estado)
             VALUES (:Codigo, :Nombre, :Descripcion, :Estado)
         ");
@@ -17,6 +18,7 @@ class areaConocimientoModel extends mainModel {
         $sql->bindParam(":Descripcion", $datos['Descripcion']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "area_conocimiento", "codigo_area_conocimiento", "id_area_conocimiento", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -33,13 +35,11 @@ class areaConocimientoModel extends mainModel {
     public static function update_area_conocimiento_model($datos) {
         $sql = self::conectar()->prepare("
             UPDATE area_conocimiento
-            SET codigo_area_conocimiento = :Codigo,
-                nombre_area_conocimiento = :Nombre,
+            SET nombre_area_conocimiento = :Nombre,
                 descripcion = :Descripcion,
                 estado = :Estado
             WHERE id_area_conocimiento = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":Descripcion", $datos['Descripcion']);
         $sql->bindParam(":Estado", $datos['Estado']);

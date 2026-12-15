@@ -10,8 +10,8 @@ class viewmodel{
             "programa",
             "",
             "profesor",
+            "profesor-curso",
             "profesores",
-            "area",
             "especialidades",
             "lapso",
             "inscritos",
@@ -22,6 +22,7 @@ class viewmodel{
             "parroquia",
             "institucion",
             "grado-instruccion",
+            "lugar-trabajo",
             "area-conocimiento",
             "user-list",
             "user-add"

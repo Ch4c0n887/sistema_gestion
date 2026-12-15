@@ -1,6 +1,7 @@
 <?php
   // Detectar la ruta actual de forma ligera para marcar el menú activo automáticamente
   $uri_actual = isset($_GET['views']) ? trim($_GET['views'], '/') : basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+  $es_administrador_nav = function_exists('app_is_administrator') && app_is_administrator();
 ?>
 <nav class="sidebar sidebar-offcanvas" id="sidebar">
   <div class="sidebar-brand-wrapper">
@@ -65,7 +66,7 @@
     </li>
 
     <!-- Profesor -->
-    <?php $en_profesor = in_array($uri_actual, ['profesor', 'profesores']); ?>
+    <?php $en_profesor = in_array($uri_actual, ['profesor', 'profesores', 'profesor-curso']); ?>
     <li class="nav-item <?php echo $en_profesor ? 'active' : ''; ?>">
       <a class="nav-link" data-toggle="collapse" href="#menu-profesor" aria-expanded="<?php echo $en_profesor ? 'true' : 'false'; ?>" aria-controls="menu-profesor">
         <span class="icon-bg"><i class="mdi mdi-teach menu-icon"></i></span>
@@ -80,12 +81,15 @@
           <li class="nav-item">
             <a class="nav-link <?php echo ($uri_actual == 'profesores') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>profesores">Visualizar Profesores</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link <?php echo ($uri_actual == 'profesor-curso') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>profesor-curso">Asignar Cursos</a>
+          </li>
         </ul>
       </div>
     </li>
 
     <!-- Formaciones -->
-    <?php $en_formaciones = in_array($uri_actual, ['especialidades', 'area']); ?>
+    <?php $en_formaciones = in_array($uri_actual, ['especialidades']); ?>
     <li class="nav-item <?php echo $en_formaciones ? 'active' : ''; ?>">
       <a class="nav-link" data-toggle="collapse" href="#menu-formaciones" aria-expanded="<?php echo $en_formaciones ? 'true' : 'false'; ?>" aria-controls="menu-formaciones">
         <span class="icon-bg"><i class="mdi mdi-chart-bar menu-icon"></i></span>
@@ -96,9 +100,6 @@
         <ul class="nav flex-column sub-menu">
           <li class="nav-item">
             <a class="nav-link <?php echo ($uri_actual == 'especialidades') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>especialidades">Especialidades</a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link <?php echo ($uri_actual == 'area') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>area">Área de Formación</a>
           </li>
         </ul>
       </div>
@@ -125,10 +126,10 @@
     </li>
 
         <!-- Inscripciones -->
-    <?php $en_adiccionales = in_array($uri_actual, ['estado', 'Municipio']); ?>
+    <?php $en_adiccionales = in_array($uri_actual, ['estado', 'Municipio', 'lugar-trabajo']); ?>
     <li class="nav-item <?php echo $en_adiccionales ? 'active' : ''; ?>">
       <a class="nav-link" data-toggle="collapse" href="#menu-adiccionales" aria-expanded="<?php echo $en_adiccionales ? 'true' : 'false'; ?>" aria-controls="menu-adiccionales">
-        <span class="icon-bg"><i class="mdi mdi-file-document-edit-outline menu-icon"></i></span>
+        <span class="icon-bg"><i class="mdi mdi-map-marker-multiple menu-icon"></i></span>
         <span class="menu-title">Adicionales</span>
         <i class="menu-arrow"></i>
       </a>
@@ -148,6 +149,9 @@
           <li class="nav-item">
             <a class="nav-link <?php echo ($uri_actual == 'grado-instruccion') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>grado-instruccion">Grado de Instrucción</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link <?php echo ($uri_actual == 'lugar-trabajo') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>lugar-trabajo">Lugar de Trabajo</a>
+          </li>
                     <li class="nav-item">
             <a class="nav-link <?php echo ($uri_actual == 'area-conocimiento') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>area-conocimiento">Área de Conocimiento</a>
           </li>
@@ -156,35 +160,26 @@
     </li>
 
 
-    <!-- CATEGORÍA CONFIGURACIÓN -->
-    <li class="nav-item nav-category">Configuración</li>
-
-    <!-- Páginas de Usuario -->
-    <li class="nav-item">
-      <a class="nav-link" data-toggle="collapse" href="#menu-auth" aria-expanded="false" aria-controls="menu-auth">
-        <span class="icon-bg"><i class="mdi mdi-lock-outline menu-icon"></i></span>
-        <span class="menu-title">Páginas de Usuario</span>
-        <i class="menu-arrow"></i>
-      </a>
-      <div class="collapse" id="menu-auth">
-        <ul class="nav flex-column sub-menu">
-          <li class="nav-item">
-            <a class="nav-link" href="pages/samples/login.html">Configuración</a>
-          </li>
-               <li class="nav-item">
-            <a class="nav-link <?php echo ($uri_actual == 'user-add') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>user-add">Agregar usuario</a>
-          </li>
-
-               <li class="nav-item">
-            <a class="nav-link <?php echo ($uri_actual == 'user-list') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>user-list">Lista de Usuario</a>
-          </li>
-
-          <li class="nav-item">
-            <a class="nav-link text-danger" href="<?php echo APP_URL; ?>router/requestLogin.php?logout=1">Cerrar Sesión</a>
-          </li>
-        </ul>
-      </div>
-    </li>
+    <?php if($es_administrador_nav): ?>
+      <li class="nav-item nav-category">Configuración</li>
+      <li class="nav-item <?php echo in_array($uri_actual, ['user-add', 'user-list']) ? 'active' : ''; ?>">
+        <a class="nav-link" data-toggle="collapse" href="#menu-auth" aria-expanded="<?php echo in_array($uri_actual, ['user-add', 'user-list']) ? 'true' : 'false'; ?>" aria-controls="menu-auth">
+          <span class="icon-bg"><i class="mdi mdi-lock-outline menu-icon"></i></span>
+          <span class="menu-title">Páginas de Usuario</span>
+          <i class="menu-arrow"></i>
+        </a>
+        <div class="collapse <?php echo in_array($uri_actual, ['user-add', 'user-list']) ? 'show' : ''; ?>" id="menu-auth">
+          <ul class="nav flex-column sub-menu">
+            <li class="nav-item">
+              <a class="nav-link <?php echo ($uri_actual == 'user-add') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>user-add">Agregar usuario</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link <?php echo ($uri_actual == 'user-list') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>user-list">Lista de usuarios</a>
+            </li>
+          </ul>
+        </div>
+      </li>
+    <?php endif; ?>
 
     <!-- Acceso directo limpio para salir -->
     <li class="nav-item sidebar-user-actions">

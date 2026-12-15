@@ -10,7 +10,8 @@ if (!class_exists('mainModel')) {
 class municipioModel extends mainModel {
 
     public static function add_municipio_model($datos) {
-        $sql = mainModel::conectar()->prepare("
+        $pdo = mainModel::conectar();
+        $sql = $pdo->prepare("
             INSERT INTO municipio (codigo_municipio, nombre_municipio, id_estado, estado) 
             VALUES (:Codigo, :Nombre, :IdEstado, :Estado)
         ");
@@ -19,6 +20,7 @@ class municipioModel extends mainModel {
         $sql->bindParam(":IdEstado", $datos['IdEstado'], PDO::PARAM_INT);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "municipio", "codigo_municipio", "id_municipio", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -46,13 +48,11 @@ class municipioModel extends mainModel {
     public static function update_municipio_model($datos) {
         $sql = mainModel::conectar()->prepare("
             UPDATE municipio 
-            SET codigo_municipio = :Codigo, 
-                nombre_municipio = :Nombre, 
+            SET nombre_municipio = :Nombre,
                 id_estado = :IdEstado, 
                 estado = :Estado 
             WHERE id_municipio = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Nombre", $datos['Nombre']);
         $sql->bindParam(":IdEstado", $datos['IdEstado'], PDO::PARAM_INT);
         $sql->bindParam(":Estado", $datos['Estado']);

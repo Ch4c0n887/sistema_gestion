@@ -58,7 +58,7 @@
                         $ins_motor = new motorModel();
                         $datos_motores = $ins_motor->data_motor_model("Active", 0);
                         while($motor = $datos_motores->fetch()){
-                            echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].' (Nro: '.$motor['codigo'].')</option>';
+                            echo '<option value="'.$motor['codigo_motor'].'">'.$motor['nombre'].'</option>';
                         }
                       ?>
                     </select>
@@ -72,19 +72,19 @@
                     </select>
                   </div>
 
-                  <div class="col-md-4 form-group">
-                    <label class="font-weight-bold text-dark">Código del Curso <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="codigo_curso" id="c-codigo" type="text" required placeholder="Ej: CUR-PANA">
-                  </div>
-
                   <div class="col-md-8 form-group">
                     <label class="font-weight-bold text-dark">Nombre del Curso <span class="text-gold">*</span></label>
                     <input class="form-control dash-input" name="nombre_curso" id="c-nombre" type="text" required placeholder="Ej: Panadería Artesanal">
                   </div>
 
                   <div class="col-md-4 form-group">
-                    <label class="font-weight-bold text-dark">Duración <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="duracion" id="c-duracion" type="text" required placeholder="Ej: 40h">
+                    <label class="font-weight-bold text-dark">Sección <span class="text-gold">*</span></label>
+                    <input class="form-control dash-input" name="seccion" id="c-seccion" type="text" maxlength="50" required placeholder="Ej: A">
+                  </div>
+
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Duración anual</label>
+                    <input class="form-control dash-input" name="duracion" id="c-duracion" type="text" value="Anual" readonly>
                   </div>
 
                   <div class="col-md-4 form-group">
@@ -97,11 +97,11 @@
                   </div>
 
                   <div class="col-md-4 form-group">
-                    <label class="font-weight-bold text-dark">Turno</label>
-                    <select class="form-control dash-input" name="turno" id="c-turno">
+                    <label class="font-weight-bold text-dark">Turno <span class="text-gold">*</span></label>
+                    <select class="form-control dash-input" name="turno" id="c-turno" required>
+                      <option value="">— Seleccione Turno —</option>
                       <option value="Mañana">Mañana</option>
                       <option value="Tarde">Tarde</option>
-                      <option value="Noche">Noche</option>
                     </select>
                   </div>
 
@@ -153,8 +153,8 @@
                 <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-cursos">
                   <thead>
                     <tr>
-                      <th class="font-weight-bold">Código</th>
                       <th class="font-weight-bold">Curso (Perfil)</th>
+                      <th class="font-weight-bold text-center">Sección</th>
                       <th class="font-weight-bold">Programa / Motor</th>
                       <th class="font-weight-bold text-center">Duración</th>
                       <th class="font-weight-bold">Modalidad / Turno</th>
@@ -206,7 +206,7 @@
                 <?php
                   $datos_motores_up = $ins_motor->data_motor_model("Active", 0);
                   while($motor_up = $datos_motores_up->fetch()){
-                      echo '<option value="'.$motor_up['codigo_motor'].'">'.$motor_up['nombre'].' (Nro: '.$motor_up['codigo'].')</option>';
+                      echo '<option value="'.$motor_up['codigo_motor'].'">'.$motor_up['nombre'].'</option>';
                   }
                 ?>
               </select>
@@ -217,17 +217,17 @@
                 <option value="">Seleccione primero el motor...</option>
               </select>
             </div>
-            <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Código del Curso <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="codigo_curso_up" id="up-codigo_curso" type="text" required>
-            </div>
             <div class="col-md-8 form-group">
               <label class="font-weight-bold text-dark">Nombre del Curso <span class="text-gold">*</span></label>
               <input class="form-control dash-input" name="nombre_curso_up" id="up-nombre_curso" type="text" required>
             </div>
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Duración <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="duracion_up" id="up-duracion" type="text" required>
+              <label class="font-weight-bold text-dark">Sección <span class="text-gold">*</span></label>
+              <input class="form-control dash-input" name="seccion_up" id="up-seccion" type="text" maxlength="50" required>
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Duración anual</label>
+              <input class="form-control dash-input" name="duracion_up" id="up-duracion" type="text" value="Anual" readonly>
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Modalidad</label>
@@ -242,7 +242,6 @@
               <select class="form-control dash-input" name="turno_up" id="up-turno">
                 <option value="Mañana">Mañana</option>
                 <option value="Tarde">Tarde</option>
-                <option value="Noche">Noche</option>
               </select>
             </div>
             <div class="col-md-6 form-group">
@@ -279,12 +278,14 @@
       </div>
       <div class="modal-body p-4">
         <div class="row mb-3">
-          <div class="col-md-4"><strong>Código:</strong> <br><span id="c-codigo_curso" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Estado:</strong> <br><span id="c-estado_curso" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Cupo Máximo:</strong> <br><span id="c-cupo_curso" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
           <div class="col-md-12"><strong>Nombre del Curso:</strong> <br><span id="c-nombre_curso" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-12"><strong>Sección:</strong> <br><span id="c-seccion_curso" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
           <div class="col-md-6"><strong>Programa Vinculado:</strong> <br><span id="c-nombre_programa" class="text-muted"></span></div>
@@ -367,9 +368,9 @@
       const programaId = boton.getAttribute('data-programaid') || '';
 
       document.getElementById('up-id_curso').value = boton.getAttribute('data-id') || '';
-      document.getElementById('up-codigo_curso').value = boton.getAttribute('data-codigo') || '';
       document.getElementById('up-nombre_curso').value = boton.getAttribute('data-nombre') || '';
-      document.getElementById('up-duracion').value = boton.getAttribute('data-duracion') || '';
+      document.getElementById('up-seccion').value = boton.getAttribute('data-seccion') || '';
+      document.getElementById('up-duracion').value = 'Anual';
       document.getElementById('up-modalidad').value = boton.getAttribute('data-modalidad') || 'Presencial';
       document.getElementById('up-turno').value = boton.getAttribute('data-turno') || 'Mañana';
       document.getElementById('up-cupo_maximo').value = boton.getAttribute('data-cupo') || '';
@@ -383,8 +384,8 @@
   }
 
   function cargarDatosConsultaCurso(boton) {
-      document.getElementById('c-codigo_curso').textContent = boton.getAttribute('data-codigo') || 'N/A';
       document.getElementById('c-nombre_curso').textContent = boton.getAttribute('data-nombre') || 'N/A';
+      document.getElementById('c-seccion_curso').textContent = boton.getAttribute('data-seccion') || 'N/A';
       document.getElementById('c-nombre_programa').textContent = boton.getAttribute('data-programa') || 'Sin programa enlazado';
       document.getElementById('c-nombre_motor').textContent = boton.getAttribute('data-motor') || 'Sin motor enlazado';
       document.getElementById('c-duracion_curso').textContent = boton.getAttribute('data-duracion') || 'N/A';

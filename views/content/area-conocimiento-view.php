@@ -59,10 +59,6 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-3 form-group">
-                    <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-                    <input type="text" class="form-control dash-input" name="codigo_area_conocimiento" maxlength="15" required placeholder="Ej: AC-ING">
-                  </div>
                   <div class="col-md-6 form-group">
                     <label class="font-weight-bold text-dark">Nombre del Área <span class="text-gold">*</span></label>
                     <input type="text" class="form-control dash-input" name="nombre_area_conocimiento" maxlength="60" required placeholder="Ej: Ingeniería y Tecnología">
@@ -104,8 +100,6 @@
             <table class="table table-hover table-bordered dash-table w-100">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>Código</th>
                   <th>Nombre del Área</th>
                   <th>Descripción</th>
                   <th class="text-center">Estado</th>
@@ -117,21 +111,18 @@
                   <?php foreach ($lista_ac_bd as $r):
                     $esAct = ($r['estado'] === 'Activo');
                     $idAC  = (int)$r['id_area_conocimiento'];
-                    $codAC = htmlspecialchars($r['codigo_area_conocimiento'] ?? '', ENT_QUOTES, 'UTF-8');
                     $nomAC = htmlspecialchars($r['nombre_area_conocimiento'] ?? '', ENT_QUOTES, 'UTF-8');
                     $desAC = htmlspecialchars($r['descripcion'] ?? '', ENT_QUOTES, 'UTF-8');
                     $estAC = htmlspecialchars($r['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                   ?>
                     <tr>
-                      <td class="font-weight-bold text-dark"><?php echo $idAC; ?></td>
-                      <td><span class="badge badge-light border text-dark font-weight-bold"><?php echo $codAC; ?></span></td>
                       <td class="font-weight-bold text-dark"><?php echo $nomAC; ?></td>
                       <td><small class="text-muted"><?php echo $desAC ?: '—'; ?></small></td>
                       <td class="text-center"><span class="badge <?php echo $esAct ? 'bg-success' : 'bg-secondary'; ?> text-white px-2 py-1"><?php echo $estAC; ?></span></td>
                       <td class="text-center">
                         <div class="acciones-grupo">
-                          <button type="button" class="btn btn-accion-ver" data-codigo="<?php echo $codAC; ?>" data-nombre="<?php echo $nomAC; ?>" data-desc="<?php echo $desAC; ?>" data-estado="<?php echo $estAC; ?>" data-toggle="modal" data-target="#ModalConsultaAC" onclick="verAC(this)" title="Visualizar"><i class="mdi mdi-eye"></i></button>
-                          <button type="button" class="btn btn-accion-editar" data-id="<?php echo $idAC; ?>" data-codigo="<?php echo $codAC; ?>" data-nombre="<?php echo $nomAC; ?>" data-desc="<?php echo $desAC; ?>" data-estado="<?php echo $estAC; ?>" data-toggle="modal" data-target="#ModalModificarAC" onclick="editarAC(this)" title="Modificar"><i class="mdi mdi-pencil"></i></button>
+                          <button type="button" class="btn btn-accion-ver" data-nombre="<?php echo $nomAC; ?>" data-desc="<?php echo $desAC; ?>" data-estado="<?php echo $estAC; ?>" data-toggle="modal" data-target="#ModalConsultaAC" onclick="verAC(this)" title="Visualizar"><i class="mdi mdi-eye"></i></button>
+                          <button type="button" class="btn btn-accion-editar" data-id="<?php echo $idAC; ?>" data-nombre="<?php echo $nomAC; ?>" data-desc="<?php echo $desAC; ?>" data-estado="<?php echo $estAC; ?>" data-toggle="modal" data-target="#ModalModificarAC" onclick="editarAC(this)" title="Modificar"><i class="mdi mdi-pencil"></i></button>
                           <form class="FormularioAjax d-inline" action="<?php echo APP_URL; ?>router/requestAreaConocimiento.php" method="POST" data-form="update">
                             <input type="hidden" name="cambiarEstadoAreaConocimiento" value="1">
                             <input type="hidden" name="id_area_conocimiento_status" value="<?php echo $idAC; ?>">
@@ -145,7 +136,7 @@
                     </tr>
                   <?php endforeach; ?>
                 <?php else: ?>
-                  <tr><td colspan="6" class="text-center text-muted py-4">Sin áreas de conocimiento registradas</td></tr>
+                  <tr><td colspan="4" class="text-center text-muted py-4">Sin áreas de conocimiento registradas</td></tr>
                 <?php endif; ?>
               </tbody>
             </table>
@@ -169,10 +160,6 @@
         <div class="modal-body">
           <input type="hidden" name="actualizarAreaConocimiento" value="1">
           <input type="hidden" name="id_area_conocimiento_up" id="up-ac-id">
-          <div class="form-group">
-            <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-            <input type="text" class="form-control dash-input" name="codigo_area_conocimiento_up" id="up-ac-codigo" maxlength="15" required>
-          </div>
           <div class="form-group">
             <label class="font-weight-bold text-dark">Nombre del Área <span class="text-gold">*</span></label>
             <input type="text" class="form-control dash-input" name="nombre_area_conocimiento_up" id="up-ac-nombre" maxlength="60" required>
@@ -207,7 +194,6 @@
         <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
       <div class="modal-body p-4">
-        <div class="mb-3"><strong>Código:</strong> <br><span id="cac-codigo" class="text-muted"></span></div>
         <div class="mb-3"><strong>Nombre:</strong> <br><span id="cac-nombre" class="text-muted"></span></div>
         <div class="mb-3"><strong>Descripción:</strong> <br><span id="cac-desc" class="text-muted"></span></div>
         <div class="mb-0"><strong>Estado:</strong> <br><span id="cac-estado" class="text-muted"></span></div>
@@ -222,13 +208,11 @@
 <script>
 function editarAC(b) {
   document.getElementById('up-ac-id').value     = b.getAttribute('data-id') || '';
-  document.getElementById('up-ac-codigo').value = b.getAttribute('data-codigo') || '';
   document.getElementById('up-ac-nombre').value = b.getAttribute('data-nombre') || '';
   document.getElementById('up-ac-desc').value   = b.getAttribute('data-desc') || '';
   document.getElementById('up-ac-estado').value = b.getAttribute('data-estado') || 'Activo';
 }
 function verAC(b) {
-  document.getElementById('cac-codigo').textContent = b.getAttribute('data-codigo') || 'N/A';
   document.getElementById('cac-nombre').textContent = b.getAttribute('data-nombre') || 'N/A';
   document.getElementById('cac-desc').textContent   = b.getAttribute('data-desc') || 'Sin descripción';
   document.getElementById('cac-estado').textContent = b.getAttribute('data-estado') || 'N/A';

@@ -17,12 +17,14 @@ class estudianteModel extends mainModel {
                 cedula, nombres, apellidos, fecha_nacimiento, sexo, lugar_nacimiento,
                 telefono, direccion_habitacion, correo, profesion_oficio, trabaja,
                 lugar_trabajo, carga_familiar, religion, estudia, institucion,
-                grado_instruccion, edad, id_estado, id_municipio, id_parroquia, estado
+                grado_instruccion, edad, lateralidad, peso, talla, talla_camisa,
+                talla_pantalon, talla_zapatos, id_estado, id_municipio, id_parroquia, estado
             ) VALUES (
                 :Cedula, :Nombres, :Apellidos, :FechaNac, :Sexo, :LugarNac,
                 :Telefono, :Direccion, :Correo, :Profesion, :Trabaja,
                 :LugarTrabajo, :CargaFamiliar, :Religion, :Estudia, :Institucion,
-                :GradoInstruccion, :Edad, :IdEstado, :IdMunicipio, :IdParroquia, :Estado
+                :GradoInstruccion, :Edad, :Lateralidad, :Peso, :Talla, :TallaCamisa,
+                :TallaPantalon, :TallaZapatos, :IdEstado, :IdMunicipio, :IdParroquia, :Estado
             )
         ");
         $sql->bindParam(":Cedula", $datos['Cedula']);
@@ -43,6 +45,12 @@ class estudianteModel extends mainModel {
         $sql->bindParam(":Institucion", $datos['Institucion']);
         $sql->bindParam(":GradoInstruccion", $datos['GradoInstruccion']);
         $sql->bindParam(":Edad", $datos['Edad']);
+        $sql->bindValue(":Lateralidad", $datos['Lateralidad'], $datos['Lateralidad'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Peso", $datos['Peso'], $datos['Peso'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Talla", $datos['Talla'], $datos['Talla'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaCamisa", $datos['TallaCamisa'], $datos['TallaCamisa'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaPantalon", $datos['TallaPantalon'], $datos['TallaPantalon'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaZapatos", $datos['TallaZapatos'], $datos['TallaZapatos'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
         $sql->bindParam(":IdEstado", $datos['IdEstado']);
         $sql->bindParam(":IdMunicipio", $datos['IdMunicipio']);
         $sql->bindParam(":IdParroquia", $datos['IdParroquia']);
@@ -84,6 +92,12 @@ class estudianteModel extends mainModel {
                 institucion = :Institucion,
                 grado_instruccion = :GradoInstruccion,
                 edad = :Edad,
+                lateralidad = :Lateralidad,
+                peso = :Peso,
+                talla = :Talla,
+                talla_camisa = :TallaCamisa,
+                talla_pantalon = :TallaPantalon,
+                talla_zapatos = :TallaZapatos,
                 id_estado = :IdEstado,
                 id_municipio = :IdMunicipio,
                 id_parroquia = :IdParroquia
@@ -106,6 +120,12 @@ class estudianteModel extends mainModel {
         $sql->bindParam(":Institucion", $datos['Institucion']);
         $sql->bindParam(":GradoInstruccion", $datos['GradoInstruccion']);
         $sql->bindParam(":Edad", $datos['Edad']);
+        $sql->bindValue(":Lateralidad", $datos['Lateralidad'], $datos['Lateralidad'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Peso", $datos['Peso'], $datos['Peso'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Talla", $datos['Talla'], $datos['Talla'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaCamisa", $datos['TallaCamisa'], $datos['TallaCamisa'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaPantalon", $datos['TallaPantalon'], $datos['TallaPantalon'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":TallaZapatos", $datos['TallaZapatos'], $datos['TallaZapatos'] !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
         $sql->bindParam(":IdEstado", $datos['IdEstado']);
         $sql->bindParam(":IdMunicipio", $datos['IdMunicipio']);
         $sql->bindParam(":IdParroquia", $datos['IdParroquia']);

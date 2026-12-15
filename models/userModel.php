@@ -5,30 +5,30 @@
     class userModel extends mainModel{
 
         protected function obtener_roles_model(){
-            $sql = $this->conectar()->prepare("SELECT rol_id, rol_descripcion FROM rol WHERE rol_estatus=1 ORDER BY rol_descripcion ASC");
+            $sql = $this->conectar()->prepare(
+                "SELECT rol_id, rol_descripcion
+                FROM rol
+                WHERE rol_estatus=1
+                    AND rol_descripcion IN ('Administrador', 'Director', 'Administrativo')
+                ORDER BY FIELD(rol_descripcion, 'Administrador', 'Director', 'Administrativo')"
+            );
             $sql->execute();
             return $sql;
         }
 
         protected function add_user_model($data){
             $db = $this->conectar();
+            $db->beginTransaction();
             try {
-                $sql = $db->prepare(
-                    "INSERT INTO usuario(usuario_nombre,usuario_apellido,usuario_email,usuario_telefono,usuario_rol,usuario_username,usuario_password,usuario_estatus)
-                    VALUES(:Nombre,:Apellido,:Email,:Telefono,:Rol,:Username,:Password,:Estatus)"
-                );
-                $sql->bindParam(":Nombre", $data['Nombre']);
-                $sql->bindParam(":Apellido", $data['Apellido']);
-                $sql->bindParam(":Email", $data['Email']);
-                $sql->bindParam(":Telefono", $data['Telefono']);
-                $sql->bindParam(":Rol", $data['Rol'], PDO::PARAM_INT);
-                $sql->bindParam(":Username", $data['Username']);
-                $sql->bindParam(":Password", $data['Password']);
-                $sql->bindParam(":Estatus", $data['Estatus'], PDO::PARAM_INT);
-                $sql->execute();
+                $sql = $this->insert_user_record_model($db, $data, null);
+                $userId = (int)$db->lastInsertId();
+                $this->save_security_questions_model($userId, $data['SecurityQuestions'], $db);
+                $db->commit();
                 return $sql;
             } catch (PDOException $e) {
-                /* Si la tabla en BD aun tiene la columna usuario_equipo sin valor por defecto */
+                if($db->inTransaction()){
+                    $db->rollBack();
+                }
                 if(strpos($e->getMessage(), 'usuario_equipo') !== false){
                     $equipoDefault = 1;
                     try {
@@ -38,52 +38,115 @@
                         }
                     } catch (Throwable $ignore) {}
 
-                    $sql = $db->prepare(
-                        "INSERT INTO usuario(usuario_nombre,usuario_apellido,usuario_email,usuario_telefono,usuario_rol,usuario_equipo,usuario_username,usuario_password,usuario_estatus)
-                        VALUES(:Nombre,:Apellido,:Email,:Telefono,:Rol,:Equipo,:Username,:Password,:Estatus)"
-                    );
-                    $sql->bindParam(":Nombre", $data['Nombre']);
-                    $sql->bindParam(":Apellido", $data['Apellido']);
-                    $sql->bindParam(":Email", $data['Email']);
-                    $sql->bindParam(":Telefono", $data['Telefono']);
-                    $sql->bindParam(":Rol", $data['Rol'], PDO::PARAM_INT);
-                    $sql->bindParam(":Equipo", $equipoDefault, PDO::PARAM_INT);
-                    $sql->bindParam(":Username", $data['Username']);
-                    $sql->bindParam(":Password", $data['Password']);
-                    $sql->bindParam(":Estatus", $data['Estatus'], PDO::PARAM_INT);
-                    $sql->execute();
+                    $db->beginTransaction();
+                    try{
+                        $sql = $this->insert_user_record_model($db, $data, $equipoDefault);
+                        $userId = (int)$db->lastInsertId();
+                        $this->save_security_questions_model($userId, $data['SecurityQuestions'], $db);
+                        $db->commit();
+                    }catch(Throwable $insertException){
+                        if($db->inTransaction()){
+                            $db->rollBack();
+                        }
+                        throw $insertException;
+                    }
                     return $sql;
+                }
+                throw $e;
+            }catch(Throwable $e){
+                if($db->inTransaction()){
+                    $db->rollBack();
                 }
                 throw $e;
             }
         }
 
-        protected function update_user_model($data){
-            $passwordSql = isset($data['Password']) ? ", usuario_password=:Password" : "";
-            $sql = $this->conectar()->prepare(
-                "UPDATE usuario
-                SET usuario_nombre=:Nombre,
-                    usuario_apellido=:Apellido,
-                    usuario_email=:Email,
-                    usuario_telefono=:Telefono,
-                    usuario_rol=:Rol,
-                    usuario_username=:Username,
-                    usuario_estatus=:Estatus" . $passwordSql . "
-                WHERE usuario_id=:ID"
-            );
-            $sql->bindParam(":ID", $data['ID'], PDO::PARAM_INT);
-            $sql->bindParam(":Nombre", $data['Nombre']);
-            $sql->bindParam(":Apellido", $data['Apellido']);
-            $sql->bindParam(":Email", $data['Email']);
-            $sql->bindParam(":Telefono", $data['Telefono']);
-            $sql->bindParam(":Rol", $data['Rol'], PDO::PARAM_INT);
-            $sql->bindParam(":Username", $data['Username']);
-            $sql->bindParam(":Estatus", $data['Estatus'], PDO::PARAM_INT);
-            if(isset($data['Password'])){
-                $sql->bindParam(":Password", $data['Password']);
+        private function insert_user_record_model($db, $data, $equipoDefault){
+            $columns = "usuario_nombre,usuario_apellido,usuario_email,usuario_telefono,usuario_rol,usuario_username,usuario_password,usuario_estatus";
+            $values = ":Nombre,:Apellido,:Email,:Telefono,:Rol,:Username,:Password,:Estatus";
+            if($equipoDefault !== null){
+                $columns .= ",usuario_equipo";
+                $values .= ",:Equipo";
+            }
+            $sql = $db->prepare("INSERT INTO usuario($columns) VALUES($values)");
+            $sql->bindValue(":Nombre", $data['Nombre']);
+            $sql->bindValue(":Apellido", $data['Apellido']);
+            $sql->bindValue(":Email", $data['Email']);
+            $sql->bindValue(":Telefono", $data['Telefono']);
+            $sql->bindValue(":Rol", $data['Rol'], PDO::PARAM_INT);
+            $sql->bindValue(":Username", $data['Username']);
+            $sql->bindValue(":Password", $data['Password']);
+            $sql->bindValue(":Estatus", $data['Estatus'], PDO::PARAM_INT);
+            if($equipoDefault !== null){
+                $sql->bindValue(":Equipo", $equipoDefault, PDO::PARAM_INT);
             }
             $sql->execute();
             return $sql;
+        }
+
+        protected function save_security_questions_model($userId, $questions, $connection = null){
+            $connection = $connection ?: $this->conectar();
+            $sql = $connection->prepare(
+                "INSERT INTO usuario_preguntas_seguridad
+                    (usuario_id, pregunta_1, respuesta_1_hash, pregunta_2, respuesta_2_hash, pregunta_3, respuesta_3_hash)
+                VALUES
+                    (:ID, :Question1, :Answer1, :Question2, :Answer2, :Question3, :Answer3)
+                ON DUPLICATE KEY UPDATE
+                    pregunta_1=VALUES(pregunta_1),
+                    respuesta_1_hash=VALUES(respuesta_1_hash),
+                    pregunta_2=VALUES(pregunta_2),
+                    respuesta_2_hash=VALUES(respuesta_2_hash),
+                    pregunta_3=VALUES(pregunta_3),
+                    respuesta_3_hash=VALUES(respuesta_3_hash)"
+            );
+            $sql->bindValue(":ID", (int)$userId, PDO::PARAM_INT);
+            for($index = 1; $index <= 3; $index++){
+                $sql->bindValue(":Question{$index}", (int)$questions["pregunta_{$index}"], PDO::PARAM_INT);
+                $sql->bindValue(":Answer{$index}", $questions["respuesta_{$index}_hash"]);
+            }
+            $sql->execute();
+            return $sql;
+        }
+
+        protected function update_user_model($data){
+            $passwordSql = isset($data['Password']) ? ", usuario_password=:Password" : "";
+            $connection = $this->conectar();
+            $connection->beginTransaction();
+            try{
+                $sql = $connection->prepare(
+                    "UPDATE usuario
+                    SET usuario_nombre=:Nombre,
+                        usuario_apellido=:Apellido,
+                        usuario_email=:Email,
+                        usuario_telefono=:Telefono,
+                        usuario_rol=:Rol,
+                        usuario_username=:Username,
+                        usuario_estatus=:Estatus" . $passwordSql . "
+                    WHERE usuario_id=:ID"
+                );
+                $sql->bindValue(":ID", $data['ID'], PDO::PARAM_INT);
+                $sql->bindValue(":Nombre", $data['Nombre']);
+                $sql->bindValue(":Apellido", $data['Apellido']);
+                $sql->bindValue(":Email", $data['Email']);
+                $sql->bindValue(":Telefono", $data['Telefono']);
+                $sql->bindValue(":Rol", $data['Rol'], PDO::PARAM_INT);
+                $sql->bindValue(":Username", $data['Username']);
+                $sql->bindValue(":Estatus", $data['Estatus'], PDO::PARAM_INT);
+                if(isset($data['Password'])){
+                    $sql->bindValue(":Password", $data['Password']);
+                }
+                $sql->execute();
+                if(isset($data['SecurityQuestions'])){
+                    $this->save_security_questions_model($data['ID'], $data['SecurityQuestions'], $connection);
+                }
+                $connection->commit();
+                return $sql;
+            }catch(Throwable $exception){
+                if($connection->inTransaction()){
+                    $connection->rollBack();
+                }
+                throw $exception;
+            }
         }
 
         protected function update_profile_model($data){
@@ -131,7 +194,7 @@
 
         protected function list_users_model(){
             $sql = $this->conectar()->prepare(
-                "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, r.rol_descripcion
+                "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, u.usuario_bloqueado, r.rol_descripcion
                 FROM usuario u
                 LEFT JOIN rol r ON r.rol_id=u.usuario_rol
                 ORDER BY u.usuario_id DESC"
@@ -145,7 +208,9 @@
                 "SELECT COUNT(*) AS total,
                         SUM(CASE WHEN usuario_estatus=1 THEN 1 ELSE 0 END) AS activos,
                         SUM(CASE WHEN usuario_estatus=0 THEN 1 ELSE 0 END) AS inactivos,
-                        (SELECT COUNT(*) FROM rol WHERE rol_estatus=1) AS roles
+                        (SELECT COUNT(*) FROM rol
+                         WHERE rol_estatus=1
+                           AND rol_descripcion IN ('Administrador', 'Director', 'Administrativo')) AS roles
                 FROM usuario"
             );
             $sql->execute();
@@ -178,10 +243,23 @@
         }
 
         protected function active_role_model($id){
-            $sql = $this->conectar()->prepare("SELECT rol_id FROM rol WHERE rol_id=:ID AND rol_estatus=1");
+            $sql = $this->conectar()->prepare(
+                "SELECT rol_id FROM rol
+                WHERE rol_id=:ID AND rol_estatus=1
+                    AND rol_descripcion IN ('Administrador', 'Director', 'Administrativo')"
+            );
             $sql->bindParam(":ID", $id, PDO::PARAM_INT);
             $sql->execute();
             return $sql;
+        }
+
+        protected function role_description_model($id){
+            $sql = $this->conectar()->prepare(
+                "SELECT rol_descripcion FROM rol WHERE rol_id=:ID AND rol_estatus=1 LIMIT 1"
+            );
+            $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
+            $sql->execute();
+            return $sql->fetchColumn();
         }
 
         protected function update_user_status_model($id, $status){

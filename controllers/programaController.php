@@ -124,7 +124,6 @@
                     
                     $tabla .= '
                     <tr>
-                        <td class="align-middle">'.$rows['codigo_programa'].'</td>
                         <td class="font-weight-bold text-dark align-middle">'.$safe_nombre.'</td>
                         <td class="align-middle text-muted">'.$safe_motor_nombre.'</td>
                         <td class="align-middle text-center">
@@ -164,7 +163,7 @@
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="5" class="text-center">No hay programas de formación registrados en el sistema</td></tr>';
+                $tabla .= '<tr><td colspan="4" class="text-center">No hay programas de formación registrados en el sistema</td></tr>';
             }
             return $tabla;
         }

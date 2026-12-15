@@ -11,6 +11,14 @@
     header("Referrer-Policy: no-referrer");
   } elseif (!in_array($view, ["login", "404"], true)) {
     app_require_authenticated_session();
+    if(!app_refresh_current_role()){
+      $loginUrl = defined("APP_URL") ? APP_URL . "login/" : "../";
+      header("Location: " . $loginUrl, true, 303);
+      exit();
+    }
+    if(in_array($view, ["./views/content/user-add-view.php", "./views/content/user-list-view.php"], true)){
+      app_require_administrator();
+    }
   }
 ?>
 <!DOCTYPE html>
@@ -35,6 +43,52 @@
 
     <div class="main-panel">
       <div class="content-wrapper<?php echo basename($view) === 'dashboard-view.php' ? ' dashboard-content-wrapper' : ''; ?>">
+
+        <?php
+          $requestedRoute = isset($_GET['views']) ? explode('/', $_GET['views'])[0] : '';
+          $returnContexts = [
+            'estudiante' => [
+              'label' => 'registro del estudiante',
+              'catalogs' => ['estado', 'municipio', 'parroquia', 'institucion', 'grado-instruccion', 'lugar-trabajo'],
+              'form' => 'formEstudiante'
+            ],
+            'planilla' => [
+              'label' => 'planilla de inscripción',
+              'catalogs' => ['lapso'],
+              'form' => 'form-planilla-inscripcion'
+            ],
+            'profesor' => [
+              'label' => 'registro del profesor',
+              'catalogs' => ['especialidades'],
+              'form' => 'form-profesor'
+            ],
+            'profesor-curso' => [
+              'label' => 'asignación del profesor con el curso',
+              'catalogs' => ['curso'],
+              'form' => 'form-profesor-curso'
+            ],
+            'especialidades' => [
+              'label' => 'registro de especialidad',
+              'catalogs' => ['area-conocimiento'],
+              'form' => 'form-especialidad'
+            ]
+          ];
+          $returnSource = $_GET['return_to'] ?? '';
+          $returnContext = is_string($returnSource) ? ($returnContexts[$returnSource] ?? null) : null;
+          $showSourceReturn = $returnContext !== null
+            && in_array($requestedRoute, $returnContext['catalogs'], true);
+        ?>
+        <?php if($showSourceReturn): ?>
+          <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap mb-4" role="status">
+            <span class="mr-3 mb-2 mb-md-0">
+              <i class="mdi mdi-arrow-left-circle-outline mr-1" aria-hidden="true"></i>
+              ¿Terminaste de agregar el dato? Puedes volver al <?php echo htmlspecialchars($returnContext['label'], ENT_QUOTES, 'UTF-8'); ?>; tu información seguirá guardada.
+            </span>
+            <a class="btn btn-dash-primary btn-sm" href="<?php echo APP_URL . rawurlencode($returnSource); ?>/?restore_draft=1&amp;draft_source=<?php echo rawurlencode($returnSource); ?>&amp;draft_form=<?php echo rawurlencode($returnContext['form']); ?>">
+              <i class="mdi mdi-arrow-left mr-1" aria-hidden="true"></i> Volver al registro
+            </a>
+          </div>
+        <?php endif; ?>
 
         <?php 
         include $view;

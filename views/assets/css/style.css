@@ -1774,6 +1774,7 @@
 html {
   font-family: sans-serif;
   line-height: 1.15;
+  zoom: 0.92;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0); }
 
@@ -16115,4 +16116,12 @@ body, .page-body-wrapper {
 .dash-modal .modal-footer {
   background-color: #F9F3E3 !important;
   border-top: 1px solid #E6DEC8 !important;
+}
+table td,
+table th,
+select,
+option,
+input[type="text"],
+textarea {
+    text-transform: uppercase;
 }

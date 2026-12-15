@@ -28,50 +28,45 @@ class profesorModel extends mainModel {
     }
 
     public static function asegurar_estructura_profesor() {
-        try {
-            $pdo = self::conectar();
-            $cols = $pdo->query("SHOW COLUMNS FROM profesor")->fetchAll(PDO::FETCH_COLUMN);
+        $pdo = self::conectar();
+        $cols = $pdo->query("SHOW COLUMNS FROM profesor")->fetchAll(PDO::FETCH_COLUMN);
 
-            if (!in_array('edad', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN edad INT DEFAULT NULL AFTER fecha_nacimiento");
-            }
-            if (!in_array('id_estado', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN id_estado INT DEFAULT NULL AFTER correo_electronico");
-            }
-            if (!in_array('id_municipio', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN id_municipio INT DEFAULT NULL AFTER id_estado");
-            }
-            if (!in_array('id_parroquia', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN id_parroquia INT DEFAULT NULL AFTER id_municipio");
-            }
-            if (!in_array('codigo_especialidad', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN codigo_especialidad INT DEFAULT NULL AFTER id_parroquia");
-            }
-            if (!in_array('estado', $cols)) {
-                $pdo->exec("ALTER TABLE profesor ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
-            }
+        if (!in_array('edad', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN edad INT DEFAULT NULL AFTER fecha_nacimiento");
+        }
+        if (!in_array('id_estado', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN id_estado INT DEFAULT NULL AFTER correo_electronico");
+        }
+        if (!in_array('id_municipio', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN id_municipio INT DEFAULT NULL AFTER id_estado");
+        }
+        if (!in_array('id_parroquia', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN id_parroquia INT DEFAULT NULL AFTER id_municipio");
+        }
+        if (!in_array('codigo_especialidad', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN codigo_especialidad INT DEFAULT NULL AFTER id_parroquia");
+        }
+        if (!in_array('estado', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
+        }
 
-            $pdo->exec("
-                CREATE TABLE IF NOT EXISTS profesor_area_formacion (
-                  id_asignacion INT NOT NULL AUTO_INCREMENT,
-                  cedula_profesor VARCHAR(20) NOT NULL,
-                  codigo_especialidad INT DEFAULT NULL,
-                  codigo_area_formacion INT NOT NULL,
-                  fecha_asignacion DATE DEFAULT NULL,
-                  observacion VARCHAR(150) DEFAULT NULL,
-                  estado VARCHAR(20) NOT NULL DEFAULT 'Activo',
-                  PRIMARY KEY (id_asignacion)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-            ");
-
-            $colsPa = $pdo->query("SHOW COLUMNS FROM profesor_area_formacion")->fetchAll(PDO::FETCH_COLUMN);
-            if (!in_array('codigo_especialidad', $colsPa)) {
-                $pdo->exec("ALTER TABLE profesor_area_formacion ADD COLUMN codigo_especialidad INT DEFAULT NULL AFTER cedula_profesor");
-            }
-            if (!in_array('estado', $colsPa)) {
-                $pdo->exec("ALTER TABLE profesor_area_formacion ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
-            }
-        } catch (Throwable $e) {}
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS profesor_curso (
+              id_asignacion INT NOT NULL AUTO_INCREMENT,
+              cedula_profesor VARCHAR(20) NOT NULL,
+              codigo_curso INT NOT NULL,
+              fecha_registro DATE NOT NULL,
+              observacion VARCHAR(255) DEFAULT NULL,
+              estado VARCHAR(20) NOT NULL DEFAULT 'Activo',
+              PRIMARY KEY (id_asignacion),
+              KEY idx_profesor_curso_profesor (cedula_profesor),
+              KEY idx_profesor_curso_curso (codigo_curso),
+              CONSTRAINT fk_profesor_curso_profesor
+                FOREIGN KEY (cedula_profesor) REFERENCES profesor (cedula) ON DELETE CASCADE,
+              CONSTRAINT fk_profesor_curso_curso
+                FOREIGN KEY (codigo_curso) REFERENCES cursos (codigo_curso) ON DELETE RESTRICT
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+        ");
     }
 
     // INTERFAZ 1: Guardar Profesor con Estado, Municipio, Parroquia y Especialidad
@@ -84,12 +79,12 @@ class profesorModel extends mainModel {
                 cedula, nombre_profesor, apellidos, fecha_nacimiento, edad, sexo,
                 lugar_nacimiento, telefono, direccion_habitacion, correo_electronico,
                 id_estado, id_municipio, id_parroquia,
-                codigo_especialidad, codigo_area_formacion, estado
+                codigo_especialidad, estado
             ) VALUES (
                 :Cedula, :Nombres, :Apellidos, :FechaNac, :Edad, :Sexo,
                 :LugarNac, :Telefono, :Direccion, :Correo,
                 :IdEstado, :IdMunicipio, :IdParroquia,
-                :Especialidad, NULL, :Estado
+                :Especialidad, :Estado
             )
         ");
         $sql->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
@@ -120,37 +115,140 @@ class profesorModel extends mainModel {
         return $sql;
     }
 
-    // INTERFAZ 2: Enlazar al Profesor (ya registrado con su Especialidad) con un Área de Formación
-    public static function guardar_profesor_especialidad_con_area_model($datos) {
-        self::asegurar_estructura_profesor();
-        $pdo = self::conectar();
-
-        // Actualizar el registro del profesor con su Área de Formación
-        $up = $pdo->prepare("
-            UPDATE profesor 
-            SET codigo_area_formacion = :Area 
-            WHERE cedula = :Cedula
+    public static function obtener_profesor_para_curso_model($cedula) {
+        $sql = self::conectar()->prepare("
+            SELECT p.cedula, p.nombre_profesor, p.apellidos, p.codigo_especialidad, p.estado,
+                   e.descripcion AS nombre_especialidad
+            FROM profesor p
+            LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
+            WHERE p.cedula = :Cedula
+            LIMIT 1
         ");
-        $up->bindValue(":Area", (int)$datos['Area'], PDO::PARAM_INT);
-        $up->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
-        $up->execute();
+        $sql->execute([":Cedula" => $cedula]);
+        return $sql->fetch(PDO::FETCH_ASSOC);
+    }
 
-        // Registrar el enlace completo (Profesor + Especialidad + Área de Formación)
-        $ins = $pdo->prepare("
-            INSERT INTO profesor_area_formacion (
-                cedula_profesor, codigo_especialidad, codigo_area_formacion, fecha_asignacion, observacion, estado
-            ) VALUES (
-                :Cedula, :Especialidad, :Area, :Fecha, :Observacion, 'Activo'
-            )
+    public static function listar_motores_para_curso_model() {
+        return self::conectar()->query("
+            SELECT codigo_motor, nombre, estado
+            FROM motor_asociado
+            ORDER BY nombre
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function listar_programas_para_curso_model() {
+        return self::conectar()->query("
+            SELECT p.codigo_programa, p.nombre_programa, p.codigo_motor_asociado, p.estado
+            FROM programa p
+            INNER JOIN motor_asociado m ON m.codigo_motor = p.codigo_motor_asociado
+            ORDER BY p.nombre_programa
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function listar_cursos_para_asignacion_model() {
+        return self::conectar()->query("
+            SELECT c.codigo_curso, c.nombre_curso, c.seccion, c.codigo_programa, c.estado,
+                   p.codigo_motor_asociado, p.estado AS estado_programa, m.estado AS estado_motor
+            FROM cursos c
+            INNER JOIN programa p ON p.codigo_programa = c.codigo_programa
+            INNER JOIN motor_asociado m ON m.codigo_motor = p.codigo_motor_asociado
+            ORDER BY m.nombre, p.nombre_programa, c.nombre_curso, c.seccion
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function validar_curso_para_asignacion_model($idCurso, $idPrograma, $idMotor, $soloActivos = true) {
+        $sql = self::conectar()->prepare("
+            SELECT COUNT(*)
+            FROM cursos c
+            INNER JOIN programa p ON p.codigo_programa = c.codigo_programa
+            INNER JOIN motor_asociado m ON m.codigo_motor = p.codigo_motor_asociado
+            WHERE c.codigo_curso = :Curso
+              AND p.codigo_programa = :Programa
+              AND m.codigo_motor = :Motor
+              AND (:SoloActivos = 0 OR (c.estado = 'Activo' AND p.estado = 'Activo' AND m.estado = 'Activo'))
         ");
-        $ins->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
-        $ins->bindValue(":Especialidad", (int)$datos['Especialidad'], PDO::PARAM_INT);
-        $ins->bindValue(":Area", (int)$datos['Area'], PDO::PARAM_INT);
-        $ins->bindValue(":Fecha", $datos['Fecha'], PDO::PARAM_STR);
-        $ins->bindValue(":Observacion", $datos['Observacion'], PDO::PARAM_STR);
-        $ins->execute();
+        $sql->execute([
+            ":Curso" => (int)$idCurso,
+            ":Programa" => (int)$idPrograma,
+            ":Motor" => (int)$idMotor,
+            ":SoloActivos" => $soloActivos ? 1 : 0
+        ]);
+        return (int)$sql->fetchColumn() === 1;
+    }
 
-        return $ins;
+    public static function existe_asignacion_curso_model($cedula, $idCurso, $idExcluir = 0) {
+        $sql = self::conectar()->prepare("
+            SELECT COUNT(*)
+            FROM profesor_curso
+            WHERE cedula_profesor = :Cedula
+              AND codigo_curso = :Curso
+              AND estado = 'Activo'
+              AND id_asignacion <> :ID
+        ");
+        $sql->bindValue(":Cedula", $cedula, PDO::PARAM_STR);
+        $sql->bindValue(":Curso", (int)$idCurso, PDO::PARAM_INT);
+        $sql->bindValue(":ID", (int)$idExcluir, PDO::PARAM_INT);
+        $sql->execute();
+        return (int)$sql->fetchColumn() > 0;
+    }
+
+    public static function guardar_asignacion_curso_model($datos) {
+        $sql = self::conectar()->prepare("
+            INSERT INTO profesor_curso (cedula_profesor, codigo_curso, fecha_registro, observacion, estado)
+            VALUES (:Cedula, :Curso, :Fecha, :Observacion, 'Activo')
+        ");
+        $sql->execute([
+            ":Cedula" => $datos['Cedula'],
+            ":Curso" => (int)$datos['Curso'],
+            ":Fecha" => $datos['Fecha'],
+            ":Observacion" => $datos['Observacion']
+        ]);
+        return $sql;
+    }
+
+    public static function obtener_asignacion_curso_model($id) {
+        $sql = self::conectar()->prepare("
+            SELECT pc.id_asignacion, pc.cedula_profesor, pc.codigo_curso, pc.fecha_registro,
+                   pc.observacion, pc.estado, c.codigo_programa, p.codigo_motor_asociado
+            FROM profesor_curso pc
+            INNER JOIN cursos c ON c.codigo_curso = pc.codigo_curso
+            INNER JOIN programa p ON p.codigo_programa = c.codigo_programa
+            WHERE pc.id_asignacion = :ID
+            LIMIT 1
+        ");
+        $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
+        $sql->execute();
+        return $sql->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public static function listar_profesores_para_curso_model() {
+        return self::conectar()->query("
+            SELECT p.cedula, p.nombre_profesor, p.apellidos, e.descripcion AS nombre_especialidad
+            FROM profesor p
+            INNER JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
+            WHERE p.estado = 'Activo' AND e.estado = 'Activo'
+            ORDER BY p.apellidos, p.nombre_profesor
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function listar_asignaciones_curso_model() {
+        return self::conectar()->query("
+            SELECT pc.id_asignacion, pc.cedula_profesor, pc.codigo_curso,
+                   pc.fecha_registro, pc.observacion, pc.estado,
+                   p.nombre_profesor, p.apellidos,
+                   e.descripcion AS nombre_especialidad,
+                   c.nombre_curso, c.seccion, c.estado AS estado_curso,
+                   pr.codigo_programa, pr.nombre_programa, pr.codigo_motor_asociado,
+                   pr.estado AS estado_programa,
+                   m.codigo_motor, m.nombre AS nombre_motor, m.estado AS estado_motor
+            FROM profesor_curso pc
+            INNER JOIN profesor p ON pc.cedula_profesor = p.cedula
+            LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
+            INNER JOIN cursos c ON pc.codigo_curso = c.codigo_curso
+            INNER JOIN programa pr ON c.codigo_programa = pr.codigo_programa
+            INNER JOIN motor_asociado m ON pr.codigo_motor_asociado = m.codigo_motor
+            ORDER BY pc.id_asignacion DESC
+        ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public static function update_profesor_model($datos) {
@@ -195,41 +293,32 @@ class profesorModel extends mainModel {
         return $sql;
     }
 
-    public static function update_asignacion_area_model($datos) {
-        self::asegurar_estructura_profesor();
-        $pdo = self::conectar();
-
-        $sql = $pdo->prepare("
-            UPDATE profesor_area_formacion
-            SET codigo_area_formacion = :Area,
-                fecha_asignacion = :Fecha,
+    public static function update_asignacion_curso_model($datos) {
+        $sql = self::conectar()->prepare("
+            UPDATE profesor_curso
+            SET codigo_curso = :Curso,
+                fecha_registro = :Fecha,
                 observacion = :Observacion,
                 estado = :Estado
             WHERE id_asignacion = :ID
         ");
-        $sql->bindValue(":Area", (int)$datos['Area'], PDO::PARAM_INT);
-        $sql->bindValue(":Fecha", $datos['Fecha'], PDO::PARAM_STR);
-        $sql->bindValue(":Observacion", $datos['Observacion'], PDO::PARAM_STR);
-        $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
-        $sql->bindValue(":ID", (int)$datos['ID'], PDO::PARAM_INT);
-        $sql->execute();
-
-        if (!empty($datos['Cedula'])) {
-            $up = $pdo->prepare("UPDATE profesor SET codigo_area_formacion = :Area WHERE cedula = :Cedula");
-            $up->bindValue(":Area", (int)$datos['Area'], PDO::PARAM_INT);
-            $up->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
-            $up->execute();
-        }
-
+        $sql->execute([
+            ":Curso" => (int)$datos['Curso'],
+            ":Fecha" => $datos['Fecha'],
+            ":Observacion" => $datos['Observacion'],
+            ":Estado" => $datos['Estado'],
+            ":ID" => (int)$datos['ID']
+        ]);
         return $sql;
     }
 
-    public static function change_status_asignacion_area_model($id, $nuevo) {
-        self::asegurar_estructura_profesor();
-        $sql = self::conectar()->prepare("UPDATE profesor_area_formacion SET estado = :Estado WHERE id_asignacion = :ID");
-        $sql->bindValue(":Estado", $nuevo, PDO::PARAM_STR);
-        $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
-        $sql->execute();
+    public static function change_status_asignacion_curso_model($id, $nuevo) {
+        $sql = self::conectar()->prepare("
+            UPDATE profesor_curso
+            SET estado = :Estado
+            WHERE id_asignacion = :ID
+        ");
+        $sql->execute([":Estado" => $nuevo, ":ID" => (int)$id]);
         return $sql;
     }
 }

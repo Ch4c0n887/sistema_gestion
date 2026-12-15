@@ -14,22 +14,12 @@ class institucionController extends institucionModel {
             $tipo   = self::clean_string($_POST['tipo_institucion'] ?? 'Pública');
             $estado = self::clean_string($_POST['estado'] ?? 'Activo');
 
-            if ($codigo === "" || $nombre === "") {
+            if ($nombre === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "Complete todos los campos obligatorios.",
+                    "Texto"  => "Indique el nombre de la institución.",
                     "Tipo"   => "warning"
-                ]);
-            }
-
-            $check = self::ejecutar_consulta_simple("SELECT codigo_institucion FROM institucion_educativa WHERE codigo_institucion = '$codigo'");
-            if ($check->rowCount() > 0) {
-                return json_encode([
-                    "Alerta" => "simple",
-                    "Titulo" => "Código duplicado",
-                    "Texto"  => "El código de institución ya se encuentra registrado.",
-                    "Tipo"   => "error"
                 ]);
             }
 
@@ -72,11 +62,11 @@ class institucionController extends institucionModel {
             $tipo   = self::clean_string($_POST['tipo_institucion_up'] ?? 'Pública');
             $estado = self::clean_string($_POST['estado_up'] ?? 'Activo');
 
-            if ($id === "" || $codigo === "" || $nombre === "") {
+            if ($id === "" || $nombre === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "Complete todos los campos obligatorios.",
+                    "Texto"  => "Indique el nombre de la institución.",
                     "Tipo"   => "warning"
                 ]);
             }
@@ -140,7 +130,6 @@ class institucionController extends institucionModel {
                     $iconoEst  = $esActivo ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off';
 
                     $idInst  = (int)$rows['id_institucion'];
-                    $codInst = htmlspecialchars($rows['codigo_institucion'] ?? '', ENT_QUOTES, 'UTF-8');
                     $nomInst = htmlspecialchars($rows['nombre_institucion'] ?? '', ENT_QUOTES, 'UTF-8');
                     $tipInst = htmlspecialchars($rows['tipo_institucion'] ?? 'Pública', ENT_QUOTES, 'UTF-8');
                     $estInst = htmlspecialchars($rows['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
@@ -149,7 +138,6 @@ class institucionController extends institucionModel {
                     $tabla .= '
                     <tr>
                         <td class="font-weight-bold text-dark">' . $idInst . '</td>
-                        <td><span class="badge badge-light border text-dark font-weight-bold">' . $codInst . '</span></td>
                         <td class="font-weight-bold text-dark">' . $nomInst . '</td>
                         <td>' . $tipInst . '</td>
                         <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $estInst . '</span></td>
@@ -157,7 +145,6 @@ class institucionController extends institucionModel {
                             <div class="acciones-grupo">
                                 <button type="button" class="btn btn-accion-ver"
                                         data-id="' . $idInst . '"
-                                        data-codigo="' . $codInst . '"
                                         data-nombre="' . $nomInst . '"
                                         data-tipo="' . $tipInst . '"
                                         data-estado="' . $estInst . '"
@@ -167,7 +154,6 @@ class institucionController extends institucionModel {
                                 </button>
                                 <button type="button" class="btn btn-accion-editar"
                                         data-id="' . $idInst . '"
-                                        data-codigo="' . $codInst . '"
                                         data-nombre="' . $nomInst . '"
                                         data-tipo="' . $tipInst . '"
                                         data-estado="' . $estInst . '"
@@ -188,10 +174,10 @@ class institucionController extends institucionModel {
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="6" class="text-center text-muted py-4">No hay instituciones educativas registradas</td></tr>';
+                $tabla .= '<tr><td colspan="4" class="text-center text-muted py-4">No hay instituciones educativas registradas</td></tr>';
             }
         } catch (Throwable $e) {
-            $tabla .= '<tr><td colspan="6" class="text-center text-danger py-4">Error al cargar instituciones: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
+            $tabla .= '<tr><td colspan="4" class="text-center text-danger py-4">Error al cargar instituciones: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
         }
         return $tabla;
     }

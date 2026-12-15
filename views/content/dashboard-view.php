@@ -77,11 +77,11 @@
       // Distribución de Motores y cuántos programas tienen
       try {
           $q_mot = $ins_dash->consultar("
-              SELECT m.codigo_motor, m.codigo, m.nombre, m.estado,
+              SELECT m.codigo_motor, m.nombre, m.estado,
                      COUNT(p.codigo_programa) as total_programas
               FROM motor_asociado m
               LEFT JOIN programa p ON m.codigo_motor = p.codigo_motor_asociado
-              GROUP BY m.codigo_motor, m.codigo, m.nombre, m.estado
+              GROUP BY m.codigo_motor, m.nombre, m.estado
               ORDER BY total_programas DESC, m.nombre ASC LIMIT 5
           ");
           $motores_distribucion_db = $q_mot->fetchAll(PDO::FETCH_ASSOC);
@@ -507,13 +507,11 @@
                 <?php foreach ($cursos_resumen_db as $cur): 
                   $estadoCurso = isset($cur['estado']) ? $cur['estado'] : 'Activo';
                   $badgeCurso  = ($estadoCurso == 'Activo') ? 'bg-success' : 'bg-secondary';
-                  $codVisual   = !empty($cur['codigo']) ? $cur['codigo'] : 'CUR-'.$cur['codigo_curso'];
                 ?>
                   <div class="col-md-6 col-lg-4 mb-3 item-filtrable">
                     <div class="p-3 border rounded h-100" style="background: #F9F3E3; border-color: #E6DEC8 !important;">
                       <div class="d-flex justify-content-between align-items-start mb-2">
                         <div>
-                          <span class="badge badge-light border text-dark font-weight-bold mb-1"><?php echo htmlspecialchars($codVisual, ENT_QUOTES, 'UTF-8'); ?></span>
                           <h6 class="font-weight-bold text-dark mb-0"><?php echo htmlspecialchars($cur['nombre_curso'], ENT_QUOTES, 'UTF-8'); ?></h6>
                         </div>
                         <span class="badge <?php echo $badgeCurso; ?> text-white px-2 py-1" style="font-size: 0.72rem;">
@@ -548,7 +546,6 @@
               <table class="table table-hover table-bordered mb-0">
                 <thead class="bg-light">
                   <tr>
-                    <th class="font-weight-bold text-dark">Planilla</th>
                     <th class="font-weight-bold text-dark">Estudiante</th>
                     <th class="font-weight-bold text-dark">Curso / Programa</th>
                     <th class="font-weight-bold text-dark text-center">Turno / Fecha</th>
@@ -559,7 +556,6 @@
                   <?php if (!empty($ultimas_inscripciones_db)): ?>
                     <?php foreach ($ultimas_inscripciones_db as $ins): ?>
                       <tr class="item-filtrable">
-                        <td class="align-middle font-weight-bold">#<?php echo htmlspecialchars($ins['cod_planilla'], ENT_QUOTES, 'UTF-8'); ?></td>
                         <td class="align-middle font-weight-bold text-dark">
                           <?php echo htmlspecialchars(($ins['nombres'] ?? '') . ' ' . ($ins['apellidos'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
                           <br><small class="text-muted">C.I: <?php echo htmlspecialchars($ins['cedula'] ?? 'N/A', ENT_QUOTES, 'UTF-8'); ?></small>
@@ -579,7 +575,7 @@
                     <?php endforeach; ?>
                   <?php else: ?>
                     <tr>
-                      <td colspan="5" class="text-center text-muted py-4">
+                      <td colspan="4" class="text-center text-muted py-4">
                         <i class="mdi mdi-information-outline mr-1"></i>No hay inscripciones registradas aún
                       </td>
                     </tr>
@@ -637,7 +633,6 @@
                     ?>
                       <div class="list-group-item d-flex justify-content-between align-items-center item-filtrable" style="background:#F9F3E3;border-color:#E6DEC8;">
                         <div>
-                          <span class="badge badge-light border text-dark font-weight-bold mr-2">Nro: <?php echo htmlspecialchars($mot['codigo'], ENT_QUOTES, 'UTF-8'); ?></span>
                           <strong class="text-dark"><?php echo htmlspecialchars($mot['nombre'], ENT_QUOTES, 'UTF-8'); ?></strong>
                         </div>
                         <div class="d-flex align-items-center">

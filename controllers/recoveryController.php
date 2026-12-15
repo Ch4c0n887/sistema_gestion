@@ -4,6 +4,82 @@ require_once dirname(__DIR__) . "/config/APP.php";
 
 class recoveryController extends recoveryModel{
 
+    public function security_questions_controller(): array{
+        return self::security_question_catalog();
+    }
+
+    public function get_security_questions_controller(string $identifier): ?array{
+        $identifier = trim($identifier);
+        if($identifier === "" || mb_strlen($identifier, "UTF-8") > 80){
+            return null;
+        }
+
+        $user = $this->find_security_recovery_model($identifier);
+        if(!$user || empty($user["pregunta_1"]) || empty($user["pregunta_2"]) || empty($user["pregunta_3"])){
+            return null;
+        }
+
+        $catalog = $this->security_questions_controller();
+        $questions = [];
+        foreach(["pregunta_1", "pregunta_2", "pregunta_3"] as $field){
+            $questionId = (int)$user[$field];
+            if(!isset($catalog[$questionId])){
+                return null;
+            }
+            $questions[] = ["id" => $questionId, "text" => $catalog[$questionId]];
+        }
+
+        return ["user_id" => (int)$user["usuario_id"], "questions" => $questions];
+    }
+
+    public function verify_security_answers_controller(int $userId, array $answers): array{
+        if($userId < 1 || count($answers) !== 3){
+            return ["status" => "danger", "message" => "No se pudo validar la recuperación. Vuelve a solicitar las preguntas."];
+        }
+
+        $savedAnswers = $this->get_security_answers_model($userId);
+        if(!$savedAnswers){
+            return ["status" => "danger", "message" => "No hay preguntas de seguridad configuradas para esta cuenta. Contacta al administrador."];
+        }
+
+        $answersMatch = true;
+        foreach([1, 2, 3] as $index){
+            $answer = $answers[$index] ?? "";
+            if(!is_string($answer) || trim($answer) === "" || mb_strlen($answer, "UTF-8") > 100){
+                return ["status" => "danger", "message" => "Responde las tres preguntas para continuar."];
+            }
+            $answerHash = $savedAnswers["respuesta_{$index}_hash"] ?? "";
+            $answersMatch = password_verify(self::security_answer_digest($answer), $answerHash) && $answersMatch;
+        }
+        if(!$answersMatch){
+            return ["status" => "danger", "message" => "Las respuestas no coinciden. Verifícalas e inténtalo nuevamente."];
+        }
+
+        return ["status" => "success", "message" => "Respuestas verificadas. Ahora establece una contraseña nueva."];
+    }
+
+    public function reset_password_with_security_controller(int $userId, string $password, string $confirmation): array{
+        if($userId < 1){
+            return ["status" => "danger", "message" => "La sesión de recuperación expiró. Vuelve a validar tus preguntas."];
+        }
+
+        $validation = $this->validate_new_password($password, $confirmation);
+        if($validation !== null){
+            return $validation;
+        }
+
+        try{
+            if(!$this->reset_password_with_security_model($userId, $this->encryption($password))){
+                return ["status" => "danger", "message" => "No se pudo actualizar la contraseña. Vuelve a validar tus preguntas."];
+            }
+        }catch(PDOException $exception){
+            error_log("Security-question password reset could not access the database.");
+            return ["status" => "danger", "message" => "No se pudo actualizar la contraseña en este momento. Inténtalo más tarde."];
+        }
+
+        return ["status" => "success", "message" => "Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión."];
+    }
+
     /*== Solicitar enlace de recuperacion ==*/
     public function request_password_reset_controller(string $email): array{
         $email = trim($email);
@@ -29,7 +105,7 @@ class recoveryController extends recoveryModel{
                 $tokenHash = hash("sha256", $token);
 
                 if($this->save_reset_token_model((int)$user["usuario_id"], $tokenHash)){
-                    $resetUrl = APP_URL . "recovery/?token=" . rawurlencode($token);
+                    $resetUrl = APP_PUBLIC_URL . "recovery/?token=" . rawurlencode($token);
                     if(!$this->send_recovery_email($user["usuario_email"], $resetUrl, $mailConfig)){
                         $this->delete_reset_token_model((int)$user["usuario_id"], $tokenHash);
                         return [
@@ -71,18 +147,9 @@ class recoveryController extends recoveryModel{
             ];
         }
 
-        if(!preg_match("/\\A[a-zA-Z0-9ñÑ$@.-]{7,35}\\z/", $password)){
-            return [
-                "status" => "danger",
-                "message" => "La contraseña debe tener entre 7 y 35 caracteres: letras, números, $, @, punto o guion."
-            ];
-        }
-
-        if($password !== $confirmation){
-            return [
-                "status" => "danger",
-                "message" => "Las contraseñas no coinciden."
-            ];
+        $validation = $this->validate_new_password($password, $confirmation);
+        if($validation !== null){
+            return $validation;
         }
 
         $tokenHash = hash("sha256", $token);
@@ -107,6 +174,24 @@ class recoveryController extends recoveryModel{
             "status" => "success",
             "message" => "Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión."
         ];
+    }
+
+    private function validate_new_password(string $password, string $confirmation): ?array{
+        if(!preg_match("/\\A[a-zA-Z0-9ñÑ$@.-]{7,35}\\z/", $password)){
+            return [
+                "status" => "danger",
+                "message" => "La contraseña debe tener entre 7 y 35 caracteres: letras, números, $, @, punto o guion."
+            ];
+        }
+
+        if($password !== $confirmation){
+            return [
+                "status" => "danger",
+                "message" => "Las contraseñas no coinciden."
+            ];
+        }
+
+        return null;
     }
 
     private function get_recovery_mail_config(): ?array{

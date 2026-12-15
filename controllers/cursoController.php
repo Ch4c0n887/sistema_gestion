@@ -14,21 +14,42 @@
         /*== Controlador para agregar curso ==*/
         public function add_curso_controller(){
             try {
-                $codigo = isset($_POST['codigo_curso']) ? trim(mainModel::clean_string($_POST['codigo_curso'])) : "";
+                $codigo = "";
                 $nombre_curso = isset($_POST['nombre_curso']) ? trim(mainModel::clean_string($_POST['nombre_curso'])) : "";
+                $seccion = isset($_POST['seccion']) ? trim(mainModel::clean_string($_POST['seccion'])) : "";
                 $codigo_programa = isset($_POST['codigo_programa_asociado']) ? mainModel::clean_string($_POST['codigo_programa_asociado']) : "";
-                $duracion = isset($_POST['duracion']) ? mainModel::clean_string($_POST['duracion']) : "";
+                $duracion = "Anual";
                 $modalidad = isset($_POST['modalidad']) ? mainModel::clean_string($_POST['modalidad']) : "Presencial";
-                $turno = isset($_POST['turno']) ? mainModel::clean_string($_POST['turno']) : "Mañana";
+                $turno = isset($_POST['turno']) ? mainModel::clean_string($_POST['turno']) : "";
                 $cupo_maximo = (isset($_POST['cupo_maximo']) && $_POST['cupo_maximo'] !== "") ? mainModel::clean_string($_POST['cupo_maximo']) : 25;
                 $estado = isset($_POST['estado']) ? mainModel::clean_string($_POST['estado']) : "Activo";
 
-                if($codigo == "" || $nombre_curso == "" || $codigo_programa == "" || $duracion == ""){
+                if($nombre_curso == "" || $seccion == "" || $codigo_programa == ""){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Ocurrió un error inesperado",
-                        "Texto" => "No has llenado todos los campos obligatorios (Motor, Programa, Código, Nombre y Duración)",
+                        "Texto" => "No has llenado todos los campos obligatorios (Motor, Programa, Nombre y Sección)",
                         "Tipo" => "error"
+                    ];
+                    echo json_encode($alert);
+                    exit();
+                }
+                if(!in_array($turno, ["Mañana", "Tarde"], true)){
+                    $alert = [
+                        "Alerta" => "simple",
+                        "Titulo" => "Turno inválido",
+                        "Texto" => "Seleccione Mañana o Tarde para el curso.",
+                        "Tipo" => "warning"
+                    ];
+                    echo json_encode($alert);
+                    exit();
+                }
+                if(mb_strlen($seccion, 'UTF-8') > 50){
+                    $alert = [
+                        "Alerta" => "simple",
+                        "Titulo" => "Sección demasiado larga",
+                        "Texto" => "La sección no puede superar los 50 caracteres.",
+                        "Tipo" => "warning"
                     ];
                     echo json_encode($alert);
                     exit();
@@ -70,32 +91,24 @@
                     exit();
                 }
 
-                // Verificar si el código del curso ya existe
-                $check_codigo = mainModel::ejecutar_consulta_simple("SELECT codigo FROM cursos WHERE codigo='$codigo'");
-                if($check_codigo->rowCount() > 0){
-                    $alert = [
-                        "Alerta" => "simple",
-                        "Titulo" => "Ocurrió un error inesperado",
-                        "Texto" => "El código del curso ingresado ya se encuentra registrado",
-                        "Tipo" => "error"
-                    ];
-                    echo json_encode($alert);
-                    exit();
-                }
-
                 $check_nombre = mainModel::conectar()->prepare("
                     SELECT codigo_curso
                     FROM cursos
                     WHERE codigo_programa = :Programa
                       AND TRIM(nombre_curso) = TRIM(:Nombre)
+                      AND TRIM(seccion) = TRIM(:Seccion)
                     LIMIT 1
                 ");
-                $check_nombre->execute([":Programa" => $codigo_programa, ":Nombre" => $nombre_curso]);
+                $check_nombre->execute([
+                    ":Programa" => $codigo_programa,
+                    ":Nombre" => $nombre_curso,
+                    ":Seccion" => $seccion
+                ]);
                 if($check_nombre->fetchColumn()){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Curso duplicado",
-                        "Texto" => "Ya existe un curso con ese nombre dentro del programa seleccionado.",
+                        "Texto" => "Ya existe un curso con ese nombre y sección dentro del programa seleccionado.",
                         "Tipo" => "error"
                     ];
                     echo json_encode($alert);
@@ -106,6 +119,7 @@
                     "Codigo" => $codigo,
                     "CodigoPrograma" => $codigo_programa,
                     "NombreCurso" => $nombre_curso,
+                    "Seccion" => $seccion,
                     "Duracion" => $duracion,
                     "Modalidad" => $modalidad,
                     "Turno" => $turno,
@@ -156,7 +170,6 @@
                 if($consulta->rowCount() > 0){
                     foreach($datos as $rows){
                         $id_curso = $rows['codigo_curso']; // PK de la tabla cursos
-                        $codigo_visual = !empty($rows['codigo']) ? $rows['codigo'] : 'CUR-'.$id_curso;
                         $duracion = !empty($rows['duracion']) ? $rows['duracion'] : 'N/A';
                         $modalidad = !empty($rows['modalidad']) ? $rows['modalidad'] : 'Presencial';
                         $turno = !empty($rows['turno']) ? $rows['turno'] : 'Mañana';
@@ -175,8 +188,8 @@
                         $codigo_motor = isset($rows['codigo_motor']) ? $rows['codigo_motor'] : '';
 
                         // Limpieza segura para atributos HTML
-                        $safe_codigo = htmlspecialchars($codigo_visual, ENT_QUOTES, 'UTF-8');
                         $safe_nombre = htmlspecialchars($rows['nombre_curso'], ENT_QUOTES, 'UTF-8');
+                        $safe_seccion = htmlspecialchars($rows['seccion'] ?? 'Única', ENT_QUOTES, 'UTF-8');
                         $safe_programa = htmlspecialchars($nombre_programa, ENT_QUOTES, 'UTF-8');
                         $safe_motor = htmlspecialchars($nombre_motor, ENT_QUOTES, 'UTF-8');
                         $safe_duracion = htmlspecialchars($duracion, ENT_QUOTES, 'UTF-8');
@@ -186,8 +199,8 @@
                         
                         $tabla .= '
                         <tr>
-                            <td class="align-middle"><span class="badge badge-light border text-dark font-weight-bold">'.$safe_codigo.'</span></td>
                             <td class="font-weight-bold text-dark align-middle">'.$safe_nombre.'</td>
+                            <td class="align-middle text-center">'.$safe_seccion.'</td>
                             <td class="align-middle text-muted">'.$safe_programa.'<br><small class="text-secondary">Motor: '.$safe_motor.'</small></td>
                             <td class="align-middle text-center"><span class="badge bg-light text-dark border">'.$safe_duracion.'</span></td>
                             <td class="align-middle">
@@ -203,8 +216,8 @@
                                 <!-- Botón Visualizar -->
                                 <button type="button" class="btn btn-accion-ver" data-toggle="modal" data-target="#ModalConsultaCurso"
                                     data-id="'.$id_curso.'" 
-                                    data-codigo="'.$safe_codigo.'" 
                                     data-nombre="'.$safe_nombre.'" 
+                                    data-seccion="'.$safe_seccion.'"
                                     data-programa="'.$safe_programa.'" 
                                     data-motor="'.$safe_motor.'" 
                                     data-duracion="'.$safe_duracion.'" 
@@ -218,8 +231,8 @@
                                 <!-- Botón Modificar -->
                                 <button type="button" class="btn btn-accion-editar" data-toggle="modal" data-target="#ModalModificarCurso"
                                     data-id="'.$id_curso.'" 
-                                    data-codigo="'.$safe_codigo.'" 
                                     data-nombre="'.$safe_nombre.'" 
+                                    data-seccion="'.$safe_seccion.'"
                                     data-motorid="'.$codigo_motor.'"
                                     data-programaid="'.$codigo_programa.'" 
                                     data-duracion="'.$safe_duracion.'" 
@@ -247,7 +260,7 @@
                     $tabla .= '<tr><td colspan="8" class="text-center">No hay cursos registrados en el sistema</td></tr>';
                 }
             } catch (Exception $e) {
-                $tabla .= '<tr><td colspan="8" class="text-center text-danger">Error al cargar cursos: Ejecute el ALTER TABLE en la tabla `cursos`.</td></tr>';
+                $tabla .= '<tr><td colspan="8" class="text-center text-danger">Error al cargar los cursos. Verifique la conexión y la estructura de la base de datos.</td></tr>';
             }
             return $tabla;
         }
@@ -346,10 +359,11 @@
         public function update_curso_controller(){
             try {
                 $id_curso = isset($_POST['id_curso_up']) ? mainModel::clean_string($_POST['id_curso_up']) : "";
-                $codigo = isset($_POST['codigo_curso_up']) ? trim(mainModel::clean_string($_POST['codigo_curso_up'])) : "";
+                $codigo = "";
                 $nombre_curso = isset($_POST['nombre_curso_up']) ? trim(mainModel::clean_string($_POST['nombre_curso_up'])) : "";
+                $seccion = isset($_POST['seccion_up']) ? trim(mainModel::clean_string($_POST['seccion_up'])) : "";
                 $codigo_programa = isset($_POST['codigo_programa_asociado_up']) ? mainModel::clean_string($_POST['codigo_programa_asociado_up']) : "";
-                $duracion = isset($_POST['duracion_up']) ? mainModel::clean_string($_POST['duracion_up']) : "";
+                $duracion = "Anual";
                 $modalidad = isset($_POST['modalidad_up']) ? mainModel::clean_string($_POST['modalidad_up']) : "Presencial";
                 $turno = isset($_POST['turno_up']) ? mainModel::clean_string($_POST['turno_up']) : "Mañana";
                 $cupo_maximo = (isset($_POST['cupo_maximo_up']) && $_POST['cupo_maximo_up'] !== "") ? mainModel::clean_string($_POST['cupo_maximo_up']) : 25;
@@ -367,12 +381,32 @@
                     exit();
                 }
 
-                if($codigo == "" || $nombre_curso == "" || $codigo_programa == "" || $duracion == ""){
+                if($nombre_curso == "" || $seccion == "" || $codigo_programa == ""){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Ocurrió un error inesperado",
-                        "Texto" => "Hay campos obligatorios vacíos (Motor, Programa, Código, Nombre y Duración)",
+                        "Texto" => "Hay campos obligatorios vacíos (Motor, Programa, Nombre y Sección)",
                         "Tipo" => "error"
+                    ];
+                    echo json_encode($alert);
+                    exit();
+                }
+                if(!in_array($turno, ["Mañana", "Tarde"], true)){
+                    $alert = [
+                        "Alerta" => "simple",
+                        "Titulo" => "Turno inválido",
+                        "Texto" => "Solo se permite el turno Mañana o Tarde.",
+                        "Tipo" => "warning"
+                    ];
+                    echo json_encode($alert);
+                    exit();
+                }
+                if(mb_strlen($seccion, 'UTF-8') > 50){
+                    $alert = [
+                        "Alerta" => "simple",
+                        "Titulo" => "Sección demasiado larga",
+                        "Texto" => "La sección no puede superar los 50 caracteres.",
+                        "Tipo" => "warning"
                     ];
                     echo json_encode($alert);
                     exit();
@@ -413,37 +447,26 @@
                     exit();
                 }
 
-                // Verificar que el código no se repita en otro curso
-                $check_codigo = mainModel::ejecutar_consulta_simple("SELECT codigo_curso FROM cursos WHERE codigo='$codigo' AND codigo_curso != '$id_curso'");
-                if($check_codigo->rowCount() > 0){
-                    $alert = [
-                        "Alerta" => "simple",
-                        "Titulo" => "Código duplicado",
-                        "Texto" => "El código ingresado ya pertenece a otro curso registrado.",
-                        "Tipo" => "error"
-                    ];
-                    echo json_encode($alert);
-                    exit();
-                }
-
                 $check_nombre = mainModel::conectar()->prepare("
                     SELECT codigo_curso
                     FROM cursos
                     WHERE codigo_programa = :Programa
                       AND TRIM(nombre_curso) = TRIM(:Nombre)
+                      AND TRIM(seccion) = TRIM(:Seccion)
                       AND codigo_curso <> :Curso
                     LIMIT 1
                 ");
                 $check_nombre->execute([
                     ":Programa" => $codigo_programa,
                     ":Nombre" => $nombre_curso,
+                    ":Seccion" => $seccion,
                     ":Curso" => $id_curso
                 ]);
                 if($check_nombre->fetchColumn()){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Curso duplicado",
-                        "Texto" => "Ya existe otro curso con ese nombre dentro del programa seleccionado.",
+                        "Texto" => "Ya existe otro curso con ese nombre y sección dentro del programa seleccionado.",
                         "Tipo" => "error"
                     ];
                     echo json_encode($alert);
@@ -455,6 +478,7 @@
                     "Codigo" => $codigo,
                     "CodigoPrograma" => $codigo_programa,
                     "NombreCurso" => $nombre_curso,
+                    "Seccion" => $seccion,
                     "Duracion" => $duracion,
                     "Modalidad" => $modalidad,
                     "Turno" => $turno,

@@ -36,7 +36,11 @@
               </div>
               <div class="row mt-5">
                 <div class="col-12 text-center mt-xl-2">
-                  <a class="text-white font-weight-medium" href="<?php echo APP_URL ?>dashboard">Back to home</a>
+                  <?php if(($_GET['return_to'] ?? '') === 'estudiante'): ?>
+                    <a class="text-white font-weight-medium" href="<?php echo APP_URL; ?>estudiante/?restore_student_draft=1">Volver al registro del estudiante</a>
+                  <?php else: ?>
+                    <a class="text-white font-weight-medium" href="<?php echo APP_URL ?>dashboard">Back to home</a>
+                  <?php endif; ?>
                 </div>
               </div>
               <div class="row mt-5">

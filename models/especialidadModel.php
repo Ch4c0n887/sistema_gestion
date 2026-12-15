@@ -8,7 +8,8 @@ if (!class_exists('mainModel')) {
 class especialidadModel extends mainModel {
 
     public static function add_especialidad_model($datos) {
-        $sql = self::conectar()->prepare("
+        $pdo = self::conectar();
+        $sql = $pdo->prepare("
             INSERT INTO especialidad (codigo, descripcion, id_area_conocimiento, estado)
             VALUES (:Codigo, :Descripcion, :IdAreaConocimiento, :Estado)
         ");
@@ -17,19 +18,18 @@ class especialidadModel extends mainModel {
         $sql->bindParam(":IdAreaConocimiento", $datos['IdAreaConocimiento']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "especialidad", "codigo", "codigo_especialidad", $pdo->lastInsertId());
         return $sql;
     }
 
     public static function update_especialidad_model($datos) {
         $sql = self::conectar()->prepare("
             UPDATE especialidad
-            SET codigo = :Codigo,
-                descripcion = :Descripcion,
+            SET descripcion = :Descripcion,
                 id_area_conocimiento = :IdAreaConocimiento,
                 estado = :Estado
             WHERE codigo_especialidad = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Descripcion", $datos['Descripcion']);
         $sql->bindParam(":IdAreaConocimiento", $datos['IdAreaConocimiento']);
         $sql->bindParam(":Estado", $datos['Estado']);

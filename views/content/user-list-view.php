@@ -1,4 +1,9 @@
 <?php
+  require_once __DIR__ . '/../../config/APP.php';
+  require_once __DIR__ . '/../../config/session.php';
+  app_require_authenticated_session();
+  app_require_administrator();
+
   $peticionAjax = false;
   if(file_exists("./controller/userController.php")){
       require_once "./controller/userController.php";
@@ -11,6 +16,7 @@
   $metricas_usuarios   = ["total" => 0, "activos" => 0, "inactivos" => 0, "roles" => 0];
 
   $lista_roles_activos = $ins_usuario->obtener_roles_controller();
+  $preguntas_seguridad = $ins_usuario->obtener_preguntas_seguridad_controller();
   $metricas_usuarios   = $ins_usuario->obtener_metricas_usuarios_controller();
 ?>
 
@@ -30,111 +36,59 @@
       </div>
     </div>
 
-    <!-- Tarjetas de Resumen (Conservando la sección de métricas de la vista de usuarios) -->
-    <section class="row mb-4" aria-label="User summary">
-      <div class="col-12 col-sm-6 col-xl-3 mb-3 mb-xl-0">
-        <div class="card dash-subcard h-100 shadow-sm">
-          <div class="card-body d-flex align-items-center justify-content-between">
-            <div>
-              <p class="text-muted small font-weight-bold mb-1">Total Usuarios</p>
-              <h3 class="font-weight-bold text-dark mb-0"><?php echo $metricas_usuarios['total']; ?></h3>
-              <small class="text-muted">Registrados en BD</small>
-            </div>
-            <span class="welcome-icon shadow-sm">
-              <i class="mdi mdi-account-group text-warning"></i>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-12 col-sm-6 col-xl-3 mb-3 mb-xl-0">
-        <div class="card dash-subcard h-100 shadow-sm">
-          <div class="card-body d-flex align-items-center justify-content-between">
-            <div>
-              <p class="text-muted small font-weight-bold mb-1">Activos</p>
-              <h3 class="font-weight-bold text-success mb-0"><?php echo $metricas_usuarios['activos']; ?></h3>
-              <small class="text-success">Cuentas habilitadas</small>
-            </div>
-            <span class="welcome-icon shadow-sm">
-              <i class="mdi mdi-check-circle-outline text-success"></i>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-12 col-sm-6 col-xl-3 mb-3 mb-sm-0">
-        <div class="card dash-subcard h-100 shadow-sm">
-          <div class="card-body d-flex align-items-center justify-content-between">
-            <div>
-              <p class="text-muted small font-weight-bold mb-1">Roles Activos</p>
-              <h3 class="font-weight-bold text-dark mb-0"><?php echo $metricas_usuarios['roles']; ?></h3>
-              <small class="text-warning">Perfiles disponibles</small>
-            </div>
-            <span class="welcome-icon shadow-sm">
-              <i class="mdi mdi-shield-account-outline text-warning"></i>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card dash-subcard h-100 shadow-sm">
-          <div class="card-body d-flex align-items-center justify-content-between">
-            <div>
-              <p class="text-muted small font-weight-bold mb-1">Inactivos</p>
-              <h3 class="font-weight-bold text-danger mb-0"><?php echo $metricas_usuarios['inactivos']; ?></h3>
-              <small class="text-danger">Cuentas suspendidas</small>
-            </div>
-            <span class="welcome-icon shadow-sm">
-              <i class="mdi mdi-cancel text-danger"></i>
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- Contenedor Principal de Lista de Usuarios -->
     <section class="dash-card p-4 mb-4">
-      <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap">
+      <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
         <div>
           <h5 class="font-weight-bold mb-1 text-dark">
-            <i class="mdi mdi-table text-warning mr-1"></i> Lista de Usuarios
+            <i class="mdi mdi-account-group text-warning mr-1"></i> Usuarios Registrados
           </h5>
-          <p class="text-muted small mb-0">Busque, revise y administre las cuentas de usuario del sistema.</p>
+          <p class="text-muted small mb-0">Consulta y administra las cuentas, sus roles y su estado.</p>
         </div>
-        <div class="d-flex align-items-center mt-2 mt-md-0">
-          <span id="total-usuarios" class="badge dash-badge-pill mr-3"><?php echo $metricas_usuarios['total']; ?> usuarios</span>
+        <div class="d-flex align-items-center flex-wrap mt-2 mt-md-0">
+          <span id="total-usuarios" class="badge dash-badge-pill mr-2 mb-2 mb-md-0" aria-live="polite"><?php echo $metricas_usuarios['total']; ?> usuarios</span>
           <a class="btn btn-dash-primary btn-sm px-3" href="<?php echo APP_URL; ?>user-add/">
             <i class="mdi mdi-account-plus mr-1"></i> Agregar Usuario
           </a>
         </div>
       </div>
 
-      <!-- Buscador estilo estudiante-view -->
+      <div class="alert alert-light border py-2 px-3 mb-3 small" role="note">
+        <i class="mdi mdi-shield-account-outline text-warning mr-1" aria-hidden="true"></i>
+        Para habilitar la recuperación por preguntas en cuentas existentes, edítalas y configura las tres preguntas de seguridad.
+      </div>
+
       <div class="mb-4">
         <div class="search-box-dash">
-          <i class="mdi mdi-magnify"></i>
-          <input type="text" class="form-control" id="buscar-usuario" placeholder="Buscar usuario por username, nombre, correo o rol..." oninput="filtrarTablaUsuarios()">
+          <i class="mdi mdi-magnify" aria-hidden="true"></i>
+          <input type="search" class="form-control" id="buscar-usuario" aria-label="Buscar usuarios"
+            placeholder="Buscar por usuario, nombre, correo o rol..." oninput="filtrarTablaUsuarios()">
         </div>
       </div>
 
       <!-- Tabla de Usuarios -->
-      <div class="table-responsive">
-        <table class="table table-hover table-bordered table-categorizada dash-table" id="usersTable">
+      <div class="table-responsive w-100">
+        <table class="table table-hover table-bordered table-categorizada dash-table align-middle w-100" id="usersTable">
           <thead>
             <tr>
-              <th class="font-weight-bold">Usuario</th>
-              <th class="font-weight-bold">Nombre y Correo</th>
-              <th class="font-weight-bold">Teléfono</th>
-              <th class="font-weight-bold">Rol</th>
-              <th class="font-weight-bold text-center">Estado</th>
-              <th class="font-weight-bold text-center">Acciones</th>
+              <th scope="col" class="font-weight-bold">Usuario</th>
+              <th scope="col" class="font-weight-bold">Nombre y Correo</th>
+              <th scope="col" class="font-weight-bold">Teléfono</th>
+              <th scope="col" class="font-weight-bold">Rol</th>
+              <th scope="col" class="font-weight-bold text-center">Estado</th>
+              <th scope="col" class="font-weight-bold text-center">Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-usuarios">
             <?php
               echo $ins_usuario->list_users_controller();
             ?>
+            <tr id="sin-resultados-usuarios" hidden>
+              <td colspan="6" class="text-center text-muted py-4">
+                <i class="mdi mdi-account-search-outline d-block mb-2" aria-hidden="true"></i>
+                No se encontraron usuarios con esos criterios.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -205,6 +159,29 @@
           </div>
 
           <hr class="dash-divider">
+          <h6 class="text-dark font-weight-bold mb-1">
+            <i class="mdi mdi-shield-question text-warning mr-1"></i> Preguntas de Seguridad
+          </h6>
+          <p class="text-muted small">Opcional al editar. Completa las tres para configurar o reemplazar las preguntas de recuperación.</p>
+          <div class="row">
+            <?php for($i = 1; $i <= 3; $i++): ?>
+              <div class="col-md-6 form-group">
+                <label class="font-weight-bold text-dark">Pregunta <?php echo $i; ?></label>
+                <select class="form-control dash-input" name="Pregunta<?php echo $i; ?>_up">
+                  <option value="">— No modificar —</option>
+                  <?php foreach($preguntas_seguridad as $questionId => $questionText): ?>
+                    <option value="<?php echo (int)$questionId; ?>"><?php echo htmlspecialchars($questionText, ENT_QUOTES, 'UTF-8'); ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div class="col-md-6 form-group">
+                <label class="font-weight-bold text-dark">Respuesta <?php echo $i; ?></label>
+                <input class="form-control dash-input" name="Respuesta<?php echo $i; ?>_up" type="text" maxlength="100" autocomplete="off">
+              </div>
+            <?php endfor; ?>
+          </div>
+
+          <hr class="dash-divider">
           <h6 class="text-dark font-weight-bold mb-3">
             <i class="mdi mdi-lock-outline text-warning mr-1"></i> Cambiar Contraseña (Opcional)
           </h6>
@@ -247,8 +224,7 @@
           <i class="mdi mdi-card-account-details text-warning mr-1"></i> Información de la Cuenta
         </h6>
         <div class="row mb-3">
-          <div class="col-md-6"><strong>ID:</strong> <br><span id="c-usuario_id" class="text-muted"></span></div>
-          <div class="col-md-6"><strong>Usuario:</strong> <br><span id="c-username" class="text-muted"></span></div>
+          <div class="col-12"><strong>Usuario:</strong> <br><span id="c-username" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
           <div class="col-md-6"><strong>Nombres:</strong> <br><span id="c-nombres" class="text-muted"></span></div>
@@ -262,6 +238,7 @@
           <div class="col-md-6"><strong>Rol:</strong> <br><span id="c-rol" class="text-muted"></span></div>
           <div class="col-md-6"><strong>Estado:</strong> <br><span id="c-estatus" class="text-muted"></span></div>
         </div>
+        <div class="mt-3"><strong>Acceso:</strong> <br><span id="c-bloqueo" class="text-muted"></span></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cerrar</button>
@@ -285,7 +262,6 @@ function cargarDatosUpdateUsuario(boton) {
 
 function cargarDatosConsultaUsuario(boton) {
     let datos = JSON.parse(boton.getAttribute('data-usuario'));
-    document.getElementById('c-usuario_id').textContent = datos.usuario_id || 'N/A';
     document.getElementById('c-username').textContent   = datos.usuario_username || 'N/A';
     document.getElementById('c-nombres').textContent    = datos.usuario_nombre || 'N/A';
     document.getElementById('c-apellidos').textContent  = datos.usuario_apellido || 'N/A';
@@ -293,14 +269,23 @@ function cargarDatosConsultaUsuario(boton) {
     document.getElementById('c-telefono').textContent   = datos.usuario_telefono || 'N/A';
     document.getElementById('c-rol').textContent        = datos.rol_descripcion || 'N/A';
     document.getElementById('c-estatus').textContent    = (datos.usuario_estatus == 1) ? 'Activo' : 'Inactivo';
+    document.getElementById('c-bloqueo').textContent    = (datos.usuario_bloqueado == 1) ? 'Bloqueado; debe recuperarse con preguntas de seguridad.' : 'Sin bloqueo';
 }
 
 function filtrarTablaUsuarios() {
     const termino = (document.getElementById('buscar-usuario')?.value || '').toLowerCase().trim();
-    const filas = document.querySelectorAll('#tbody-usuarios tr');
+    const filas = Array.from(document.querySelectorAll('#tbody-usuarios tr'))
+        .filter(fila => fila.id !== 'sin-resultados-usuarios' && fila.cells.length > 1);
+    let visibles = 0;
     filas.forEach(fila => {
-        if (fila.cells.length <= 1) return;
-        fila.style.display = fila.textContent.toLowerCase().includes(termino) ? '' : 'none';
+        const coincide = fila.textContent.toLowerCase().includes(termino);
+        fila.style.display = coincide ? '' : 'none';
+        if (coincide) visibles++;
     });
+
+    const total = document.getElementById('total-usuarios');
+    const sinResultados = document.getElementById('sin-resultados-usuarios');
+    if (total) total.textContent = `${visibles} ${visibles === 1 ? 'usuario' : 'usuarios'}`;
+    if (sinResultados) sinResultados.hidden = filas.length === 0 || visibles > 0;
 }
 </script>

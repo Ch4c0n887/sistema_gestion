@@ -27,6 +27,7 @@ class lapsoModel extends mainModel {
         $sql->bindParam(":Fin", $datos['Fin']);
         $sql->bindParam(":Estado", $datos['Estado']);
         $sql->execute();
+        self::guardar_codigo_autoincremental($pdo, "lapso", "codigo", "codigo_lapso", $pdo->lastInsertId());
         return $sql;
     }
 
@@ -42,15 +43,13 @@ class lapsoModel extends mainModel {
 
         $sql = $pdo->prepare("
             UPDATE lapso
-            SET codigo = :Codigo,
-                descripcion_lapso = :Descripcion,
+            SET descripcion_lapso = :Descripcion,
                 fecha_inicio = :Inicio,
                 fecha_fin = :Fin,
                 fecha_lapso = :Inicio,
                 estado = :Estado
             WHERE codigo_lapso = :ID
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
         $sql->bindParam(":Descripcion", $datos['Descripcion']);
         $sql->bindParam(":Inicio", $datos['Inicio']);
         $sql->bindParam(":Fin", $datos['Fin']);

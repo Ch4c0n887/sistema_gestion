@@ -18,16 +18,26 @@ $consultaProfesores = new puenteSqlHelper();
 $profesoresActivos = $consultaProfesores->consultar("
     SELECT p.cedula, p.nombre_profesor, p.apellidos, p.lugar_nacimiento,
            p.direccion_habitacion, p.telefono, p.correo_electronico,
-           e.descripcion AS nombre_especialidad, a.nombre_area,
-           c.nombre_curso, pr.nombre_programa, m.nombre AS nombre_motor
+           e.descripcion AS nombre_especialidad,
+           asignaciones.cursos_asignados
     FROM profesor p
     LEFT JOIN especialidad e ON e.codigo_especialidad = p.codigo_especialidad
-    LEFT JOIN area_de_formacion a ON a.codigo_area_formacion = p.codigo_area_formacion
-    LEFT JOIN cursos c ON c.codigo_curso = a.codigo_curso
-    LEFT JOIN programa pr ON pr.codigo_programa = c.codigo_programa
-    LEFT JOIN motor_asociado m ON m.codigo_motor = pr.codigo_motor_asociado
+    LEFT JOIN (
+        SELECT pc.cedula_profesor,
+               GROUP_CONCAT(
+                   DISTINCT CONCAT(m.nombre, ' / ', pr.nombre_programa, ' / ', c.nombre_curso, ' (Sección ', c.seccion, ')')
+                   ORDER BY m.nombre, pr.nombre_programa, c.nombre_curso, c.seccion
+                   SEPARATOR ' | '
+               ) AS cursos_asignados
+        FROM profesor_curso pc
+        INNER JOIN cursos c ON c.codigo_curso = pc.codigo_curso
+        INNER JOIN programa pr ON pr.codigo_programa = c.codigo_programa
+        INNER JOIN motor_asociado m ON m.codigo_motor = pr.codigo_motor_asociado
+        WHERE pc.estado = 'Activo'
+        GROUP BY pc.cedula_profesor
+    ) asignaciones ON asignaciones.cedula_profesor = p.cedula
     WHERE p.estado = 'Activo'
-    ORDER BY c.nombre_curso ASC, p.apellidos ASC, p.nombre_profesor ASC
+    ORDER BY p.apellidos ASC, p.nombre_profesor ASC
 ")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
@@ -71,10 +81,7 @@ $profesoresActivos = $consultaProfesores->consultar("
                 $cedula = htmlspecialchars($profesor['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
                 $nombre = htmlspecialchars(trim(($profesor['nombre_profesor'] ?? '') . ' ' . ($profesor['apellidos'] ?? '')), ENT_QUOTES, 'UTF-8');
                 $especialidad = htmlspecialchars($profesor['nombre_especialidad'] ?? 'Sin especialidad', ENT_QUOTES, 'UTF-8');
-                $motor = htmlspecialchars($profesor['nombre_motor'] ?? 'Sin motor asignado', ENT_QUOTES, 'UTF-8');
-                $programa = htmlspecialchars($profesor['nombre_programa'] ?? 'Sin programa asignado', ENT_QUOTES, 'UTF-8');
-                $curso = htmlspecialchars($profesor['nombre_curso'] ?? 'Sin curso asignado', ENT_QUOTES, 'UTF-8');
-                $area = htmlspecialchars($profesor['nombre_area'] ?? 'Sin área asignada', ENT_QUOTES, 'UTF-8');
+                $cursos = htmlspecialchars($profesor['cursos_asignados'] ?? 'Sin cursos asignados', ENT_QUOTES, 'UTF-8');
                 $correo = htmlspecialchars($profesor['correo_electronico'] ?? '—', ENT_QUOTES, 'UTF-8');
                 $telefono = htmlspecialchars($profesor['telefono'] ?? '—', ENT_QUOTES, 'UTF-8');
                 $lugar = htmlspecialchars($profesor['lugar_nacimiento'] ?? '—', ENT_QUOTES, 'UTF-8');
@@ -84,12 +91,7 @@ $profesoresActivos = $consultaProfesores->consultar("
                   <td class="font-weight-bold"><?php echo $cedula; ?></td>
                   <td><?php echo $nombre; ?></td>
                   <td><?php echo $especialidad; ?></td>
-                  <td>
-                    <small class="d-block"><?php echo $motor; ?></small>
-                    <small class="d-block"><?php echo $programa; ?></small>
-                    <strong><?php echo $curso; ?></strong>
-                    <small class="d-block text-muted"><?php echo $area; ?></small>
-                  </td>
+                  <td><?php echo str_replace(' | ', '<br>', $cursos); ?></td>
                   <td><?php echo $correo; ?></td>
                   <td><?php echo $telefono; ?></td>
                   <td class="text-center">
@@ -97,10 +99,7 @@ $profesoresActivos = $consultaProfesores->consultar("
                       data-cedula="<?php echo $cedula; ?>"
                       data-nombre="<?php echo $nombre; ?>"
                       data-especialidad="<?php echo $especialidad; ?>"
-                      data-motor="<?php echo $motor; ?>"
-                      data-programa="<?php echo $programa; ?>"
-                      data-curso="<?php echo $curso; ?>"
-                      data-area="<?php echo $area; ?>"
+                      data-cursos="<?php echo $cursos; ?>"
                       data-correo="<?php echo $correo; ?>"
                       data-telefono="<?php echo $telefono; ?>"
                       data-lugar="<?php echo $lugar; ?>"
@@ -134,10 +133,7 @@ $profesoresActivos = $consultaProfesores->consultar("
           <div class="col-md-4 mb-3"><strong>Cédula</strong><div id="pc-cedula"></div></div>
           <div class="col-md-8 mb-3"><strong>Nombre completo</strong><div id="pc-nombre"></div></div>
           <div class="col-md-6 mb-3"><strong>Especialidad</strong><div id="pc-especialidad"></div></div>
-          <div class="col-md-6 mb-3"><strong>Área de formación</strong><div id="pc-area"></div></div>
-          <div class="col-md-4 mb-3"><strong>Motor</strong><div id="pc-motor"></div></div>
-          <div class="col-md-4 mb-3"><strong>Programa</strong><div id="pc-programa"></div></div>
-          <div class="col-md-4 mb-3"><strong>Curso</strong><div id="pc-curso"></div></div>
+          <div class="col-md-12 mb-3"><strong>Cursos asignados (motor / programa / curso)</strong><div id="pc-cursos"></div></div>
           <div class="col-md-6 mb-3"><strong>Correo</strong><div id="pc-correo"></div></div>
           <div class="col-md-6 mb-3"><strong>Teléfono</strong><div id="pc-telefono"></div></div>
           <div class="col-md-6 mb-3"><strong>Lugar de nacimiento</strong><div id="pc-lugar"></div></div>
@@ -157,10 +153,7 @@ function verProfesorCurso(boton) {
     'pc-cedula': 'cedula',
     'pc-nombre': 'nombre',
     'pc-especialidad': 'especialidad',
-    'pc-area': 'area',
-    'pc-motor': 'motor',
-    'pc-programa': 'programa',
-    'pc-curso': 'curso',
+    'pc-cursos': 'cursos',
     'pc-correo': 'correo',
     'pc-telefono': 'telefono',
     'pc-lugar': 'lugar',

@@ -34,8 +34,60 @@
             return $this->obtener_roles_model()->fetchAll(PDO::FETCH_ASSOC);
         }
 
+        public function obtener_preguntas_seguridad_controller(){
+            return self::security_question_catalog();
+        }
+
+        private function preparar_preguntas_seguridad($suffix, $required){
+            $questions = [];
+            $selectedIds = [];
+            $inputs = [];
+            $hasAnyValue = false;
+            for($index = 1; $index <= 3; $index++){
+                $questionInput = $_POST["Pregunta{$index}_{$suffix}"] ?? "";
+                $answerInput = $_POST["Respuesta{$index}_{$suffix}"] ?? "";
+                $questionId = filter_var($questionInput, FILTER_VALIDATE_INT);
+                $answer = is_string($answerInput) ? trim($answerInput) : "";
+                if($questionInput !== "" || $answer !== ""){
+                    $hasAnyValue = true;
+                }
+                $inputs[$index] = ["question_id" => $questionId, "answer" => $answer];
+            }
+
+            if(!$required && !$hasAnyValue){
+                return null;
+            }
+
+            $questionCatalog = $this->obtener_preguntas_seguridad_controller();
+            for($index = 1; $index <= 3; $index++){
+                $questionId = $inputs[$index]["question_id"];
+                $answer = $inputs[$index]["answer"];
+                if($questionId === false || $questionId < 1 || $answer === "" || mb_strlen($answer, "UTF-8") > 100){
+                    $this->user_alert("simple", "Preguntas incompletas", "Selecciona tres preguntas distintas y responde cada una con hasta 100 caracteres.", "warning");
+                }
+                if(!isset($questionCatalog[$questionId])){
+                    $this->user_alert("simple", "Pregunta inválida", "Selecciona una pregunta disponible en la lista.", "warning");
+                }
+                $selectedIds[] = $questionId;
+                $answerHash = password_hash(self::security_answer_digest($answer), PASSWORD_DEFAULT);
+                if($answerHash === false){
+                    throw new RuntimeException("No se pudieron proteger las respuestas de seguridad.");
+                }
+                $questions["pregunta_{$index}"] = $questionId;
+                $questions["respuesta_{$index}_hash"] = $answerHash;
+            }
+
+            if(count(array_unique($selectedIds)) !== 3){
+                $this->user_alert("simple", "Preguntas repetidas", "Debes elegir tres preguntas de seguridad diferentes.", "warning");
+            }
+            return $questions;
+        }
+
         /*== Controlador para agregar un usuario ==*/
         public function add_user_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
             /*== Recibir campos via POST ==*/
             $nombre = $this->clean_string($_POST['Nombres_reg'] ?? '');
             $apellido = $this->clean_string($_POST['Apellidos_reg'] ?? '');
@@ -100,6 +152,7 @@
                 $this->user_alert("simple", "Ocurrió un error inesperado", "Las contraseñas no coinciden", "error");
             }
 
+            $securityQuestions = $this->preparar_preguntas_seguridad("reg", true);
             $passwordHash = $this->encryption($password);
             $estatus = 1;
             $data = [
@@ -110,7 +163,8 @@
                 "Rol" => $rol_id,
                 "Username" => $username,
                 "Password" => $passwordHash,
-                "Estatus" => $estatus
+                "Estatus" => $estatus,
+                "SecurityQuestions" => $securityQuestions
             ];
 
             $add_user = $this->add_user_model($data);
@@ -123,6 +177,9 @@
         }
 
         public function list_users_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
             $usuarios = $this->list_users_model()->fetchAll(PDO::FETCH_ASSOC);
             if(!$usuarios){
                 return '<tr><td colspan="6" class="text-center text-muted py-4">No hay usuarios registrados.</td></tr>';
@@ -135,8 +192,12 @@
             foreach($usuarios as $usuario){
                 $id = (int)$usuario['usuario_id'];
                 $activo = (int)$usuario['usuario_estatus'] === 1;
+                $bloqueado = (int)($usuario['usuario_bloqueado'] ?? 0) === 1;
                 $estado = $activo ? 'Activo' : 'Inactivo';
                 $badge = $activo ? 'bg-success' : 'bg-secondary';
+                $badgeBloqueo = $bloqueado
+                    ? '<small class="badge bg-danger text-white d-block mt-1">Bloqueado - Recovery</small>'
+                    : '';
                 $datos = htmlspecialchars(
                     json_encode($usuario, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
                     ENT_QUOTES,
@@ -154,7 +215,7 @@
                     </td>
                     <td>' . htmlspecialchars($usuario['usuario_telefono'] ?? '—', ENT_QUOTES, 'UTF-8') . '</td>
                     <td>' . htmlspecialchars($usuario['rol_descripcion'] ?? 'Sin rol', ENT_QUOTES, 'UTF-8') . '</td>
-                    <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $estado . '</span></td>
+                    <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $estado . '</span>' . $badgeBloqueo . '</td>
                     <td class="text-center">
                         <div class="acciones-grupo">
                             <button type="button" class="btn btn-accion-ver"
@@ -286,6 +347,9 @@
         }
 
         public function update_user_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
             $id = filter_var($_POST['usuario_id'] ?? '', FILTER_VALIDATE_INT);
             $nombre = $this->clean_string($_POST['Nombres_reg'] ?? '');
             $apellido = $this->clean_string($_POST['Apellidos_reg'] ?? '');
@@ -351,6 +415,10 @@
             if($password !== ''){
                 $datosActualizacion['Password'] = $this->encryption($password);
             }
+            $securityQuestions = $this->preparar_preguntas_seguridad("up", false);
+            if($securityQuestions !== null){
+                $datosActualizacion['SecurityQuestions'] = $securityQuestions;
+            }
 
             $updated = $this->update_user_model($datosActualizacion);
 
@@ -359,6 +427,7 @@
                     $_SESSION['nombre_ea'] = $nombre . " " . $apellido;
                     $_SESSION['usuario_ea'] = $username;
                     $_SESSION['rol_ea'] = $rol;
+                    $_SESSION['rol_nombre_ea'] = (string)$this->role_description_model($rol);
                     session_regenerate_id(true);
                 }
                 $this->user_alert("recargar", "Usuario actualizado", "Los datos del usuario se actualizaron correctamente.", "success");
@@ -368,6 +437,9 @@
         }
 
         public function update_user_status_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
             $id = filter_var($_POST['usuario_id'] ?? '', FILTER_VALIDATE_INT);
             $status = filter_var($_POST['usuario_estatus'] ?? '', FILTER_VALIDATE_INT);
 
@@ -392,6 +464,9 @@
         }
 
         public function delete_user_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
             $id = filter_var($_POST['usuario_id'] ?? '', FILTER_VALIDATE_INT);
 
             if($id === false || $id < 1){

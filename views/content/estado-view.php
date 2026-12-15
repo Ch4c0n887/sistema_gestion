@@ -46,11 +46,7 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-4 form-group mb-md-0">
-                    <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="codigo_estado" type="text" required placeholder="Ej: EST-PORT">
-                  </div>
-                  <div class="col-md-5 form-group mb-md-0">
+                  <div class="col-md-9 form-group mb-md-0">
                     <label class="font-weight-bold text-dark">Nombre del Estado <span class="text-gold">*</span></label>
                     <input class="form-control dash-input" name="nombre_estado" type="text" required placeholder="Ej: Portuguesa">
                   </div>
@@ -96,8 +92,6 @@
                 <table class="table table-hover table-bordered dash-table w-100">
                   <thead>
                     <tr>
-                      <th>ID</th>
-                      <th>Código</th>
                       <th>Nombre del Estado</th>
                       <th class="text-center">Estado</th>
                       <th class="text-center">Acciones</th>
@@ -136,10 +130,6 @@
           <input type="hidden" name="actualizarEstado" value="1">
           <input type="hidden" name="id_estado_up" id="up-id_estado_geo">
           <div class="form-group">
-            <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-            <input class="form-control dash-input" name="codigo_estado_up" id="up-codigo_estado_geo" type="text" required>
-          </div>
-          <div class="form-group">
             <label class="font-weight-bold text-dark">Nombre del Estado <span class="text-gold">*</span></label>
             <input class="form-control dash-input" name="nombre_estado_up" id="up-nombre_estado_geo" type="text" required>
           </div>
@@ -169,8 +159,6 @@
         <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
       </div>
       <div class="modal-body p-4">
-        <div class="mb-3"><strong>ID:</strong> <br><span id="ce-id_estado" class="text-muted"></span></div>
-        <div class="mb-3"><strong>Código:</strong> <br><span id="ce-codigo_estado" class="text-muted"></span></div>
         <div class="mb-3"><strong>Nombre del Estado:</strong> <br><span id="ce-nombre_estado" class="text-muted"></span></div>
         <div class="mb-0"><strong>Estado:</strong> <br><span id="ce-estado_geo" class="text-muted"></span></div>
       </div>
@@ -185,14 +173,11 @@
 function cargarDatosUpdateEstado(boton) {
     const d = JSON.parse(boton.getAttribute('data-estado'));
     document.getElementById('up-id_estado_geo').value = d.id_estado || '';
-    document.getElementById('up-codigo_estado_geo').value = d.codigo_estado || '';
     document.getElementById('up-nombre_estado_geo').value = d.nombre_estado || '';
     document.getElementById('up-estado_geo').value = d.estado || 'Activo';
 }
 function cargarDatosConsultaEstado(boton) {
     const d = JSON.parse(boton.getAttribute('data-estado'));
-    document.getElementById('ce-id_estado').textContent = d.id_estado || 'N/A';
-    document.getElementById('ce-codigo_estado').textContent = d.codigo_estado || 'N/A';
     document.getElementById('ce-nombre_estado').textContent = d.nombre_estado || 'N/A';
     document.getElementById('ce-estado_geo').textContent = d.estado || 'N/A';
 }

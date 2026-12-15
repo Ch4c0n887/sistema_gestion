@@ -14,8 +14,9 @@ if (
     isset($_POST['guardarProfesor']) ||
     isset($_POST['actualizarProfesor']) ||
     isset($_POST['cambiarEstadoProfesor']) ||
-    isset($_POST['asignarAreaProfesor']) ||
-    isset($_POST['cambiarEstadoAsignacionArea'])
+    isset($_POST['asignarCursoProfesor']) ||
+    isset($_POST['actualizarAsignacionCurso']) ||
+    isset($_POST['cambiarEstadoAsignacionCurso'])
 ) {
     require_once "../controllers/profesorController.php";
     $ins_profesor = new profesorController();
@@ -27,10 +28,12 @@ if (
         $res = $ins_profesor->update_profesor_controller();
     } elseif (isset($_POST['cambiarEstadoProfesor'])) {
         $res = $ins_profesor->change_status_profesor_controller();
-    } elseif (isset($_POST['asignarAreaProfesor'])) {
-        $res = $ins_profesor->asignar_area_profesor_controller();
-    } elseif (isset($_POST['cambiarEstadoAsignacionArea'])) {
-        $res = $ins_profesor->change_status_asignacion_area_controller();
+    } elseif (isset($_POST['asignarCursoProfesor'])) {
+        $res = $ins_profesor->asignar_curso_profesor_controller();
+    } elseif (isset($_POST['actualizarAsignacionCurso'])) {
+        $res = $ins_profesor->update_asignacion_curso_controller();
+    } elseif (isset($_POST['cambiarEstadoAsignacionCurso'])) {
+        $res = $ins_profesor->change_status_asignacion_curso_controller();
     }
 
     ob_clean();

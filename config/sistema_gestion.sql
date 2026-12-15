@@ -149,7 +149,22 @@ CREATE TABLE `profesor` (
   `telefono` varchar(20) DEFAULT NULL,
   `direccion_habitacion` text,
   `correo_electronico` varchar(100) DEFAULT NULL,
-  `codigo_area_formacion` int DEFAULT NULL
+  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `profesor_curso`
+--
+
+CREATE TABLE `profesor_curso` (
+  `id_asignacion` int NOT NULL,
+  `cedula_profesor` varchar(20) NOT NULL,
+  `codigo_curso` int NOT NULL,
+  `fecha_registro` date NOT NULL,
+  `observacion` varchar(255) DEFAULT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -250,8 +265,15 @@ ALTER TABLE `planilla`
 -- Indices de la tabla `profesor`
 --
 ALTER TABLE `profesor`
-  ADD PRIMARY KEY (`cedula`),
-  ADD KEY `codigo_area_formacion` (`codigo_area_formacion`);
+  ADD PRIMARY KEY (`cedula`);
+
+--
+-- Indices de la tabla `profesor_curso`
+--
+ALTER TABLE `profesor_curso`
+  ADD PRIMARY KEY (`id_asignacion`),
+  ADD KEY `idx_profesor_curso_profesor` (`cedula_profesor`),
+  ADD KEY `idx_profesor_curso_curso` (`codigo_curso`);
 
 --
 -- Indices de la tabla `profesor_especialidad`
@@ -287,6 +309,12 @@ ALTER TABLE `profesor_especialidad`
   MODIFY `id` int NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT de la tabla `profesor_curso`
+--
+ALTER TABLE `profesor_curso`
+  MODIFY `id_asignacion` int NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT de la tabla `requisitos`
 --
 ALTER TABLE `requisitos`
@@ -317,10 +345,11 @@ ALTER TABLE `planilla`
   ADD CONSTRAINT `planilla_ibfk_2` FOREIGN KEY (`cod_estudiante`) REFERENCES `estudiante` (`cedula`);
 
 --
--- Filtros para la tabla `profesor`
+-- Filtros para la tabla `profesor_curso`
 --
-ALTER TABLE `profesor`
-  ADD CONSTRAINT `profesor_ibfk_1` FOREIGN KEY (`codigo_area_formacion`) REFERENCES `area_de_formacion` (`codigo_area_formacion`);
+ALTER TABLE `profesor_curso`
+  ADD CONSTRAINT `fk_profesor_curso_profesor` FOREIGN KEY (`cedula_profesor`) REFERENCES `profesor` (`cedula`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_profesor_curso_curso` FOREIGN KEY (`codigo_curso`) REFERENCES `cursos` (`codigo_curso`) ON DELETE RESTRICT;
 
 --
 -- Filtros para la tabla `profesor_especialidad`

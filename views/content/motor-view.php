@@ -49,11 +49,6 @@
               <div class="card-body">
                 <div class="row">
                   <div class="col-md-6 form-group">
-                    <label class="font-weight-bold text-dark">Numero del Motor <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="codigo" id="m-codigo" type="text" required placeholder="Ej: MOT-AGRO">
-                  </div>
-                  
-                  <div class="col-md-6 form-group">
                     <label class="font-weight-bold text-dark">Estado Inicial</label>
                     <select class="form-control dash-input" name="estado" id="m-estado">
                       <option value="Activo">Activo</option>
@@ -106,8 +101,6 @@
                 <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-motores">
                   <thead>
                     <tr>
-                      <th class="font-weight-bold">ID</th>
-                      <th class="font-weight-bold">Numero</th>
                       <th class="font-weight-bold">Nombre del Motor</th>
                       <th class="font-weight-bold">Descripción</th>
                       <th class="font-weight-bold text-center">Estado</th>
@@ -151,10 +144,6 @@
           
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold text-dark">Código del Motor <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="codigo_up" id="up-codigo" type="text" required>
-            </div>
-            <div class="col-md-6 form-group">
               <label class="font-weight-bold text-dark">Estado</label>
               <select class="form-control dash-input" name="estado_up" id="up-estado">
                 <option value="Activo">Activo</option>
@@ -192,9 +181,7 @@
       </div>
       <div class="modal-body p-4">
         <div class="row mb-3">
-          <div class="col-md-4"><strong>ID:</strong> <br><span id="c-codigo_motor" class="text-muted"></span></div>
-          <div class="col-md-4"><strong>Código:</strong> <br><span id="c-codigo" class="text-muted"></span></div>
-          <div class="col-md-4"><strong>Estado:</strong> <br><span id="c-estado" class="text-muted"></span></div>
+          <div class="col-md-12"><strong>Estado:</strong> <br><span id="c-estado" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
           <div class="col-md-12"><strong>Nombre del Motor:</strong> <br><span id="c-nombre" class="text-muted"></span></div>
@@ -214,7 +201,6 @@
 function cargarDatosUpdateMotor(boton) {
     let datos = JSON.parse(boton.getAttribute('data-motor'));
     document.getElementById('up-codigo_motor').value = datos.codigo_motor || '';
-    document.getElementById('up-codigo').value = datos.codigo || '';
     document.getElementById('up-nombre').value = datos.nombre || '';
     document.getElementById('up-descripcion').value = datos.descripcion || '';
     document.getElementById('up-estado').value = datos.estado || 'Activo';
@@ -222,8 +208,6 @@ function cargarDatosUpdateMotor(boton) {
 
 function cargarDatosConsultaMotor(boton) {
     let datos = JSON.parse(boton.getAttribute('data-motor'));
-    document.getElementById('c-codigo_motor').textContent = datos.codigo_motor || 'N/A';
-    document.getElementById('c-codigo').textContent = datos.codigo || 'N/A';
     document.getElementById('c-nombre').textContent = datos.nombre || 'N/A';
     document.getElementById('c-descripcion').textContent = datos.descripcion || 'N/A';
     document.getElementById('c-estado').textContent = datos.estado || 'N/A';

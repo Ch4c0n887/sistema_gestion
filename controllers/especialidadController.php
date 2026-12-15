@@ -14,13 +14,8 @@ class especialidadController extends especialidadModel {
             $id_area = !empty($_POST['id_area_conocimiento']) ? (int)$_POST['id_area_conocimiento'] : null;
             $estado  = self::clean_string($_POST['estado'] ?? 'Activo');
 
-            if ($codigo === "" || $desc === "" || !$id_area) {
-                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete el código, la descripción y seleccione el Área de Conocimiento.", "Tipo" => "warning"]);
-            }
-
-            $check = self::ejecutar_consulta_simple("SELECT codigo_especialidad FROM especialidad WHERE codigo = '$codigo'");
-            if ($check->rowCount() > 0) {
-                return json_encode(["Alerta" => "simple", "Titulo" => "Código duplicado", "Texto" => "Ya existe una especialidad con ese código.", "Tipo" => "error"]);
+            if ($desc === "" || !$id_area) {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete la descripción y seleccione el Área de Conocimiento.", "Tipo" => "warning"]);
             }
 
             self::add_especialidad_model([
@@ -39,7 +34,7 @@ class especialidadController extends especialidadModel {
     public function update_especialidad_controller() {
         try {
             $id      = (int)($_POST['codigo_especialidad_up'] ?? 0);
-            $codigo  = substr(self::clean_string($_POST['codigo_up'] ?? ''), 0, 20);
+            $codigo  = '';
             $desc    = substr(self::clean_string($_POST['descripcion_up'] ?? ''), 0, 80);
             $id_area = !empty($_POST['id_area_conocimiento_up']) ? (int)$_POST['id_area_conocimiento_up'] : null;
             $estado  = self::clean_string($_POST['estado_up'] ?? 'Activo');

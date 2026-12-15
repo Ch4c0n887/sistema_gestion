@@ -9,7 +9,7 @@ class areaController extends areaModel {
 
     public function add_area_controller() {
         try {
-            $codigo      = trim(self::clean_string($_POST['codigo'] ?? ''));
+            $codigo      = '';
             $nombre      = trim(self::clean_string($_POST['nombre_area'] ?? ''));
             $descripcion = trim(self::clean_string($_POST['descripcion'] ?? ''));
             $motor       = (int)($_POST['codigo_motor'] ?? 0);
@@ -45,12 +45,6 @@ class areaController extends areaModel {
                 ]);
             }
 
-            if ($codigo === "") {
-                $limpio = preg_replace('/[^A-Za-z]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nombre));
-                $pref   = strtoupper(substr($limpio ?: 'AREA', 0, 4));
-                $codigo = "AR-" . $pref . "-" . rand(100, 999);
-            }
-
             self::add_area_model([
                 "Codigo"      => $codigo,
                 "Nombre"      => $nombre,
@@ -63,7 +57,7 @@ class areaController extends areaModel {
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Área registrada",
-                "Texto"  => "El Área de Formación se registró correctamente con el código " . $codigo . ".",
+                "Texto"  => "El Área de Formación se registró correctamente.",
                 "Tipo"   => "success"
             ]);
         } catch (Throwable $e) {
@@ -79,7 +73,7 @@ class areaController extends areaModel {
     public function update_area_controller() {
         try {
             $id          = (int)($_POST['codigo_area_formacion_up'] ?? 0);
-            $codigo      = trim(self::clean_string($_POST['codigo_up'] ?? ''));
+            $codigo      = '';
             $nombre      = trim(self::clean_string($_POST['nombre_area_up'] ?? ''));
             $descripcion = trim(self::clean_string($_POST['descripcion_up'] ?? ''));
             $motor       = (int)($_POST['codigo_motor_up'] ?? 0);

@@ -10,16 +10,16 @@
         /*== Controlador para agregar motor ==*/
         public function add_motor_controller(){
             try {
-                $codigo = trim(mainModel::clean_string($_POST['codigo']));
+                $codigo = "";
                 $nombre = trim(mainModel::clean_string($_POST['nombre']));
                 $descripcion = mainModel::clean_string($_POST['descripcion']);
                 $estado = mainModel::clean_string($_POST['estado']);
 
-                if($codigo == "" || $nombre == ""){
+                if($nombre == ""){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Ocurrió un error inesperado",
-                        "Texto" => "No has llenado todos los campos obligatorios (Código y Nombre)",
+                        "Texto" => "Indique el nombre del motor.",
                         "Tipo" => "error"
                     ];
                     echo json_encode($alert);
@@ -29,15 +29,15 @@
                 $check_motor = mainModel::conectar()->prepare("
                     SELECT codigo_motor
                     FROM motor_asociado
-                    WHERE codigo = :Codigo OR TRIM(nombre) = TRIM(:Nombre)
+                    WHERE TRIM(nombre) = TRIM(:Nombre)
                     LIMIT 1
                 ");
-                $check_motor->execute([":Codigo" => $codigo, ":Nombre" => $nombre]);
+                $check_motor->execute([":Nombre" => $nombre]);
                 if($check_motor->fetchColumn()){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Ocurrió un error inesperado",
-                        "Texto" => "Ya existe un motor con ese código o nombre.",
+                        "Texto" => "Ya existe un motor con ese nombre.",
                         "Tipo" => "error"
                     ];
                     echo json_encode($alert);
@@ -96,12 +96,10 @@
                     $btn_estado_title = ($estado_actual == 'Activo') ? 'Deshabilitar' : 'Activar';
 
                     // Limpieza segura para atributos HTML
-                    $safe_codigo = htmlspecialchars($rows['codigo'], ENT_QUOTES, 'UTF-8');
                     $safe_nombre = htmlspecialchars($rows['nombre'], ENT_QUOTES, 'UTF-8');
                     $safe_descripcion = htmlspecialchars($rows['descripcion'], ENT_QUOTES, 'UTF-8');
                     $motor_data = htmlspecialchars(json_encode([
                         'codigo_motor' => $rows['codigo_motor'],
-                        'codigo' => $rows['codigo'],
                         'nombre' => $rows['nombre'],
                         'descripcion' => $rows['descripcion'],
                         'estado' => $estado_actual
@@ -109,8 +107,6 @@
                     
                     $tabla .= '
                     <tr>
-                        <td class="align-middle">'.$rows['codigo_motor'].'</td>
-                        <td class="align-middle"><span class="badge badge-light border text-dark font-weight-bold">'.$safe_codigo.'</span></td>
                         <td class="font-weight-bold text-dark align-middle">'.$safe_nombre.'</td>
                         <td class="align-middle" style="max-width: 300px; white-space: normal;">'.$safe_descripcion.'</td>
                         <td class="align-middle text-center">
@@ -144,7 +140,7 @@
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="6" class="text-center">No hay motores productivos registrados en el sistema</td></tr>';
+                $tabla .= '<tr><td colspan="4" class="text-center">No hay motores productivos registrados en el sistema</td></tr>';
             }
             return $tabla;
         }
@@ -229,12 +225,11 @@
                     exit();
                 }
 
-                $codigo = trim(mainModel::clean_string($_POST['codigo_up']));
                 $nombre = trim(mainModel::clean_string($_POST['nombre_up']));
                 $descripcion = mainModel::clean_string($_POST['descripcion_up']);
                 $estado = mainModel::clean_string($_POST['estado_up']);
 
-                if($codigo == "" || $nombre == ""){
+                if($nombre == ""){
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Ocurrió un error inesperado",
@@ -248,12 +243,11 @@
                 $check_motor = mainModel::conectar()->prepare("
                     SELECT codigo_motor
                     FROM motor_asociado
-                    WHERE (codigo = :Codigo OR TRIM(nombre) = TRIM(:Nombre))
+                    WHERE TRIM(nombre) = TRIM(:Nombre)
                       AND codigo_motor <> :CodigoMotor
                     LIMIT 1
                 ");
                 $check_motor->execute([
-                    ":Codigo" => $codigo,
                     ":Nombre" => $nombre,
                     ":CodigoMotor" => $codigo_motor
                 ]);
@@ -261,7 +255,7 @@
                     $alert = [
                         "Alerta" => "simple",
                         "Titulo" => "Motor duplicado",
-                        "Texto" => "Ya existe otro motor con ese código o nombre.",
+                        "Texto" => "Ya existe otro motor con ese nombre.",
                         "Tipo" => "error"
                     ];
                     echo json_encode($alert);
@@ -270,7 +264,7 @@
 
                 $data = [
                     "CodigoMotor" => $codigo_motor,
-                    "Codigo" => $codigo,
+                    "Codigo" => "",
                     "Nombre" => $nombre,
                     "Descripcion" => $descripcion,
                     "Estado" => $estado

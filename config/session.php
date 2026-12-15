@@ -82,4 +82,70 @@ if (!function_exists('app_start_session')) {
         header('Location: ' . $loginUrl, true, 303);
         exit();
     }
+
+    function app_is_administrator()
+    {
+        $roleName = trim((string)($_SESSION['rol_nombre_ea'] ?? ''));
+        if ($roleName !== '') {
+            return function_exists('mb_strtolower')
+                ? mb_strtolower($roleName, 'UTF-8') === 'administrador'
+                : strtolower($roleName) === 'administrador';
+        }
+
+        return (int)($_SESSION['rol_ea'] ?? 0) === 1;
+    }
+
+    function app_refresh_current_role()
+    {
+        if (empty($_SESSION['id_ea'])) {
+            return false;
+        }
+
+        require_once __DIR__ . '/SERVER.php';
+        $connection = new PDO('mysql:host=' . SERVER . ';dbname=' . DB, USER, PASS);
+        $connection->exec('SET CHARACTER SET utf8');
+        $query = $connection->prepare(
+            "SELECT u.usuario_rol, u.usuario_estatus, r.rol_descripcion
+            FROM usuario u
+            INNER JOIN rol r ON r.rol_id=u.usuario_rol
+            WHERE u.usuario_id=:ID AND r.rol_estatus=1
+            LIMIT 1"
+        );
+        $query->bindValue(':ID', (int)$_SESSION['id_ea'], PDO::PARAM_INT);
+        $query->execute();
+        $user = $query->fetch(PDO::FETCH_ASSOC);
+
+        if (!$user || (int)$user['usuario_estatus'] !== 1) {
+            app_end_session();
+            return false;
+        }
+
+        $_SESSION['rol_ea'] = (int)$user['usuario_rol'];
+        $_SESSION['rol_nombre_ea'] = (string)$user['rol_descripcion'];
+        return true;
+    }
+
+    function app_require_administrator($jsonResponse = false)
+    {
+        app_start_session();
+        if (app_refresh_current_role() && app_is_administrator()) {
+            return;
+        }
+
+        http_response_code(403);
+        if ($jsonResponse) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode([
+                'Alerta' => 'simple',
+                'Titulo' => 'Acceso denegado',
+                'Texto' => 'Solo el administrador puede gestionar usuarios.',
+                'Tipo' => 'error'
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $dashboardUrl = defined('APP_URL') ? APP_URL . 'dashboard/' : '../';
+        header('Location: ' . $dashboardUrl, true, 303);
+        exit();
+    }
 }

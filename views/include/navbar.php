@@ -5,9 +5,8 @@ $rol_id_nav         = $_SESSION['rol_ea'] ?? '';
 
 $roles_lista = [
     1 => 'Administrador',
-    2 => 'Gerente',
-    3 => 'Editor',
-    4 => 'Espectador'
+    5 => 'Director',
+    6 => 'Administrativo'
 ];
 $rol_usuario_nav = $_SESSION['rol_nombre_ea'] ?? ($roles_lista[$rol_id_nav] ?? 'Sin rol');
 

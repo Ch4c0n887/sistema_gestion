@@ -32,18 +32,6 @@ class municipioController extends municipioModel {
                 ]);
             }
 
-            // Autogenerar código si está vacío
-            if ($codigo === "") {
-                $limpio = preg_replace('/[^A-Za-z]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nombre));
-                $pref   = strtoupper(substr($limpio ?: 'MUN', 0, 4));
-                $codigo = "MUN-" . $pref . "-" . rand(100, 999);
-            }
-
-            $check = self::ejecutar_consulta_simple("SELECT codigo_municipio FROM municipio WHERE codigo_municipio = '$codigo'");
-            if ($check->rowCount() > 0) {
-                $codigo = $codigo . "-" . rand(10, 99);
-            }
-
             $checkNom = self::ejecutar_consulta_simple("SELECT id_municipio FROM municipio WHERE nombre_municipio = '$nombre' AND id_estado = '" . (int)$id_estado . "'");
             if ($checkNom->rowCount() > 0) {
                 return json_encode([
@@ -65,7 +53,7 @@ class municipioController extends municipioModel {
                 return json_encode([
                     "Alerta" => "recargar",
                     "Titulo" => "Municipio registrado",
-                    "Texto"  => "El Municipio se registró exitosamente con el código " . $codigo . ".",
+                    "Texto"  => "El Municipio se registró exitosamente.",
                     "Tipo"   => "success"
                 ]);
             }
@@ -89,7 +77,7 @@ class municipioController extends municipioModel {
     public function update_municipio_controller() {
         try {
             $id        = trim(self::clean_string($_POST['id_municipio_up'] ?? ''));
-            $codigo    = trim(self::clean_string($_POST['codigo_municipio_up'] ?? ''));
+            $codigo    = '';
             $nombre    = trim(self::clean_string($_POST['nombre_municipio_up'] ?? ''));
             $id_estado = trim(self::clean_string($_POST['id_estado_up'] ?? ''));
             $estado    = trim(self::clean_string($_POST['estado_up'] ?? 'Activo'));
@@ -110,12 +98,6 @@ class municipioController extends municipioModel {
                     "Texto"  => "El nombre del municipio solo puede contener letras.",
                     "Tipo"   => "error"
                 ]);
-            }
-
-            if ($codigo === "") {
-                $limpio = preg_replace('/[^A-Za-z]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nombre));
-                $pref   = strtoupper(substr($limpio ?: 'MUN', 0, 4));
-                $codigo = "MUN-" . $pref . "-" . rand(100, 999);
             }
 
             self::update_municipio_model([

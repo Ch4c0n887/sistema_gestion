@@ -4,6 +4,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <title>Amalia Morandi</title>
 
+  <script>
+    document.documentElement.classList.add('app-loading');
+  </script>
   <script src="<?php echo APP_URL; ?>views/assets/js/jquery-3.6.0.min.js"></script>
   <!-- plugins:css -->
   <link rel="stylesheet" href="<?php echo APP_URL; ?>views/assets/vendors/mdi/css/materialdesignicons.min.css">
@@ -89,6 +92,30 @@
     .dropdown-item:hover,
     .dropdown-item:focus {
       background-color: #F6EFE0 !important;
+    }
+    .main-panel,
+    .auth,
+    .error-page {
+      transition: opacity 180ms ease-out, transform 180ms ease-out;
+    }
+    html.app-loading .main-panel,
+    html.app-loading .auth,
+    html.app-loading .error-page {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .main-panel,
+      .auth,
+      .error-page {
+        transition: none;
+      }
+      html.app-loading .main-panel,
+      html.app-loading .auth,
+      html.app-loading .error-page {
+        opacity: 1;
+        transform: none;
+      }
     }
   </style>
 </head>

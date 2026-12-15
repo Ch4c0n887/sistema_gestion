@@ -56,15 +56,13 @@
                      mun.nombre_municipio,
                      par.nombre_parroquia,
                      e.codigo AS cod_esp_txt, e.descripcion AS nombre_especialidad,
-                     ac.nombre_area_conocimiento,
-                     a.codigo AS cod_area_txt, a.nombre_area
+                     ac.nombre_area_conocimiento
               FROM profesor p
               LEFT JOIN estado est ON p.id_estado = est.id_estado
               LEFT JOIN municipio mun ON p.id_municipio = mun.id_municipio
               LEFT JOIN parroquia par ON p.id_parroquia = par.id_parroquia
               LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
               LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
-              LEFT JOIN area_de_formacion a ON p.codigo_area_formacion = a.codigo_area_formacion
               ORDER BY p.apellidos ASC
           ")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
@@ -111,7 +109,7 @@
              PESTAÑA 1: REGISTRAR DATOS DEL PROFESOR + UBICACIÓN + ESPECIALIDAD
              =============================================================== -->
         <div class="tab-pane fade show active" id="tab-registro" role="tabpanel">
-          <form class="FormularioAjax dash-form w-100" action="<?php echo APP_URL; ?>router/requestProfesor.php" method="POST" data-form="save" autocomplete="off">
+          <form class="FormularioAjax dash-form w-100" id="form-profesor" action="<?php echo APP_URL; ?>router/requestProfesor.php" method="POST" data-form="save" autocomplete="off">
             <input type="hidden" name="guardarProfesor" value="1">
             
             <!-- 1. Datos Personales -->
@@ -239,7 +237,7 @@
                   <div class="col-md-12 form-group mb-0">
                     <label class="text-dark font-weight-bold">
                       Especialidad del Profesor <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>especialidades" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar Especialidades</a>
+                      <a href="<?php echo APP_URL; ?>especialidades/?return_to=profesor" class="ml-2 dash-link-sm" data-save-form-draft="profesor" data-draft-form="#form-profesor"><i class="mdi mdi-cog-outline"></i> Gestionar Especialidades</a>
                     </label>
                     <select class="form-control dash-input" name="codigo_especialidad" required>
                       <option value="">— Seleccione la Especialidad del Profesor —</option>
@@ -250,7 +248,7 @@
                       <?php endforeach; ?>
                     </select>
                     <small class="text-muted d-block mt-1">
-                      Registre la especialidad del docente. Las Áreas de Formación se administran desde el menú Formaciones.
+                      Registre la especialidad académica del docente.
                     </small>
                   </div>
                 </div>
@@ -681,4 +679,23 @@ function filtrarProfesoresTabla() {
     tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
   });
 }
+
+window.addEventListener('formdraft:restored', function (event) {
+  if (!event.detail || event.detail.source !== 'profesor') return;
+  const values = event.detail.values;
+  const estado = document.getElementById('prof-estado');
+  if (estado && values['prof-estado']) {
+    estado.value = values['prof-estado'];
+    filtrarMunicipiosProfesor(
+      'prof-estado',
+      'prof-municipio',
+      'prof-parroquia',
+      values['prof-municipio'] || null,
+      values['prof-parroquia'] || null
+    );
+  }
+  if (values['fecha_nacimiento']) {
+    calcularEdadDocente(values['fecha_nacimiento'], 'prof-edad');
+  }
+});
 </script>

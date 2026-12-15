@@ -44,7 +44,7 @@
   } catch (Throwable $e) {}
 
   try {
-      $lista_grados_act = $ins_estudiante->obtener_catalogo_activo("SELECT id_grado, nombre_grado FROM grado_instruccion WHERE estado = 'Activo' ORDER BY nivel_orden ASC, id_grado ASC");
+      $lista_grados_act = $ins_estudiante->obtener_catalogo_activo("SELECT id_grado, nombre_grado FROM grado_instruccion WHERE estado = 'Activo' ORDER BY id_grado ASC");
   } catch (Throwable $e) {}
 ?>
 
@@ -110,13 +110,9 @@
                   
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">Fecha de Nacimiento <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="fecha_nacimiento" id="e-fechaNacimiento" type="date" onchange="calcularEdadAutomatica(this.value, 'e-edad')" oninput="calcularEdadAutomatica(this.value, 'e-edad')" required>
+                    <input class="form-control dash-input" name="fecha_nacimiento" id="e-fechaNacimiento" type="date" required>
                   </div>
-                  <div class="col-md-4 form-group">
-                    <label class="font-weight-bold text-dark">Edad (Autocalculada)</label>
-                    <input class="form-control dash-input" name="edad" id="e-edad" type="number" min="0" placeholder="Se calcula sola" readonly>
-                  </div>
-                  <div class="col-md-4 form-group">
+                  <div class="col-md-8 form-group">
                     <label class="font-weight-bold text-dark">Sexo <span class="text-gold">*</span></label>
                     <select class="form-control dash-input" name="sexo" id="e-sexo" required>
                       <option value="">— Seleccione —</option>
@@ -135,7 +131,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       1. Estado <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>estado" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>estado/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_estado" id="e-id_estado" onchange="filtrarMunicipiosEstudiante(this.value, 'e-id_municipio', 'e-id_parroquia', 'e-lugarNacimiento')" required>
                       <option value="">— Seleccione Estado —</option>
@@ -149,7 +145,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       2. Municipio <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>municipio" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>municipio/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_municipio" id="e-id_municipio" onchange="filtrarParroquiasEstudiante(this.value, 'e-id_parroquia', 'e-id_estado', 'e-lugarNacimiento')" disabled required>
                       <option value="">Seleccione primero el estado...</option>
@@ -158,7 +154,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       3. Parroquia <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>parroquia" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>parroquia/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_parroquia" id="e-id_parroquia" onchange="actualizarTextoLugarNacimiento('e-id_estado', 'e-id_municipio', 'e-id_parroquia', 'e-lugarNacimiento')" disabled required>
                       <option value="">Seleccione primero el municipio...</option>
@@ -179,6 +175,34 @@
                   <div class="col-md-12 form-group mb-0">
                     <label class="font-weight-bold text-dark">Dirección de Habitación</label>
                     <input class="form-control dash-input" name="direccion_habitacion" id="e-direccionHabitacion" type="text" placeholder="Calle, Urb., Municipio…">
+                  </div>
+
+                  <div class="col-12 mt-3 mb-2">
+                    <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-human-male-height text-warning mr-1"></i>Medidas y Tallas</h6>
+                  </div>
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Lateralidad</label>
+                    <input class="form-control dash-input" name="lateralidad" id="e-lateralidad" type="text" maxlength="20" placeholder="Ej: D o I">
+                  </div>
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Peso (kg)</label>
+                    <input class="form-control dash-input" name="peso" id="e-peso" type="number" min="0.01" max="500" step="0.01" inputmode="decimal" placeholder="Ej: 69">
+                  </div>
+                  <div class="col-md-4 form-group">
+                    <label class="font-weight-bold text-dark">Estatura (m)</label>
+                    <input class="form-control dash-input" name="talla" id="e-talla" type="number" min="0.01" max="3" step="0.01" inputmode="decimal" placeholder="Ej: 1.65">
+                  </div>
+                  <div class="col-md-4 form-group mb-md-0">
+                    <label class="font-weight-bold text-dark">Talla de Camisa</label>
+                    <input class="form-control dash-input" name="talla_camisa" id="e-tallaCamisa" type="text" maxlength="15" placeholder="Ej: M, L, XL">
+                  </div>
+                  <div class="col-md-4 form-group mb-md-0">
+                    <label class="font-weight-bold text-dark">Talla de Pantalón</label>
+                    <input class="form-control dash-input" name="talla_pantalon" id="e-tallaPantalon" type="text" maxlength="15" placeholder="Ej: 32">
+                  </div>
+                  <div class="col-md-4 form-group mb-0">
+                    <label class="font-weight-bold text-dark">Talla de Zapatos</label>
+                    <input class="form-control dash-input" name="talla_zapatos" id="e-tallaZapatos" type="text" maxlength="15" placeholder="Ej: 39">
                   </div>
                 </div>
               </div>
@@ -205,7 +229,7 @@
                   <div class="col-md-6 form-group">
                     <label class="font-weight-bold text-dark">
                       Lugar de Trabajo
-                      <a href="<?php echo APP_URL; ?>lugar-trabajo" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>lugar-trabajo/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="lugar_trabajo" id="e-lugarTrabajo">
                       <option value="No aplica">— Seleccione Lugar de Trabajo —</option>
@@ -235,7 +259,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       Institución Educativa
-                      <a href="<?php echo APP_URL; ?>institucion" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>institucion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="institucion" id="e-institucion">
                       <option value="Ninguna">— Seleccione Institución Educativa —</option>
@@ -249,7 +273,7 @@
                   <div class="col-md-12 form-group mb-0">
                     <label class="font-weight-bold text-dark">
                       Grado de Instrucción <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>grado-instruccion" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>grado-instruccion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="grado_instruccion" id="e-gradoInstruccion" required>
                       <option value="">— Seleccione Grado de Instrucción —</option>
@@ -301,6 +325,8 @@
                       <th class="font-weight-bold">Lugar Nacimiento</th>
                       <th class="font-weight-bold">Teléfono</th>
                       <th class="font-weight-bold">Grado Instrucción</th>
+                      <th class="font-weight-bold">Lateralidad / Peso / Estatura</th>
+                      <th class="font-weight-bold">Camisa / Pantalón / Zapatos</th>
                       <th class="font-weight-bold text-center">Estado</th>
                       <th class="font-weight-bold text-center">Acciones</th>
                     </tr>
@@ -350,11 +376,7 @@
             
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Fecha Nacimiento</label>
-              <input class="form-control dash-input" name="fecha_nacimiento_up" id="up-fecha_nacimiento" type="date" onchange="calcularEdadAutomatica(this.value, 'up-edad')" oninput="calcularEdadAutomatica(this.value, 'up-edad')">
-            </div>
-            <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Edad (Autocalculada)</label>
-              <input class="form-control dash-input" name="edad_up" id="up-edad" type="number" min="0" readonly>
+              <input class="form-control dash-input" name="fecha_nacimiento_up" id="up-fecha_nacimiento" type="date" required>
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Sexo</label>
@@ -407,6 +429,33 @@
             <div class="col-md-12 form-group">
               <label class="font-weight-bold text-dark">Dirección de Habitación</label>
               <input class="form-control dash-input" name="direccion_habitacion_up" id="up-direccion" type="text">
+            </div>
+            <div class="col-12 mt-2 mb-2">
+              <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-human-male-height text-warning mr-1"></i>Medidas y Tallas</h6>
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Lateralidad</label>
+              <input class="form-control dash-input" name="lateralidad_up" id="up-lateralidad" type="text" maxlength="20">
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Peso (kg)</label>
+              <input class="form-control dash-input" name="peso_up" id="up-peso" type="number" min="0.01" max="500" step="0.01" inputmode="decimal">
+            </div>
+            <div class="col-md-4 form-group">
+              <label class="font-weight-bold text-dark">Estatura (m)</label>
+              <input class="form-control dash-input" name="talla_up" id="up-talla" type="number" min="0.01" max="3" step="0.01" inputmode="decimal">
+            </div>
+            <div class="col-md-4 form-group mb-md-0">
+              <label class="font-weight-bold text-dark">Talla de Camisa</label>
+              <input class="form-control dash-input" name="talla_camisa_up" id="up-tallaCamisa" type="text" maxlength="15">
+            </div>
+            <div class="col-md-4 form-group mb-md-0">
+              <label class="font-weight-bold text-dark">Talla de Pantalón</label>
+              <input class="form-control dash-input" name="talla_pantalon_up" id="up-tallaPantalon" type="text" maxlength="15">
+            </div>
+            <div class="col-md-4 form-group mb-0">
+              <label class="font-weight-bold text-dark">Talla de Zapatos</label>
+              <input class="form-control dash-input" name="talla_zapatos_up" id="up-tallaZapatos" type="text" maxlength="15">
             </div>
           </div>
 
@@ -507,6 +556,16 @@
           <div class="col-md-4"><strong>Sexo:</strong> <br><span id="c-sexo" class="text-muted"></span></div>
         </div>
         <div class="row mb-3">
+          <div class="col-md-4"><strong>Lateralidad:</strong> <br><span id="c-lateralidad" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Peso:</strong> <br><span id="c-peso" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Estatura:</strong> <br><span id="c-talla" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-4"><strong>Talla de Camisa:</strong> <br><span id="c-talla-camisa" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Talla de Pantalón:</strong> <br><span id="c-talla-pantalon" class="text-muted"></span></div>
+          <div class="col-md-4"><strong>Talla de Zapatos:</strong> <br><span id="c-talla-zapatos" class="text-muted"></span></div>
+        </div>
+        <div class="row mb-3">
           <div class="col-md-4"><strong>Lugar Nacimiento:</strong> <br><span id="c-lugar_nacimiento" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Teléfono:</strong> <br><span id="c-telefono" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Correo:</strong> <br><span id="c-correo" class="text-muted"></span></div>
@@ -541,29 +600,6 @@
 <script>
 const municipiosGeoGlob = <?php echo json_encode($lista_municipios_js, JSON_UNESCAPED_UNICODE); ?>;
 const parroquiasGeoGlob = <?php echo json_encode($lista_parroquias_js, JSON_UNESCAPED_UNICODE); ?>;
-
-function calcularEdadAutomatica(fechaStr, inputDestinoId) {
-    const inputEdad = document.getElementById(inputDestinoId);
-    if (!inputEdad) return;
-    if (!fechaStr) {
-        inputEdad.value = '';
-        return;
-    }
-    const hoy = new Date();
-    const partes = fechaStr.split('-');
-    const anioNac = parseInt(partes[0], 10);
-    const mesNac  = parseInt(partes[1], 10) - 1;
-    const diaNac  = parseInt(partes[2], 10);
-
-    let edad = hoy.getFullYear() - anioNac;
-    const mesActual = hoy.getMonth();
-    const diaActual = hoy.getDate();
-
-    if (mesActual < mesNac || (mesActual === mesNac && diaActual < diaNac)) {
-        edad--;
-    }
-    inputEdad.value = edad >= 0 ? edad : 0;
-}
 
 function filtrarMunicipiosEstudiante(idEstado, selectMunId, selectParId, inputLugarId, munSeleccionado = "") {
     const selMun = document.getElementById(selectMunId);
@@ -656,11 +692,103 @@ function toggleCampoCondicional(valor, selectId) {
 }
 
 function resetFormularioEstudiante() {
+    sessionStorage.removeItem('estudiante_draft');
+    sessionStorage.removeItem('estudiante_draft_pending');
     setTimeout(() => {
         document.getElementById('e-id_municipio').disabled = true;
         document.getElementById('e-id_parroquia').disabled = true;
-        document.getElementById('e-edad').value = '';
     }, 50);
+}
+
+function guardarBorradorEstudiante() {
+    const form = document.getElementById('formEstudiante');
+    if (!form) return;
+
+    const values = {};
+    Array.from(form.elements).forEach(field => {
+        if (!field.name || ['button', 'submit', 'reset', 'file'].includes(field.type)) return;
+        if (field.type === 'checkbox' || field.type === 'radio') {
+            if (field.checked) values[field.name] = field.value;
+        } else if (field.multiple) {
+            values[field.name] = Array.from(field.selectedOptions).map(option => option.value);
+        } else {
+            values[field.name] = field.value;
+        }
+    });
+
+    sessionStorage.setItem('estudiante_draft', JSON.stringify({
+        values: values,
+        savedAt: Date.now()
+    }));
+    sessionStorage.setItem('estudiante_draft_pending', '1');
+}
+
+function restaurarBorradorEstudiante() {
+    if (sessionStorage.getItem('estudiante_draft_pending') !== '1') return;
+
+    const rawDraft = sessionStorage.getItem('estudiante_draft');
+    if (!rawDraft) {
+        sessionStorage.removeItem('estudiante_draft_pending');
+        return;
+    }
+
+    let draft;
+    try {
+        draft = JSON.parse(rawDraft);
+    } catch (error) {
+        sessionStorage.removeItem('estudiante_draft');
+        sessionStorage.removeItem('estudiante_draft_pending');
+        return;
+    }
+
+    if (!draft.values || Date.now() - draft.savedAt > 4 * 60 * 60 * 1000) {
+        sessionStorage.removeItem('estudiante_draft');
+        sessionStorage.removeItem('estudiante_draft_pending');
+        return;
+    }
+
+    const form = document.getElementById('formEstudiante');
+    if (!form) return;
+
+    const values = draft.values;
+    const camposGeograficos = ['id_estado', 'id_municipio', 'id_parroquia', 'lugar_nacimiento'];
+    Object.keys(values).forEach(name => {
+        if (camposGeograficos.includes(name)) return;
+        const field = form.elements.namedItem(name);
+        if (!field) return;
+        if (field.type === 'checkbox' || field.type === 'radio') {
+            field.checked = field.value === values[name];
+        } else if (field.multiple && Array.isArray(values[name])) {
+            Array.from(field.options).forEach(option => {
+                option.selected = values[name].includes(option.value);
+            });
+        } else {
+            field.value = values[name];
+        }
+    });
+
+    const estado = form.elements.namedItem('id_estado');
+    const municipio = form.elements.namedItem('id_municipio');
+    const parroquia = form.elements.namedItem('id_parroquia');
+    if (estado && values.id_estado) {
+        estado.value = values.id_estado;
+        filtrarMunicipiosEstudiante(estado.value, 'e-id_municipio', 'e-id_parroquia', 'e-lugarNacimiento', values.id_municipio || '');
+        if (municipio && values.id_municipio) {
+            municipio.value = values.id_municipio;
+            filtrarParroquiasEstudiante(municipio.value, 'e-id_parroquia', 'e-id_estado', 'e-lugarNacimiento', values.id_parroquia || '');
+            if (parroquia && values.id_parroquia) parroquia.value = values.id_parroquia;
+        }
+    }
+
+    const trabaja = form.elements.namedItem('trabaja');
+    const estudia = form.elements.namedItem('estudia');
+    if (trabaja) toggleCampoCondicional(trabaja.value, 'e-lugarTrabajo');
+    if (estudia) toggleCampoCondicional(estudia.value, 'e-institucion');
+    if (values.lugar_nacimiento) {
+        form.elements.namedItem('lugar_nacimiento').value = values.lugar_nacimiento;
+    }
+    sessionStorage.removeItem('estudiante_draft');
+    sessionStorage.removeItem('estudiante_draft_pending');
 }
 
 function agregarOpcionSiNoExiste(selectEl, valor) {
@@ -683,12 +811,6 @@ function cargarDatosUpdate(boton) {
     document.getElementById('up-apellidos').value = datos.apellidos || '';
     document.getElementById('up-fecha_nacimiento').value = datos.fecha_nacimiento || '';
     
-    if (datos.fecha_nacimiento) {
-        calcularEdadAutomatica(datos.fecha_nacimiento, 'up-edad');
-    } else {
-        document.getElementById('up-edad').value = datos.edad || '';
-    }
-    
     let sexoVal = (datos.sexo || '').toUpperCase();
     if (sexoVal.startsWith('M')) sexoVal = 'M';
     else if (sexoVal.startsWith('F')) sexoVal = 'F';
@@ -707,6 +829,12 @@ function cargarDatosUpdate(boton) {
     document.getElementById('up-telefono').value = datos.telefono || '';
     document.getElementById('up-correo').value = datos.correo || '';
     document.getElementById('up-direccion').value = datos.direccion_habitacion || '';
+    document.getElementById('up-lateralidad').value = datos.lateralidad || '';
+    document.getElementById('up-peso').value = datos.peso || '';
+    document.getElementById('up-talla').value = datos.talla || '';
+    document.getElementById('up-tallaCamisa').value = datos.talla_camisa || '';
+    document.getElementById('up-tallaPantalon').value = datos.talla_pantalon || '';
+    document.getElementById('up-tallaZapatos').value = datos.talla_zapatos || '';
     
     document.getElementById('up-profesion').value = datos.profesion_oficio || '';
     document.getElementById('up-trabaja').value = (datos.trabaja !== null && datos.trabaja !== '') ? datos.trabaja : '0';
@@ -730,6 +858,12 @@ function cargarDatosConsulta(boton) {
     document.getElementById('c-apellidos').textContent = datos.apellidos || 'N/A';
     document.getElementById('c-fecha_nacimiento').textContent = datos.fecha_nacimiento || 'N/A';
     document.getElementById('c-edad').textContent = (datos.edad !== null && datos.edad !== '') ? datos.edad + ' años' : 'N/A';
+    document.getElementById('c-lateralidad').textContent = datos.lateralidad || 'N/A';
+    document.getElementById('c-peso').textContent = datos.peso ? datos.peso + ' kg' : 'N/A';
+    document.getElementById('c-talla').textContent = datos.talla ? datos.talla + ' m' : 'N/A';
+    document.getElementById('c-talla-camisa').textContent = datos.talla_camisa || 'N/A';
+    document.getElementById('c-talla-pantalon').textContent = datos.talla_pantalon || 'N/A';
+    document.getElementById('c-talla-zapatos').textContent = datos.talla_zapatos || 'N/A';
     
     let sexoVal = datos.sexo || 'N/A';
     if(sexoVal === 'M') sexoVal = 'Masculino';
@@ -770,6 +904,11 @@ function filtrarTablaEstudiantes() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('a[href*="return_to=estudiante"]').forEach(link => {
+        link.addEventListener('click', guardarBorradorEstudiante);
+    });
+    restaurarBorradorEstudiante();
+
     const tbody = document.getElementById('tbody-estudiantes');
     const badge = document.getElementById('total-estudiantes');
     if (tbody && badge) {

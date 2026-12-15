@@ -95,44 +95,36 @@ class profesorController extends profesorModel {
         }
     }
 
-    // INTERFAZ 2: Enlazar al Profesor (ya creado con su Especialidad) con un Área de Formación
-    public function asignar_area_profesor_controller() {
+    public function asignar_curso_profesor_controller() {
         try {
             self::asegurar_estructura_profesor();
 
             $cedula = self::clean_string($_POST['cedula_profesor'] ?? '');
-            $area   = !empty($_POST['codigo_area_formacion']) ? (int)$_POST['codigo_area_formacion'] : 0;
-            $fecha  = self::clean_string($_POST['fecha_asignacion'] ?? date('Y-m-d'));
-            $obs    = substr(self::clean_string($_POST['observacion'] ?? ''), 0, 120);
+            $motor = (int)($_POST['codigo_motor'] ?? 0);
+            $programa = (int)($_POST['codigo_programa'] ?? 0);
+            $curso = (int)($_POST['codigo_curso'] ?? 0);
+            $fecha = self::clean_string($_POST['fecha_registro'] ?? date('Y-m-d'));
+            $obs = substr(self::clean_string($_POST['observacion'] ?? ''), 0, 255);
 
-            if ($cedula === "" || !$area) {
+            if ($cedula === "" || !$motor || !$programa || !$curso) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Faltan datos para el enlace",
-                    "Texto"  => "Seleccione al Profesor (previamente registrado con su Especialidad) y el Área de Formación a vincular.",
+                    "Texto"  => "Seleccione el profesor y el curso específico que va a impartir.",
                     "Tipo"   => "warning"
                 ]);
             }
 
-            // Verificar que el profesor exista y ya tenga Especialidad guardada
-            $checkProf = self::ejecutar_consulta_simple("
-                SELECT p.cedula, p.nombre_profesor, p.apellidos, p.codigo_especialidad, p.estado,
-                       e.descripcion AS nombre_esp
-                FROM profesor p
-                LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
-                WHERE p.cedula = '$cedula'
-            ");
-
-            if ($checkProf->rowCount() == 0) {
+            $datosProf = self::obtener_profesor_para_curso_model($cedula);
+            if (!$datosProf) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Profesor no encontrado",
-                    "Texto"  => "Primero debe registrar al profesor con su especialidad en el módulo de Profesores.",
+                    "Texto"  => "Primero debe registrar al profesor en el módulo de Profesores.",
                     "Tipo"   => "error"
                 ]);
             }
 
-            $datosProf = $checkProf->fetch(PDO::FETCH_ASSOC);
             if (($datosProf['estado'] ?? 'Activo') !== 'Activo') {
                 return json_encode([
                     "Alerta" => "simple",
@@ -142,47 +134,50 @@ class profesorController extends profesorModel {
                 ]);
             }
 
-            if (empty($datosProf['codigo_especialidad'])) {
+            if (!self::validar_curso_para_asignacion_model($curso, $programa, $motor)) {
                 return json_encode([
                     "Alerta" => "simple",
-                    "Titulo" => "Profesor sin Especialidad",
-                    "Texto"  => "El profesor seleccionado aún no tiene una Especialidad asignada.",
+                    "Titulo" => "Curso no disponible",
+                    "Texto"  => "Seleccione un curso activo que pertenezca al motor y programa indicados.",
                     "Tipo"   => "warning"
                 ]);
             }
 
-            // Verificar que no esté ya enlazado a la misma Área de Formación activa
-            $checkDup = self::ejecutar_consulta_simple("
-                SELECT id_asignacion FROM profesor_area_formacion
-                WHERE cedula_profesor = '$cedula' AND codigo_area_formacion = '$area' AND estado = 'Activo'
-            ");
-            if ($checkDup->rowCount() > 0) {
+            if (self::existe_asignacion_curso_model($cedula, $curso)) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Enlace ya existente",
-                    "Texto"  => "Este profesor ya se encuentra enlazado activamente a la misma Área de Formación.",
+                    "Texto"  => "Este profesor ya tiene una asignación activa para ese curso.",
                     "Tipo"   => "warning"
                 ]);
             }
 
-            self::guardar_profesor_especialidad_con_area_model([
-                "Cedula"       => $cedula,
-                "Especialidad" => (int)$datosProf['codigo_especialidad'],
-                "Area"         => $area,
-                "Fecha"        => $fecha,
-                "Observacion"  => $obs
+            if (!$this->fecha_valida($fecha)) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Fecha inválida",
+                    "Texto"  => "Indique una fecha de registro válida.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+
+            self::guardar_asignacion_curso_model([
+                "Cedula" => $cedula,
+                "Curso" => $curso,
+                "Fecha" => $fecha,
+                "Observacion" => $obs
             ]);
 
             return json_encode([
                 "Alerta" => "recargar",
-                "Titulo" => "¡Profesor Enlazado con Área de Formación!",
-                "Texto"  => "El docente " . $datosProf['nombre_profesor'] . " " . $datosProf['apellidos'] . " (" . ($datosProf['nombre_esp'] ?? 'Especialidad') . ") fue enlazado exitosamente con su Área de Formación.",
+                "Titulo" => "¡Profesor enlazado al curso!",
+                "Texto"  => "Se asignó el curso al docente " . $datosProf['nombre_profesor'] . " " . $datosProf['apellidos'] . ".",
                 "Tipo"   => "success"
             ]);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
-                "Titulo" => "Error al enlazar Área de Formación",
+                "Titulo" => "Error al asignar curso",
                 "Texto"  => $e->getMessage(),
                 "Tipo"   => "error"
             ]);
@@ -271,28 +266,66 @@ class profesorController extends profesorModel {
         }
     }
 
-    public function update_asignacion_area_controller() {
+    public function update_asignacion_curso_controller() {
         try {
-            $id     = (int)($_POST['id_asignacion_up'] ?? 0);
-            $cedula = self::clean_string($_POST['cedula_profesor_up'] ?? '');
-            $area   = (int)($_POST['codigo_area_formacion_up'] ?? 0);
-            $fecha  = self::clean_string($_POST['fecha_asignacion_up'] ?? date('Y-m-d'));
-            $obs    = substr(self::clean_string($_POST['observacion_up'] ?? ''), 0, 120);
+            $id = (int)($_POST['id_asignacion_up'] ?? 0);
+            $motor = (int)($_POST['codigo_motor_up'] ?? 0);
+            $programa = (int)($_POST['codigo_programa_up'] ?? 0);
+            $curso = (int)($_POST['codigo_curso_up'] ?? 0);
+            $fecha = self::clean_string($_POST['fecha_registro_up'] ?? date('Y-m-d'));
+            $obs = substr(self::clean_string($_POST['observacion_up'] ?? ''), 0, 255);
             $estado = self::clean_string($_POST['estado_asig_up'] ?? 'Activo');
 
-            if (!$id || !$area) {
+            $asignacion = self::obtener_asignacion_curso_model($id);
+            if (!$asignacion || !$curso || !$motor || !$programa) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Datos incompletos",
-                    "Texto"  => "Seleccione un Área de Formación válida.",
+                    "Texto"  => "No se encontró el enlace o la selección de curso está incompleta.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            if (!$this->fecha_valida($fecha) || !in_array($estado, ["Activo", "Inactivo"], true)) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Datos inválidos",
+                    "Texto"  => "Revise la fecha de registro y el estado del enlace.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            if (!self::validar_curso_para_asignacion_model($curso, $programa, $motor, $estado === "Activo")) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Curso no disponible",
+                    "Texto"  => $estado === "Activo"
+                        ? "Para activar el enlace, seleccione un curso, programa y motor activos."
+                        : "Seleccione un curso que pertenezca al programa y motor indicados.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            if ($estado === "Activo") {
+                $profesor = self::obtener_profesor_para_curso_model($asignacion['cedula_profesor']);
+                if (!$profesor || ($profesor['estado'] ?? 'Inactivo') !== 'Activo') {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Profesor no disponible",
+                        "Texto"  => "Solo se pueden activar enlaces de profesores activos.",
+                        "Tipo"   => "warning"
+                    ]);
+                }
+            }
+            if ($estado === "Activo" && self::existe_asignacion_curso_model($asignacion['cedula_profesor'], $curso, $id)) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Enlace ya existente",
+                    "Texto"  => "El profesor ya tiene una asignación activa para ese curso.",
                     "Tipo"   => "warning"
                 ]);
             }
 
-            self::update_asignacion_area_model([
+            self::update_asignacion_curso_model([
                 "ID"          => $id,
-                "Cedula"      => $cedula,
-                "Area"        => $area,
+                "Curso"       => $curso,
                 "Fecha"       => $fecha,
                 "Observacion" => $obs,
                 "Estado"      => $estado
@@ -300,31 +333,70 @@ class profesorController extends profesorModel {
 
             return json_encode([
                 "Alerta" => "recargar",
-                "Titulo" => "Enlace Actualizado",
-                "Texto"  => "La asignación del profesor con el Área de Formación fue actualizada.",
+                "Titulo" => "Asignación actualizada",
+                "Texto"  => "La asignación del profesor con el curso fue actualizada.",
                 "Tipo"   => "success"
             ]);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
-                "Titulo" => "Error al actualizar enlace",
+                "Titulo" => "Error al actualizar asignación",
                 "Texto"  => $e->getMessage(),
                 "Tipo"   => "error"
             ]);
         }
     }
 
-    public function change_status_asignacion_area_controller() {
+    public function change_status_asignacion_curso_controller() {
         try {
             $id     = (int)($_POST['id_asignacion_status'] ?? 0);
-            $actual = self::clean_string($_POST['estado_actual_asig'] ?? 'Activo');
-            $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
+            $asignacion = self::obtener_asignacion_curso_model($id);
+            if (!$asignacion) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Asignación no encontrada",
+                    "Texto"  => "No se pudo identificar la asignación al curso.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            $nuevo = ($asignacion['estado'] === 'Activo') ? 'Inactivo' : 'Activo';
+            if ($nuevo === "Activo" && !self::validar_curso_para_asignacion_model(
+                $asignacion['codigo_curso'],
+                $asignacion['codigo_programa'],
+                $asignacion['codigo_motor_asociado']
+            )) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Curso no disponible",
+                    "Texto"  => "Active el curso, el programa y el motor antes de reactivar esta asignación.",
+                    "Tipo"   => "warning"
+                ]);
+            }
+            if ($nuevo === "Activo") {
+                $profesor = self::obtener_profesor_para_curso_model($asignacion['cedula_profesor']);
+                if (!$profesor || ($profesor['estado'] ?? 'Inactivo') !== 'Activo') {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Profesor no disponible",
+                        "Texto"  => "Solo se pueden activar asignaciones de profesores activos.",
+                        "Tipo"   => "warning"
+                    ]);
+                }
+                if (self::existe_asignacion_curso_model($asignacion['cedula_profesor'], $asignacion['codigo_curso'], $id)) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Enlace ya existente",
+                        "Texto"  => "El profesor ya tiene otra asignación activa para ese curso.",
+                        "Tipo"   => "warning"
+                    ]);
+                }
+            }
 
-            self::change_status_asignacion_area_model($id, $nuevo);
+            self::change_status_asignacion_curso_model($id, $nuevo);
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Estado actualizado",
-                "Texto"  => "El enlace ahora está " . $nuevo . ".",
+                "Texto"  => "La asignación del curso ahora está " . $nuevo . ".",
                 "Tipo"   => "success"
             ]);
         } catch (Throwable $e) {
@@ -335,5 +407,10 @@ class profesorController extends profesorModel {
                 "Tipo"   => "error"
             ]);
         }
+    }
+
+    private function fecha_valida($fecha) {
+        $valor = DateTime::createFromFormat('!Y-m-d', $fecha);
+        return $valor && $valor->format('Y-m-d') === $fecha;
     }
 }

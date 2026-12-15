@@ -9,34 +9,20 @@ class gradoInstruccionController extends gradoInstruccionModel {
 
     public function add_grado_controller() {
         try {
-            $codigo = self::clean_string($_POST['codigo_grado'] ?? '');
             $nombre = self::clean_string($_POST['nombre_grado'] ?? '');
-            $orden  = (int)($_POST['nivel_orden'] ?? 1);
             $estado = self::clean_string($_POST['estado'] ?? 'Activo');
 
-            if ($codigo === "" || $nombre === "") {
+            if ($nombre === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "Complete todos los campos obligatorios.",
+                    "Texto"  => "Indique el nombre del grado de instrucción.",
                     "Tipo"   => "warning"
                 ]);
             }
 
-            $check = self::ejecutar_consulta_simple("SELECT codigo_grado FROM grado_instruccion WHERE codigo_grado = '$codigo'");
-            if ($check->rowCount() > 0) {
-                return json_encode([
-                    "Alerta" => "simple",
-                    "Titulo" => "Código duplicado",
-                    "Texto"  => "El código del grado de instrucción ya existe.",
-                    "Tipo"   => "error"
-                ]);
-            }
-
             $guardar = $this->add_grado_model([
-                "Codigo" => $codigo,
                 "Nombre" => $nombre,
-                "Orden"  => $orden,
                 "Estado" => $estado
             ]);
 
@@ -67,25 +53,21 @@ class gradoInstruccionController extends gradoInstruccionModel {
     public function update_grado_controller() {
         try {
             $id     = self::clean_string($_POST['id_grado_up'] ?? '');
-            $codigo = self::clean_string($_POST['codigo_grado_up'] ?? '');
             $nombre = self::clean_string($_POST['nombre_grado_up'] ?? '');
-            $orden  = (int)($_POST['nivel_orden_up'] ?? 1);
             $estado = self::clean_string($_POST['estado_up'] ?? 'Activo');
 
-            if ($id === "" || $codigo === "" || $nombre === "") {
+            if ($id === "" || $nombre === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "Complete todos los campos obligatorios.",
+                    "Texto"  => "Indique el nombre del grado de instrucción.",
                     "Tipo"   => "warning"
                 ]);
             }
 
             $this->update_grado_model([
                 "ID"     => (int)$id,
-                "Codigo" => $codigo,
                 "Nombre" => $nombre,
-                "Orden"  => $orden,
                 "Estado" => $estado
             ]);
 
@@ -142,16 +124,13 @@ class gradoInstruccionController extends gradoInstruccionModel {
                     $idGrd  = (int)$rows['id_grado'];
                     $codGrd = htmlspecialchars($rows['codigo_grado'] ?? '', ENT_QUOTES, 'UTF-8');
                     $nomGrd = htmlspecialchars($rows['nombre_grado'] ?? '', ENT_QUOTES, 'UTF-8');
-                    $ordGrd = (int)($rows['nivel_orden'] ?? 1);
                     $estGrd = htmlspecialchars($rows['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                     $appUrl = defined('APP_URL') ? APP_URL : '';
 
                     $tabla .= '
                     <tr>
-                        <td class="font-weight-bold text-dark">' . $idGrd . '</td>
                         <td><span class="badge badge-light border text-dark font-weight-bold">' . $codGrd . '</span></td>
                         <td class="font-weight-bold text-dark">' . $nomGrd . '</td>
-                        <td class="text-center">' . $ordGrd . '</td>
                         <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $estGrd . '</span></td>
                         <td class="text-center">
                             <div class="acciones-grupo">
@@ -159,7 +138,6 @@ class gradoInstruccionController extends gradoInstruccionModel {
                                         data-id="' . $idGrd . '"
                                         data-codigo="' . $codGrd . '"
                                         data-nombre="' . $nomGrd . '"
-                                        data-orden="' . $ordGrd . '"
                                         data-estado="' . $estGrd . '"
                                         data-toggle="modal" data-target="#ModalConsultaGrado"
                                         onclick="cargarDatosConsultaGrado(this)" title="Visualizar">
@@ -169,7 +147,6 @@ class gradoInstruccionController extends gradoInstruccionModel {
                                         data-id="' . $idGrd . '"
                                         data-codigo="' . $codGrd . '"
                                         data-nombre="' . $nomGrd . '"
-                                        data-orden="' . $ordGrd . '"
                                         data-estado="' . $estGrd . '"
                                         data-toggle="modal" data-target="#ModalModificarGrado"
                                         onclick="cargarDatosUpdateGrado(this)" title="Modificar">
@@ -188,10 +165,10 @@ class gradoInstruccionController extends gradoInstruccionModel {
                     </tr>';
                 }
             } else {
-                $tabla .= '<tr><td colspan="6" class="text-center text-muted py-4">No hay grados de instrucción registrados</td></tr>';
+                $tabla .= '<tr><td colspan="4" class="text-center text-muted py-4">No hay grados de instrucción registrados</td></tr>';
             }
         } catch (Throwable $e) {
-            $tabla .= '<tr><td colspan="6" class="text-center text-danger py-4">Error al cargar grados: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
+            $tabla .= '<tr><td colspan="4" class="text-center text-danger py-4">Error al cargar grados: ' . htmlspecialchars($e->getMessage()) . '</td></tr>';
         }
         return $tabla;
     }

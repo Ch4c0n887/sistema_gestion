@@ -19,7 +19,7 @@
   if (class_exists('puenteSqlHelper')) {
       $ins_hg = new puenteSqlHelper();
       try {
-          $lista_grados_bd = $ins_hg->consultar("SELECT * FROM grado_instruccion ORDER BY nivel_orden ASC, id_grado ASC")->fetchAll(PDO::FETCH_ASSOC);
+          $lista_grados_bd = $ins_hg->consultar("SELECT * FROM grado_instruccion ORDER BY id_grado ASC")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
   }
 ?>
@@ -72,17 +72,9 @@
               </div>
               <div class="card-body">
                 <div class="row">
-                  <div class="col-md-3 form-group mb-md-0">
-                    <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-                    <input class="form-control dash-input" name="codigo_grado" id="grd-codigo" type="text" required placeholder="Ej: GRD-TSU">
-                  </div>
-                  <div class="col-md-5 form-group mb-md-0">
+                  <div class="col-md-10 form-group mb-md-0">
                     <label class="font-weight-bold text-dark">Nombre del Grado <span class="text-gold">*</span></label>
                     <input class="form-control dash-input" name="nombre_grado" id="grd-nombre" type="text" required placeholder="Ej: Técnico Superior Universitario">
-                  </div>
-                  <div class="col-md-2 form-group mb-md-0">
-                    <label class="font-weight-bold text-dark">Nivel / Orden</label>
-                    <input class="form-control dash-input" name="nivel_orden" id="grd-orden" type="number" min="1" value="1">
                   </div>
                   <div class="col-md-2 form-group mb-0">
                     <label class="font-weight-bold text-dark">Estado Inicial</label>
@@ -126,10 +118,8 @@
                 <table class="table table-hover table-bordered table-categorizada dash-table w-100" id="tabla-grados">
                   <thead>
                     <tr>
-                      <th class="font-weight-bold">ID</th>
                       <th class="font-weight-bold">Código</th>
                       <th class="font-weight-bold">Nombre del Grado</th>
-                      <th class="font-weight-bold text-center">Orden</th>
                       <th class="font-weight-bold text-center">Estado</th>
                       <th class="font-weight-bold text-center">Acciones</th>
                     </tr>
@@ -145,15 +135,12 @@
                         $idGrd     = (int)$rows['id_grado'];
                         $codGrd    = htmlspecialchars($rows['codigo_grado'] ?? '', ENT_QUOTES, 'UTF-8');
                         $nomGrd    = htmlspecialchars($rows['nombre_grado'] ?? '', ENT_QUOTES, 'UTF-8');
-                        $ordGrd    = (int)($rows['nivel_orden'] ?? 1);
                         $estGrd    = htmlspecialchars($rows['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
                         $appUrl    = defined('APP_URL') ? APP_URL : '';
                       ?>
                         <tr>
-                          <td class="font-weight-bold text-dark"><?php echo $idGrd; ?></td>
                           <td><span class="badge badge-light border text-dark font-weight-bold"><?php echo $codGrd; ?></span></td>
                           <td class="font-weight-bold text-dark"><?php echo $nomGrd; ?></td>
-                          <td class="text-center"><?php echo $ordGrd; ?></td>
                           <td class="text-center"><span class="badge <?php echo $badge; ?> text-white px-2 py-1"><?php echo $estGrd; ?></span></td>
                           <td class="text-center">
                             <div class="acciones-grupo">
@@ -161,7 +148,6 @@
                                       data-id="<?php echo $idGrd; ?>"
                                       data-codigo="<?php echo $codGrd; ?>"
                                       data-nombre="<?php echo $nomGrd; ?>"
-                                      data-orden="<?php echo $ordGrd; ?>"
                                       data-estado="<?php echo $estGrd; ?>"
                                       data-toggle="modal" data-target="#ModalConsultaGrado"
                                       onclick="cargarDatosConsultaGrado(this)" title="Visualizar">
@@ -171,7 +157,6 @@
                                       data-id="<?php echo $idGrd; ?>"
                                       data-codigo="<?php echo $codGrd; ?>"
                                       data-nombre="<?php echo $nomGrd; ?>"
-                                      data-orden="<?php echo $ordGrd; ?>"
                                       data-estado="<?php echo $estGrd; ?>"
                                       data-toggle="modal" data-target="#ModalModificarGrado"
                                       onclick="cargarDatosUpdateGrado(this)" title="Modificar">
@@ -190,7 +175,7 @@
                         </tr>
                       <?php endforeach; ?>
                     <?php else: ?>
-                      <tr><td colspan="6" class="text-center text-muted py-4">No hay grados de instrucción registrados</td></tr>
+                      <tr><td colspan="4" class="text-center text-muted py-4">No hay grados de instrucción registrados</td></tr>
                     <?php endif; ?>
                   </tbody>
                 </table>
@@ -219,18 +204,14 @@
           <input type="hidden" name="id_grado_up" id="up-id_grado">
           <div class="row">
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold text-dark">Código <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="codigo_grado_up" id="up-codigo_grado" type="text" required>
+              <label class="font-weight-bold text-dark">Código</label>
+              <input class="form-control dash-input" id="up-codigo_grado" type="text" readonly>
             </div>
             <div class="col-md-8 form-group">
               <label class="font-weight-bold text-dark">Nombre del Grado <span class="text-gold">*</span></label>
               <input class="form-control dash-input" name="nombre_grado_up" id="up-nombre_grado" type="text" required>
             </div>
-            <div class="col-md-6 form-group mb-md-0">
-              <label class="font-weight-bold text-dark">Nivel / Orden</label>
-              <input class="form-control dash-input" name="nivel_orden_up" id="up-nivel_orden" type="number" min="1">
-            </div>
-            <div class="col-md-6 form-group mb-0">
+            <div class="col-md-12 form-group mb-0">
               <label class="font-weight-bold text-dark">Estado</label>
               <select class="form-control dash-input" name="estado_up" id="up-estado_grado">
                 <option value="Activo">Activo</option>
@@ -264,9 +245,6 @@
         <div class="row mb-3">
           <div class="col-md-12"><strong>Grado de Instrucción:</strong> <br><span id="cg-nombre" class="text-muted"></span></div>
         </div>
-        <div class="row mb-0">
-          <div class="col-md-12"><strong>Nivel de Orden:</strong> <br><span id="cg-orden" class="text-muted"></span></div>
-        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cerrar</button>
@@ -280,14 +258,12 @@ function cargarDatosUpdateGrado(boton) {
     document.getElementById('up-id_grado').value     = boton.getAttribute('data-id') || '';
     document.getElementById('up-codigo_grado').value = boton.getAttribute('data-codigo') || '';
     document.getElementById('up-nombre_grado').value = boton.getAttribute('data-nombre') || '';
-    document.getElementById('up-nivel_orden').value  = boton.getAttribute('data-orden') || 1;
     document.getElementById('up-estado_grado').value = boton.getAttribute('data-estado') || 'Activo';
 }
 
 function cargarDatosConsultaGrado(boton) {
     document.getElementById('cg-codigo').textContent = boton.getAttribute('data-codigo') || 'N/A';
     document.getElementById('cg-nombre').textContent = boton.getAttribute('data-nombre') || 'N/A';
-    document.getElementById('cg-orden').textContent  = boton.getAttribute('data-orden') || '1';
     document.getElementById('cg-estado').textContent = boton.getAttribute('data-estado') || 'N/A';
 }
 

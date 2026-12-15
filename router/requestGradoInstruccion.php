@@ -36,26 +36,24 @@ if (
                 try {
                     $pdo = self::conectar();
                     if (isset($_POST['guardarGrado'])) {
-                        $codigo = self::clean_string($_POST['codigo_grado'] ?? '');
                         $nombre = self::clean_string($_POST['nombre_grado'] ?? '');
-                        $orden  = (int)($_POST['nivel_orden'] ?? 1);
                         $estado = self::clean_string($_POST['estado'] ?? 'Activo');
 
                         if ($codigo === "" || $nombre === "") {
                             return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete todos los campos obligatorios.", "Tipo" => "warning"]);
                         }
-                        $stmt = $pdo->prepare("INSERT INTO grado_instruccion (codigo_grado, nombre_grado, nivel_orden, estado) VALUES (?, ?, ?, ?)");
-                        $stmt->execute([$codigo, $nombre, $orden, $estado]);
+                        $codigo = 'TMP-' . bin2hex(random_bytes(8));
+                        $stmt = $pdo->prepare("INSERT INTO grado_instruccion (codigo_grado, nombre_grado, estado) VALUES (?, ?, ?)");
+                        $stmt->execute([$codigo, $nombre, $estado]);
+                        self::guardar_codigo_autoincremental($pdo, "grado_instruccion", "codigo_grado", "id_grado", $pdo->lastInsertId());
                         return json_encode(["Alerta" => "recargar", "Titulo" => "Grado registrado", "Texto" => "El Grado de Instrucción se registró correctamente.", "Tipo" => "success"]);
                     } elseif (isset($_POST['actualizarGrado'])) {
                         $id     = (int)($_POST['id_grado_up'] ?? 0);
-                        $codigo = self::clean_string($_POST['codigo_grado_up'] ?? '');
                         $nombre = self::clean_string($_POST['nombre_grado_up'] ?? '');
-                        $orden  = (int)($_POST['nivel_orden_up'] ?? 1);
                         $estado = self::clean_string($_POST['estado_up'] ?? 'Activo');
 
-                        $stmt = $pdo->prepare("UPDATE grado_instruccion SET codigo_grado = ?, nombre_grado = ?, nivel_orden = ?, estado = ? WHERE id_grado = ?");
-                        $stmt->execute([$codigo, $nombre, $orden, $estado, $id]);
+                        $stmt = $pdo->prepare("UPDATE grado_instruccion SET nombre_grado = ?, estado = ? WHERE id_grado = ?");
+                        $stmt->execute([$nombre, $estado, $id]);
                         return json_encode(["Alerta" => "recargar", "Titulo" => "Actualizado", "Texto" => "Grado de Instrucción actualizado exitosamente.", "Tipo" => "success"]);
                     } elseif (isset($_POST['cambiarEstadoGrado'])) {
                         $id     = (int)($_POST['id_grado_status'] ?? 0);
