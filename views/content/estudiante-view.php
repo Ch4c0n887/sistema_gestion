@@ -186,11 +186,11 @@
                   </div>
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">Peso (kg)</label>
-                    <input class="form-control dash-input" name="peso" id="e-peso" type="number" min="0.01" max="500" step="0.01" inputmode="decimal" placeholder="Ej: 69">
+                    <input class="form-control dash-input" name="peso" id="e-peso" type="text" inputmode="decimal" maxlength="6" pattern="[0-9]+([.,][0-9]{1,2})?" data-decimal-field="1" title="Ingrese un peso válido (ej: 69 o 69.50)" placeholder="Ej: 69.50">
                   </div>
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">Estatura (m)</label>
-                    <input class="form-control dash-input" name="talla" id="e-talla" type="number" min="0.01" max="3" step="0.01" inputmode="decimal" placeholder="Ej: 1.65">
+                    <input class="form-control dash-input" name="talla" id="e-talla" type="text" inputmode="decimal" maxlength="4" pattern="[0-9]+([.,][0-9]{1,2})?" data-decimal-field="1" title="Ingrese la estatura en metros con decimal (ej: 1.65 o 1,65)" placeholder="Ej: 1.65">
                   </div>
                   <div class="col-md-4 form-group mb-md-0">
                     <label class="font-weight-bold text-dark">Talla de Camisa</label>
@@ -439,11 +439,11 @@
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Peso (kg)</label>
-              <input class="form-control dash-input" name="peso_up" id="up-peso" type="number" min="0.01" max="500" step="0.01" inputmode="decimal">
+              <input class="form-control dash-input" name="peso_up" id="up-peso" type="text" inputmode="decimal" maxlength="6" pattern="[0-9]+([.,][0-9]{1,2})?" data-decimal-field="1" title="Ingrese un peso válido (ej: 69 o 69.50)" placeholder="Ej: 69.50">
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Estatura (m)</label>
-              <input class="form-control dash-input" name="talla_up" id="up-talla" type="number" min="0.01" max="3" step="0.01" inputmode="decimal">
+              <input class="form-control dash-input" name="talla_up" id="up-talla" type="text" inputmode="decimal" maxlength="4" pattern="[0-9]+([.,][0-9]{1,2})?" data-decimal-field="1" title="Ingrese la estatura en metros con decimal (ej: 1.65 o 1,65)" placeholder="Ej: 1.65">
             </div>
             <div class="col-md-4 form-group mb-md-0">
               <label class="font-weight-bold text-dark">Talla de Camisa</label>
@@ -969,4 +969,66 @@ document.addEventListener('DOMContentLoaded', function() {
     if (selEstudia) selEstudia.addEventListener('change', actualizarBloqueoTrabajoEstudio);
     actualizarBloqueoTrabajoEstudio();
 });
+
+/* decimal-estatura-guard */
+(function () {
+    function sanitizarDecimal(valor) {
+        let limpio = String(valor || '').replace(',', '.').replace(/[^0-9.]/g, '');
+        const partes = limpio.split('.');
+        if (partes.length > 2) {
+            limpio = partes[0] + '.' + partes.slice(1).join('');
+        }
+        const p = limpio.split('.');
+        if (p.length === 2 && p[1].length > 2) {
+            limpio = p[0] + '.' + p[1].slice(0, 2);
+        }
+        return limpio;
+    }
+
+    ['keydown', 'keypress'].forEach(function (tipo) {
+        window.addEventListener(tipo, function (e) {
+            const el = e.target;
+            if (!el || !el.matches || !el.matches('[data-decimal-field="1"]')) return;
+            e.stopPropagation();
+        }, true);
+    });
+
+    window.addEventListener('input', function (e) {
+        const el = e.target;
+        if (!el || !el.matches || !el.matches('[data-decimal-field="1"]')) return;
+        e.stopPropagation();
+        const pos = el.selectionStart;
+        const antes = el.value;
+        const limpio = sanitizarDecimal(antes);
+        if (antes !== limpio) {
+            el.value = limpio;
+            if (typeof pos === 'number') {
+                const nuevaPos = Math.max(0, pos - (antes.length - limpio.length));
+                try { el.setSelectionRange(nuevaPos, nuevaPos); } catch (err) {}
+            }
+        }
+    }, true);
+
+    window.addEventListener('blur', function (e) {
+        const el = e.target;
+        if (!el || !el.matches || !el.matches('[data-decimal-field="1"]')) return;
+        const limpio = sanitizarDecimal(el.value);
+        if (limpio !== '' && !isNaN(Number(limpio))) {
+            el.value = Number(limpio).toFixed(2);
+        }
+    }, true);
+
+    window.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || !form.querySelectorAll) return;
+        form.querySelectorAll('[data-decimal-field="1"]').forEach(function (el) {
+            const limpio = sanitizarDecimal(el.value);
+            if (limpio !== '' && !isNaN(Number(limpio))) {
+                el.value = Number(limpio).toFixed(2);
+            } else {
+                el.value = limpio;
+            }
+        });
+    }, true);
+})();
 </script>

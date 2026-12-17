@@ -19,12 +19,15 @@ class estudianteController extends estudianteModel {
         return (int)$hoy->diff($nacimiento)->y;
     }
 
-    private function decimal_opcional($valor) {
-        $valor = trim(str_replace(',', '.', (string)$valor));
-        if ($valor === '') {
+        private function decimal_opcional($valor) {
+        $valor = preg_replace('/\s+/', '', str_replace(',', '.', (string)$valor));
+        if ($valor === '' || $valor === null) {
             return null;
         }
-        return is_numeric($valor) ? number_format((float)$valor, 2, '.', '') : false;
+        if (!preg_match('/^\d+(\.\d{1,2})?$/', $valor)) {
+            return false;
+        }
+        return number_format((float)$valor, 2, '.', '');
     }
 
     private function datos_tallas($sufijo = '') {
