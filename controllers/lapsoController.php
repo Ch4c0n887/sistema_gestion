@@ -20,6 +20,39 @@ class lapsoController extends lapsoModel {
         return null;
     }
 
+    private function validar_fechas_lapso($inicio, $fin) {
+        if ($inicio === "" && $fin === "") {
+            return ["ok" => true, "inicio" => null, "fin" => null];
+        }
+        if ($inicio === "" || $fin === "") {
+            return [
+                "ok"      => false,
+                "titulo"  => "Fechas incompletas",
+                "mensaje" => "Indique tanto la fecha de inicio como la fecha de fin, o deje ambas vacías si todavía no desea configurarlas."
+            ];
+        }
+
+        $dtIni = DateTime::createFromFormat('!Y-m-d', $inicio);
+        $dtFin = DateTime::createFromFormat('!Y-m-d', $fin);
+        if (!$dtIni || $dtIni->format('Y-m-d') !== $inicio || !$dtFin || $dtFin->format('Y-m-d') !== $fin) {
+            return [
+                "ok"      => false,
+                "titulo"  => "Formato de fecha inválido",
+                "mensaje" => "Verifique que las fechas ingresadas sean válidas."
+            ];
+        }
+
+        if ($fin < $inicio) {
+            return [
+                "ok"      => false,
+                "titulo"  => "Fechas inválidas",
+                "mensaje" => "La fecha de fin debe ser igual o posterior a la fecha de inicio."
+            ];
+        }
+
+        return ["ok" => true, "inicio" => $inicio, "fin" => $fin];
+    }
+
     public function add_lapso_controller() {
         try {
             if (($errorPwd = $this->verificar_password_o_error()) !== null) {
@@ -32,21 +65,22 @@ class lapsoController extends lapsoModel {
             $fin    = trim(self::clean_string($_POST['fecha_fin'] ?? ''));
             $estado = trim(self::clean_string($_POST['estado'] ?? 'Activo'));
 
-            if ($desc === "" || $inicio === "" || $fin === "") {
+            if ($desc === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "Complete la descripción, fecha de inicio y fecha de fin.",
+                    "Texto"  => "Complete la descripción del lapso académico.",
                     "Tipo"   => "warning"
                 ], JSON_UNESCAPED_UNICODE);
             }
 
-            if ($fin < $inicio) {
+            $valFechas = $this->validar_fechas_lapso($inicio, $fin);
+            if (!$valFechas['ok']) {
                 return json_encode([
                     "Alerta" => "simple",
-                    "Titulo" => "Fechas inválidas",
-                    "Texto"  => "La fecha de fin debe ser posterior a la fecha de inicio.",
-                    "Tipo"   => "error"
+                    "Titulo" => $valFechas['titulo'],
+                    "Texto"  => $valFechas['mensaje'],
+                    "Tipo"   => "warning"
                 ], JSON_UNESCAPED_UNICODE);
             }
 
@@ -55,23 +89,41 @@ class lapsoController extends lapsoModel {
             }
 
             $idNuevo = self::add_lapso_model([
-                "Codigo"      => $codigo,
-                "Descripcion" => $desc,
-                "Inicio"      => $inicio,
-                "Fin"         => $fin,
-                "Estado"      => $estado
+                "Codigo"            => $codigo,
+                "Descripcion"       => $desc,
+                "Inicio"            => $valFechas['inicio'],
+                "Fin"               => $valFechas['fin'],
+                "Estado"            => $estado,
+                "DesactivadoManual" => 0
             ]);
+
+            $rangoTxt = ($valFechas['inicio'] && $valFechas['fin'])
+                ? ("del " . $valFechas['inicio'] . " al " . $valFechas['fin'])
+                : "sin fechas configuradas";
 
             self::registrar_movimiento_model(
                 'Lapsos',
                 'Registrar',
-                "Se creó el lapso '$desc' (#$idNuevo, del $inicio al $fin, estado: $estado).",
+                "Se creó el lapso '$desc' (#$idNuevo, $rangoTxt, estado inicial: $estado).",
                 (string)$idNuevo
             );
 
+            $sync = self::sincronizar_lapsos_por_fecha_model(true);
+
             $texto = ($estado === 'Activo')
-                ? "El lapso académico se creó como Activo y el lapso anterior fue desactivado automáticamente."
+                ? "El lapso académico se creó como Activo y el lapso anterior fue desactivado."
                 : "El lapso académico se creó correctamente.";
+
+            if ($valFechas['inicio'] === null) {
+                $texto .= " Al no tener fechas configuradas, no participará en la activación automática.";
+            } elseif (!empty($sync['desactivados'])) {
+                $texto = "El lapso se registró, pero su fecha límite ya venció y se desactivó automáticamente.";
+                if (!empty($sync['activado'])) {
+                    $texto .= " Se activó automáticamente: " . $sync['activado']['descripcion_lapso'] . ".";
+                }
+            } elseif (!empty($sync['activado']) && (int)$sync['activado']['codigo_lapso'] === $idNuevo) {
+                $texto = "El lapso se creó con fechas vigentes hoy y se activó automáticamente.";
+            }
 
             return json_encode([
                 "Alerta" => "recargar",
@@ -102,21 +154,22 @@ class lapsoController extends lapsoModel {
             $fin    = trim(self::clean_string($_POST['fecha_fin_up'] ?? ''));
             $estado = trim(self::clean_string($_POST['estado_up'] ?? 'Activo'));
 
-            if ($id <= 0 || $desc === "" || $inicio === "" || $fin === "") {
+            if ($id <= 0 || $desc === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Campos vacíos",
-                    "Texto"  => "No puede dejar campos vacíos al modificar el lapso.",
+                    "Texto"  => "La descripción del lapso es obligatoria.",
                     "Tipo"   => "warning"
                 ], JSON_UNESCAPED_UNICODE);
             }
 
-            if ($fin < $inicio) {
+            $valFechas = $this->validar_fechas_lapso($inicio, $fin);
+            if (!$valFechas['ok']) {
                 return json_encode([
                     "Alerta" => "simple",
-                    "Titulo" => "Fechas inválidas",
-                    "Texto"  => "La fecha de fin debe ser posterior a la fecha de inicio.",
-                    "Tipo"   => "error"
+                    "Titulo" => $valFechas['titulo'],
+                    "Texto"  => $valFechas['mensaje'],
+                    "Tipo"   => "warning"
                 ], JSON_UNESCAPED_UNICODE);
             }
 
@@ -134,28 +187,60 @@ class lapsoController extends lapsoModel {
                 ], JSON_UNESCAPED_UNICODE);
             }
 
+            $estadoPrevio = $lapsoAnterior['estado'] ?? 'Activo';
+            $desactManual = 0;
+            if ($estado === 'Inactivo') {
+                if ($estadoPrevio === 'Activo') {
+                    $desactManual = 1;
+                } else {
+                    $fechasCambiaron = (($lapsoAnterior['fecha_inicio'] ?? null) !== $valFechas['inicio'])
+                        || (($lapsoAnterior['fecha_fin'] ?? null) !== $valFechas['fin']);
+                    $desactManual = ($fechasCambiaron && $valFechas['inicio'] !== null)
+                        ? 0
+                        : (int)($lapsoAnterior['desactivado_manual'] ?? 0);
+                }
+            }
+
             self::update_lapso_model([
-                "ID"          => $id,
-                "Codigo"      => $codigo,
-                "Descripcion" => $desc,
-                "Inicio"      => $inicio,
-                "Fin"         => $fin,
-                "Estado"      => $estado
+                "ID"                => $id,
+                "Codigo"            => $codigo,
+                "Descripcion"       => $desc,
+                "Inicio"            => $valFechas['inicio'],
+                "Fin"               => $valFechas['fin'],
+                "Estado"            => $estado,
+                "DesactivadoManual" => $desactManual
             ]);
+
+            $rangoTxt = ($valFechas['inicio'] && $valFechas['fin'])
+                ? ("del " . $valFechas['inicio'] . " al " . $valFechas['fin'])
+                : "sin fechas configuradas";
 
             self::registrar_movimiento_model(
                 'Lapsos',
                 'Modificar',
-                "Se modificó el lapso #$id (antes: '" . $lapsoAnterior['descripcion_lapso'] . "' / " . $lapsoAnterior['estado'] . "; ahora: '$desc' del $inicio al $fin / $estado).",
+                "Se modificó el lapso #$id (antes: '" . $lapsoAnterior['descripcion_lapso'] . "' / " . $lapsoAnterior['estado'] . "; ahora: '$desc', $rangoTxt, estado: $estado).",
                 (string)$id
             );
+
+            $sync = self::sincronizar_lapsos_por_fecha_model(true);
+
+            $msg = ($estado === 'Activo')
+                ? "Este lapso quedó Activo y los demás fueron desactivados."
+                : "Datos del lapso actualizados exitosamente.";
+
+            if (!empty($sync['desactivados'])) {
+                $msg = "El lapso se actualizó, pero su fecha límite ya venció y se desactivó automáticamente.";
+                if (!empty($sync['activado'])) {
+                    $msg .= " Se activó automáticamente el lapso: " . $sync['activado']['descripcion_lapso'] . ".";
+                }
+            } elseif (!empty($sync['activado'])) {
+                $msg .= " Se activó automáticamente el lapso vigente: " . $sync['activado']['descripcion_lapso'] . ".";
+            }
 
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Lapso actualizado",
-                "Texto"  => ($estado === 'Activo')
-                    ? "Este lapso quedó Activo y los demás fueron desactivados."
-                    : "Datos del lapso actualizados exitosamente.",
+                "Texto"  => $msg,
                 "Tipo"   => "success"
             ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
@@ -187,6 +272,15 @@ class lapsoController extends lapsoModel {
 
             $actual = $lapso['estado'] ?? 'Activo';
             $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
+
+            if ($nuevo === 'Activo' && !empty($lapso['fecha_fin']) && $lapso['fecha_fin'] < date('Y-m-d')) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Lapso vencido",
+                    "Texto"  => "No se puede habilitar este lapso porque su fecha límite (" . $lapso['fecha_fin'] . ") ya pasó. Modifica primero sus fechas.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
+            }
 
             self::change_status_lapso_model($id, $nuevo);
 
@@ -222,6 +316,8 @@ class lapsoController extends lapsoModel {
             if (($errorPwd = $this->verificar_password_o_error()) !== null) {
                 return $errorPwd;
             }
+
+            self::sincronizar_lapsos_por_fecha_model(true);
 
             $origen  = (int)($_POST['lapso_origen'] ?? 0);
             $destino = (int)($_POST['lapso_destino'] ?? 0);
@@ -288,6 +384,8 @@ class lapsoController extends lapsoModel {
             if (($errorPwd = $this->verificar_password_o_error()) !== null) {
                 return $errorPwd;
             }
+
+            self::sincronizar_lapsos_por_fecha_model(true);
 
             $cedula       = self::clean_string($_POST['cedula_arch'] ?? '');
             $codPlanilla  = (int)($_POST['cod_planilla_arch'] ?? 0);

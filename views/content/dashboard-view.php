@@ -1,4 +1,5 @@
 <?php
+  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) { require_once __DIR__ . '/../../models/lapsoModel.php'; lapsoModel::sincronizar_lapsos_por_fecha_model(); }
   // Clase puente que hereda de mainModel para acceder legalmente a ejecutar_consulta_simple()
   if (file_exists("./models/mainModel.php")) {
       require_once "./models/mainModel.php";

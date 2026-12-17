@@ -1,4 +1,5 @@
 <?php
+  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) { require_once __DIR__ . '/../../models/lapsoModel.php'; lapsoModel::sincronizar_lapsos_por_fecha_model(); }
   if (!class_exists('mainModel')) {
       require_once "./models/mainModel.php";
   }

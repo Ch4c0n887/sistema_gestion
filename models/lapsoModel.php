@@ -9,6 +9,50 @@ if (!class_exists('mainModel')) {
 
 class lapsoModel extends mainModel {
 
+    private static $lapsosSincronizados = false;
+    private static $ultimoResultadoSync = [
+        'desactivados' => [],
+        'activado'     => null
+    ];
+
+    public static function asegurar_estructura_lapso($conexion = null) {
+        try {
+            $pdo = $conexion ?: self::conectar();
+
+            $stCol = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = DATABASE()
+                  AND table_name = 'lapso'
+                  AND column_name = 'desactivado_manual'
+            ");
+            $stCol->execute();
+            if ((int)$stCol->fetchColumn() === 0) {
+                $pdo->exec("ALTER TABLE lapso ADD COLUMN desactivado_manual TINYINT(1) NOT NULL DEFAULT 0 AFTER estado");
+            }
+
+            $stNull = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = DATABASE()
+                  AND table_name = 'lapso'
+                  AND column_name IN ('fecha_inicio', 'fecha_fin', 'fecha_lapso')
+                  AND is_nullable = 'NO'
+            ");
+            $stNull->execute();
+            if ((int)$stNull->fetchColumn() > 0) {
+                $pdo->exec("
+                    ALTER TABLE lapso
+                        MODIFY COLUMN fecha_inicio DATE DEFAULT NULL,
+                        MODIFY COLUMN fecha_fin DATE DEFAULT NULL,
+                        MODIFY COLUMN fecha_lapso DATE DEFAULT NULL
+                ");
+            }
+        } catch (Throwable $e) {
+            error_log('No se pudo asegurar estructura de lapso: ' . $e->getMessage());
+        }
+    }
+
     public static function asegurar_estructura_archivados($conexion = null) {
         try {
             $pdo = $conexion ?: self::conectar();
@@ -39,7 +83,119 @@ class lapsoModel extends mainModel {
         }
     }
 
+    /**
+     * Sincroniza la vigencia de los lapsos según la fecha actual:
+     * 1) Si un lapso activo superó su fecha_fin, se desactiva automáticamente.
+     * 2) Si no queda ningún lapso activo, activa el siguiente lapso SOLO si tiene
+     *    fecha_inicio y fecha_fin configuradas, está vigente hoy y no fue desactivado manualmente.
+     */
+    public static function sincronizar_lapsos_por_fecha_model($forzar = false) {
+        if (self::$lapsosSincronizados && !$forzar) {
+            return self::$ultimoResultadoSync;
+        }
+        self::$lapsosSincronizados = true;
+
+        $resultado = [
+            'desactivados' => [],
+            'activado'     => null
+        ];
+
+        try {
+            $pdo = self::conectar();
+            self::asegurar_estructura_lapso($pdo);
+            $hoy = date('Y-m-d');
+
+            // 1. Buscar y desactivar lapsos activos vencidos (fecha_fin < hoy)
+            $stmtVencidos = $pdo->prepare("
+                SELECT codigo_lapso, descripcion_lapso, fecha_fin
+                FROM lapso
+                WHERE estado = 'Activo'
+                  AND fecha_fin IS NOT NULL
+                  AND YEAR(fecha_fin) > 0
+                  AND fecha_fin < :Hoy
+            ");
+            $stmtVencidos->execute([':Hoy' => $hoy]);
+            $vencidos = $stmtVencidos->fetchAll(PDO::FETCH_ASSOC);
+
+            if (!empty($vencidos)) {
+                $stmtDesactivar = $pdo->prepare("
+                    UPDATE lapso
+                    SET estado = 'Inactivo'
+                    WHERE codigo_lapso = :ID
+                ");
+                foreach ($vencidos as $v) {
+                    $stmtDesactivar->execute([':ID' => (int)$v['codigo_lapso']]);
+                    $resultado['desactivados'][] = $v;
+                    self::registrar_movimiento_model(
+                        'Lapsos',
+                        'Desactivación automática',
+                        "El lapso '" . ($v['descripcion_lapso'] ?? '') . "' (#" . (int)$v['codigo_lapso'] . ") superó su fecha límite (" . ($v['fecha_fin'] ?? '') . ") y se desactivó automáticamente.",
+                        (string)$v['codigo_lapso'],
+                        [
+                            'usuario_id'       => null,
+                            'usuario_username' => 'Sistema',
+                            'usuario_nombre'   => 'Control automático de lapsos'
+                        ]
+                    );
+                }
+            }
+
+            // 2. Si no hay ningún lapso activo, activar uno programado SOLO si tiene fechas configuradas y vigentes hoy
+            $activosActuales = (int)$pdo->query("SELECT COUNT(*) FROM lapso WHERE estado = 'Activo'")->fetchColumn();
+            if ($activosActuales === 0) {
+                $stmtSiguiente = $pdo->prepare("
+                    SELECT codigo_lapso, descripcion_lapso, fecha_inicio, fecha_fin
+                    FROM lapso
+                    WHERE estado = 'Inactivo'
+                      AND COALESCE(desactivado_manual, 0) = 0
+                      AND fecha_inicio IS NOT NULL
+                      AND fecha_fin IS NOT NULL
+                      AND YEAR(fecha_inicio) > 0
+                      AND YEAR(fecha_fin) > 0
+                      AND fecha_inicio <= :HoyInicio
+                      AND fecha_fin >= :HoyFin
+                    ORDER BY fecha_inicio ASC, codigo_lapso ASC
+                    LIMIT 1
+                ");
+                $stmtSiguiente->execute([
+                    ':HoyInicio' => $hoy,
+                    ':HoyFin'    => $hoy
+                ]);
+                $siguiente = $stmtSiguiente->fetch(PDO::FETCH_ASSOC);
+
+                if ($siguiente) {
+                    $stmtActivar = $pdo->prepare("
+                        UPDATE lapso
+                        SET estado = 'Activo',
+                            desactivado_manual = 0
+                        WHERE codigo_lapso = :ID
+                    ");
+                    $stmtActivar->execute([':ID' => (int)$siguiente['codigo_lapso']]);
+                    $resultado['activado'] = $siguiente;
+
+                    self::registrar_movimiento_model(
+                        'Lapsos',
+                        'Activación automática',
+                        "Se activó automáticamente el lapso '" . ($siguiente['descripcion_lapso'] ?? '') . "' (#" . (int)$siguiente['codigo_lapso'] . ", vigente del " . ($siguiente['fecha_inicio'] ?? '') . " al " . ($siguiente['fecha_fin'] ?? '') . ").",
+                        (string)$siguiente['codigo_lapso'],
+                        [
+                            'usuario_id'       => null,
+                            'usuario_username' => 'Sistema',
+                            'usuario_nombre'   => 'Control automático de lapsos'
+                        ]
+                    );
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Error al sincronizar lapsos por fecha: ' . $e->getMessage());
+        }
+
+        self::$ultimoResultadoSync = $resultado;
+        return $resultado;
+    }
+
     public static function obtener_lapso_por_id_model($id) {
+        self::asegurar_estructura_lapso();
         $sql = self::conectar()->prepare("SELECT * FROM lapso WHERE codigo_lapso = :ID LIMIT 1");
         $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
         $sql->execute();
@@ -47,12 +203,14 @@ class lapsoModel extends mainModel {
     }
 
     public static function obtener_lapso_activo_actual_model() {
+        self::sincronizar_lapsos_por_fecha_model();
         $sql = self::conectar()->prepare("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC LIMIT 1");
         $sql->execute();
         return $sql->fetch(PDO::FETCH_ASSOC);
     }
 
     public static function listar_lapsos_activos_model() {
+        self::sincronizar_lapsos_por_fecha_model();
         $sql = self::conectar()->prepare("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC");
         $sql->execute();
         return $sql->fetchAll(PDO::FETCH_ASSOC);
@@ -60,20 +218,27 @@ class lapsoModel extends mainModel {
 
     public static function add_lapso_model($datos) {
         $pdo = self::conectar();
+        self::asegurar_estructura_lapso($pdo);
 
         if (($datos['Estado'] ?? 'Activo') === 'Activo') {
             $pdo->exec("UPDATE lapso SET estado = 'Inactivo' WHERE estado = 'Activo'");
         }
 
+        $inicio = !empty($datos['Inicio']) ? $datos['Inicio'] : null;
+        $fin    = !empty($datos['Fin']) ? $datos['Fin'] : null;
+        $desactManual = isset($datos['DesactivadoManual']) ? (int)$datos['DesactivadoManual'] : 0;
+
         $sql = $pdo->prepare("
-            INSERT INTO lapso (codigo, descripcion_lapso, fecha_inicio, fecha_fin, fecha_lapso, estado)
-            VALUES (:Codigo, :Descripcion, :Inicio, :Fin, :Inicio, :Estado)
+            INSERT INTO lapso (codigo, descripcion_lapso, fecha_inicio, fecha_fin, fecha_lapso, estado, desactivado_manual)
+            VALUES (:Codigo, :Descripcion, :Inicio, :Fin, :FechaLapso, :Estado, :DesactManual)
         ");
-        $sql->bindParam(":Codigo", $datos['Codigo']);
-        $sql->bindParam(":Descripcion", $datos['Descripcion']);
-        $sql->bindParam(":Inicio", $datos['Inicio']);
-        $sql->bindParam(":Fin", $datos['Fin']);
-        $sql->bindParam(":Estado", $datos['Estado']);
+        $sql->bindValue(":Codigo", $datos['Codigo'], PDO::PARAM_STR);
+        $sql->bindValue(":Descripcion", $datos['Descripcion'], PDO::PARAM_STR);
+        $sql->bindValue(":Inicio", $inicio, $inicio !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Fin", $fin, $fin !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":FechaLapso", $inicio, $inicio !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
+        $sql->bindValue(":DesactManual", $desactManual, PDO::PARAM_INT);
         $sql->execute();
         $id = (int)$pdo->lastInsertId();
         self::guardar_codigo_autoincremental($pdo, "lapso", "codigo", "codigo_lapso", $id);
@@ -82,60 +247,69 @@ class lapsoModel extends mainModel {
 
     public static function update_lapso_model($datos) {
         $pdo = self::conectar();
+        self::asegurar_estructura_lapso($pdo);
 
         if (($datos['Estado'] ?? 'Activo') === 'Activo') {
             $desactivar = $pdo->prepare("UPDATE lapso SET estado = 'Inactivo' WHERE codigo_lapso != :ID");
-            $desactivar->bindParam(":ID", $datos['ID'], PDO::PARAM_INT);
+            $desactivar->bindValue(":ID", (int)$datos['ID'], PDO::PARAM_INT);
             $desactivar->execute();
         }
+
+        $inicio = !empty($datos['Inicio']) ? $datos['Inicio'] : null;
+        $fin    = !empty($datos['Fin']) ? $datos['Fin'] : null;
+        $desactManual = isset($datos['DesactivadoManual']) ? (int)$datos['DesactivadoManual'] : 0;
 
         $sql = $pdo->prepare("
             UPDATE lapso
             SET descripcion_lapso = :Descripcion,
                 fecha_inicio = :Inicio,
                 fecha_fin = :Fin,
-                fecha_lapso = :Inicio,
-                estado = :Estado
+                fecha_lapso = :FechaLapso,
+                estado = :Estado,
+                desactivado_manual = :DesactManual
             WHERE codigo_lapso = :ID
         ");
-        $sql->bindParam(":Descripcion", $datos['Descripcion']);
-        $sql->bindParam(":Inicio", $datos['Inicio']);
-        $sql->bindParam(":Fin", $datos['Fin']);
-        $sql->bindParam(":Estado", $datos['Estado']);
-        $sql->bindParam(":ID", $datos['ID'], PDO::PARAM_INT);
+        $sql->bindValue(":Descripcion", $datos['Descripcion'], PDO::PARAM_STR);
+        $sql->bindValue(":Inicio", $inicio, $inicio !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Fin", $fin, $fin !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":FechaLapso", $inicio, $inicio !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+        $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
+        $sql->bindValue(":DesactManual", $desactManual, PDO::PARAM_INT);
+        $sql->bindValue(":ID", (int)$datos['ID'], PDO::PARAM_INT);
         $sql->execute();
         return $sql;
     }
 
     public static function change_status_lapso_model($id, $nuevo) {
         $pdo = self::conectar();
+        self::asegurar_estructura_lapso($pdo);
 
         if ($nuevo === 'Activo') {
             $desactivar = $pdo->prepare("UPDATE lapso SET estado = 'Inactivo' WHERE codigo_lapso != :ID");
-            $desactivar->bindParam(":ID", $id, PDO::PARAM_INT);
+            $desactivar->bindValue(":ID", (int)$id, PDO::PARAM_INT);
             $desactivar->execute();
         }
 
-        $sql = $pdo->prepare("UPDATE lapso SET estado = :Estado WHERE codigo_lapso = :ID");
-        $sql->bindParam(":Estado", $nuevo);
-        $sql->bindParam(":ID", $id, PDO::PARAM_INT);
+        $desactManual = ($nuevo === 'Inactivo') ? 1 : 0;
+        $sql = $pdo->prepare("
+            UPDATE lapso
+            SET estado = :Estado,
+                desactivado_manual = :DesactManual
+            WHERE codigo_lapso = :ID
+        ");
+        $sql->bindValue(":Estado", $nuevo, PDO::PARAM_STR);
+        $sql->bindValue(":DesactManual", $desactManual, PDO::PARAM_INT);
+        $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
         $sql->execute();
         return $sql;
     }
 
-    /**
-     * Migración de lapsos:
-     * - Estudiantes ACTIVOS con planilla ACTIVA (no archivados) pasan al lapso destino.
-     * - Estudiantes INACTIVOS (o con planilla inactiva en el lapso de origen) pasan a
-     *   la lista de ARCHIVADOS junto con su registro de estudiante y su planilla.
-     */
     public static function migrar_lapso_planillas_model($origen, $destino) {
         $pdo = self::conectar();
         self::asegurar_estructura_archivados($pdo);
 
         $pdo->beginTransaction();
         try {
-            // 1. Transferir al siguiente lapso solo las planillas activas de estudiantes activos
             $stmtMigrar = $pdo->prepare("
                 UPDATE planilla p
                 INNER JOIN estudiante e ON e.cedula = p.cod_estudiante
@@ -152,7 +326,6 @@ class lapsoModel extends mainModel {
             ]);
             $migrados = $stmtMigrar->rowCount();
 
-            // 2. Identificar estudiantes inactivos (o con planilla inactiva) del lapso de origen
             $stmtInactivos = $pdo->prepare("
                 SELECT DISTINCT p.cod_planilla, e.cedula
                 FROM planilla p
@@ -170,7 +343,6 @@ class lapsoModel extends mainModel {
             if (!empty($inactivosRows)) {
                 $cedulasArchivar = array_values(array_unique(array_column($inactivosRows, 'cedula')));
 
-                // Archivar sus planillas del lapso de origen
                 $stmtArchPl = $pdo->prepare("
                     UPDATE planilla p
                     INNER JOIN estudiante e ON e.cedula = p.cod_estudiante
@@ -188,7 +360,6 @@ class lapsoModel extends mainModel {
                 ]);
                 $archivadosPlanillas = $stmtArchPl->rowCount();
 
-                // Archivar el registro de cada estudiante involucrado
                 $stmtArchEst = $pdo->prepare("
                     UPDATE estudiante
                     SET archivado = 1,
