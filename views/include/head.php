@@ -5,7 +5,7 @@
   <title>Amalia Morandi</title>
 
   <script>
-    document.documentElement.classList.add('app-loading');
+    document.documentElement.classList.add('app-loading'); setTimeout(function(){ document.documentElement.classList.remove('app-loading'); }, 450); /* app-loading-failsafe */
   </script>
   <script src="<?php echo APP_URL; ?>views/assets/js/jquery-3.6.0.min.js"></script>
   <!-- plugins:css -->
@@ -116,6 +116,138 @@
         opacity: 1;
         transform: none;
       }
+    }
+
+    /* Selectores buscables (estilo Select2 adaptado al tema crema/dorado) */
+    .ss-native-hidden {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    .ss-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .ss-control {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 44px;
+      background-color: #FFFFFF;
+      border: 1.5px solid #DFD6BE;
+      border-radius: 9px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      cursor: text;
+    }
+    .ss-wrapper.ss-open .ss-control,
+    .ss-control:focus-within {
+      background-color: #FFFFFF;
+      border-color: #f6c23e;
+      box-shadow: 0 0 0 3px rgba(246, 194, 62, 0.22);
+    }
+    .ss-wrapper.ss-disabled .ss-control {
+      background-color: #EAE2CE;
+      border-color: #D8CEB6;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .ss-input {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      padding: 9px 10px 9px 14px;
+      font-size: 0.9rem;
+      color: #2c3e50;
+      text-overflow: ellipsis;
+    }
+    .ss-input::placeholder {
+      color: #6c757d;
+    }
+    .ss-wrapper.ss-disabled .ss-input {
+      color: #7c7566;
+      cursor: not-allowed;
+    }
+    .ss-toggle {
+      border: 0;
+      background: transparent;
+      color: #2c3e50;
+      padding: 0 12px;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      outline: none !important;
+    }
+    .ss-wrapper.ss-disabled .ss-toggle {
+      color: #7c7566;
+      cursor: not-allowed;
+    }
+    .ss-toggle i {
+      font-size: 1.15rem;
+      transition: transform 0.18s ease;
+    }
+    .ss-wrapper.ss-open .ss-toggle i {
+      transform: rotate(180deg);
+    }
+    .ss-dropdown {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 1080;
+      max-height: 245px;
+      overflow-y: auto;
+      background: #FCF8EE;
+      border: 1.5px solid #f6c23e;
+      border-radius: 9px;
+      box-shadow: 0 8px 22px rgba(44, 62, 80, 0.14);
+      padding: 4px 0;
+    }
+    .ss-wrapper.ss-open .ss-dropdown {
+      display: block;
+    }
+    .ss-option {
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      color: #2c3e50;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+      white-space: normal;
+      line-height: 1.25;
+    }
+    .ss-option:hover,
+    .ss-option.ss-highlighted {
+      background-color: #F7E8BD;
+      color: #1f2d3d;
+    }
+    .ss-option.ss-selected {
+      background-color: #F3DC96;
+      font-weight: 700;
+    }
+    .ss-option.ss-option-disabled {
+      color: #9e9687;
+      cursor: not-allowed;
+      background-color: transparent !important;
+    }
+    .ss-empty {
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #7c7566;
+      text-align: center;
+      font-style: italic;
     }
   </style>
 </head>

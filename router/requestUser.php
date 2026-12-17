@@ -7,25 +7,26 @@
     require_once "../config/session.php";
     app_require_authenticated_session(true);
 
+    $statusOperation = isset($_POST['actualizarEstatusUsuario'])
+        || (isset($_POST['usuario_id']) && isset($_POST['usuario_estatus']) && !isset($_POST['Nombres_reg']));
+    if($statusOperation){
+        app_require_main_admin(true);
+    }
+
     $adminOperation = isset($_POST['guardarUsuario'])
         || isset($_POST['actualizarUsuario'])
-        || isset($_POST['actualizarEstatusUsuario'])
-        || isset($_POST['eliminarUsuario'])
         || isset($_POST['usuario_id']);
     if($adminOperation){
         app_require_administrator(true);
     }
 
     if(
+        isset($_POST['actualizarFotoPerfil']) ||
+        isset($_POST['eliminarFotoPerfil']) ||
         isset($_POST['guardarUsuario']) ||
         isset($_POST['actualizarUsuario']) ||
-        isset($_POST['actualizarPerfil']) ||
-        isset($_POST['actualizarPasswordPerfil']) ||
         isset($_POST['actualizarEstatusUsuario']) ||
-        isset($_POST['eliminarUsuario']) ||
-        isset($_POST['Nombres_reg']) ||
-        isset($_POST['CurrentPassword_reg']) ||
-        isset($_POST['usuario_id'])
+        (isset($_POST['Nombres_reg']) && isset($_POST['Password_reg']))
     ){
         try {
             if(file_exists("../controller/userController.php")){
@@ -36,29 +37,20 @@
 
             $ins_user = new userController();
 
-            /*== 1. Agregar nuevo usuario ==*/
-            if(isset($_POST['guardarUsuario']) || (isset($_POST['Nombres_reg']) && isset($_POST['Password_reg']))){
+            if(isset($_POST['actualizarFotoPerfil'])){
+                $ins_user->update_profile_photo_controller();
+            }
+            elseif(isset($_POST['eliminarFotoPerfil'])){
+                $ins_user->delete_profile_photo_controller();
+            }
+            elseif(isset($_POST['guardarUsuario']) || (isset($_POST['Nombres_reg']) && isset($_POST['Password_reg']))){
                 $ins_user->add_user_controller();
             }
-            /*== 2. Actualizar datos de un usuario ==*/
             elseif(isset($_POST['actualizarUsuario']) || (isset($_POST['usuario_id']) && isset($_POST['Nombres_reg']))){
                 $ins_user->update_user_controller();
             }
-            /*== 3. Actualizar perfil de la sesion actual ==*/
-            elseif(isset($_POST['actualizarPerfil']) || (isset($_POST['Nombres_reg']) && !isset($_POST['usuario_id']) && !isset($_POST['Password_reg']))){
-                $ins_user->update_profile_controller();
-            }
-            /*== 4. Actualizar contraseña del perfil actual ==*/
-            elseif(isset($_POST['actualizarPasswordPerfil']) || isset($_POST['CurrentPassword_reg'])){
-                $ins_user->update_profile_password_controller();
-            }
-            /*== 5. Cambiar estatus de un usuario (Activo / Inactivo) ==*/
-            elseif(isset($_POST['actualizarEstatusUsuario']) || (isset($_POST['usuario_id']) && isset($_POST['usuario_estatus']))){
+            elseif($statusOperation){
                 $ins_user->update_user_status_controller();
-            }
-            /*== 6. Eliminar un usuario ==*/
-            elseif(isset($_POST['eliminarUsuario']) || (isset($_POST['usuario_id']) && !isset($_POST['usuario_estatus']) && !isset($_POST['Nombres_reg']))){
-                $ins_user->delete_user_controller();
             }
         } catch (Throwable $e) {
             if(ob_get_length()){

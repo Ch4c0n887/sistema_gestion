@@ -2,12 +2,22 @@
 require_once "./config/APP.php";
 require_once "./controllers/recoveryController.php";
 
+$clearSecurityRecoverySession = function () {
+    unset(
+        $_SESSION["recovery_security_user"],
+        $_SESSION["recovery_security_identity"],
+        $_SESSION["recovery_security_questions"],
+        $_SESSION["recovery_security_verified_user"],
+        $_SESSION["recovery_security_verified_at"]
+    );
+};
+
 if(isset($_GET["reset-security"]) && $_GET["reset-security"] === "1"){
-    unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+    $clearSecurityRecoverySession();
 }
 if(isset($_SESSION["recovery_security_verified_at"])
     && (int)$_SESSION["recovery_security_verified_at"] < time() - 600){
-    unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+    $clearSecurityRecoverySession();
 }
 if(!isset($_SESSION["recovery_csrf"]) || !is_string($_SESSION["recovery_csrf"])){
     $_SESSION["recovery_csrf"] = bin2hex(random_bytes(32));
@@ -21,7 +31,7 @@ $action = $requestMethod === "POST" && is_string($actionInput) ? $actionInput : 
 $resetTokenInput = $_GET["token"] ?? $_POST["reset_token"] ?? "";
 $resetToken = is_string($resetTokenInput) ? $resetTokenInput : "";
 $resetMode = $resetToken !== "";
-$securityRecovery = null;
+$securityRecovery = false;
 $securityQuestions = [];
 $securityResetComplete = false;
 $selectedRecoveryMethod = "email";
@@ -36,7 +46,7 @@ if($requestMethod === "POST"){
         ];
     }elseif($action === "request"){
         $selectedRecoveryMethod = "email";
-        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+        $clearSecurityRecoverySession();
         $emailInput = $_POST["recovery_email"] ?? "";
         $feedback = $recovery->request_password_reset_controller(
             is_string($emailInput) ? $emailInput : ""
@@ -50,19 +60,18 @@ if($requestMethod === "POST"){
             is_string($confirmationInput) ? $confirmationInput : ""
         );
         if(($feedback["status"] ?? "") === "success"){
-            unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+            $clearSecurityRecoverySession();
         }
     }elseif($action === "security_lookup"){
         $selectedRecoveryMethod = "questions";
-        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+        $clearSecurityRecoverySession();
         $identityInput = $_POST["recovery_identity"] ?? "";
         $identity = is_string($identityInput) ? $identityInput : "";
-        $recoveryData = $recovery->get_security_questions_controller(
-            $identity
-        );
-        if($recoveryData){
+        $recoveryData = $recovery->get_security_questions_controller($identity);
+        if($recoveryData && count($recoveryData["questions"]) === 2){
             $_SESSION["recovery_security_user"] = $recoveryData["user_id"];
             $_SESSION["recovery_security_identity"] = $identity;
+            $_SESSION["recovery_security_questions"] = $recoveryData["questions"];
             $securityQuestions = $recoveryData["questions"];
         }else{
             $feedback = [
@@ -73,28 +82,32 @@ if($requestMethod === "POST"){
     }elseif($action === "security_verify"){
         $selectedRecoveryMethod = "questions";
         $userId = (int)($_SESSION["recovery_security_user"] ?? 0);
+        $storedQuestions = is_array($_SESSION["recovery_security_questions"] ?? null)
+            ? $_SESSION["recovery_security_questions"]
+            : [];
+        $expectedSlots = array_map(function ($q) {
+            return (int)($q["slot"] ?? 0);
+        }, $storedQuestions);
+
         $answers = [];
-        for($index = 1; $index <= 3; $index++){
+        for($index = 1; $index <= 2; $index++){
             $answerInput = $_POST["security_answer_{$index}"] ?? "";
             $answers[$index] = is_string($answerInput) ? $answerInput : "";
         }
-        $feedback = $recovery->verify_security_answers_controller($userId, $answers);
+
+        $feedback = $recovery->verify_security_answers_controller($userId, $answers, $expectedSlots);
         if(($feedback["status"] ?? "") === "success"){
             $_SESSION["recovery_security_verified_user"] = $userId;
             $_SESSION["recovery_security_verified_at"] = time();
-        }elseif($userId > 0){
-            $identityInput = $_SESSION["recovery_security_identity"] ?? "";
-            if(is_string($identityInput)){
-                $recoveryData = $recovery->get_security_questions_controller($identityInput);
-                $securityQuestions = $recoveryData["questions"] ?? [];
-            }
+        }else{
+            $securityQuestions = $storedQuestions;
         }
     }elseif($action === "security_reset"){
         $selectedRecoveryMethod = "questions";
         $verifiedUserId = (int)($_SESSION["recovery_security_verified_user"] ?? 0);
         $verifiedAt = (int)($_SESSION["recovery_security_verified_at"] ?? 0);
         if($verifiedUserId < 1 || $verifiedAt < time() - 600){
-            unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+            $clearSecurityRecoverySession();
             $feedback = [
                 "status" => "danger",
                 "message" => "La verificación expiró. Vuelve a responder las preguntas de seguridad."
@@ -108,12 +121,12 @@ if($requestMethod === "POST"){
                 is_string($confirmationInput) ? $confirmationInput : ""
             );
             if(($feedback["status"] ?? "") === "success"){
-                unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+                $clearSecurityRecoverySession();
                 $securityResetComplete = true;
             }
         }
     }else{
-        unset($_SESSION["recovery_security_user"], $_SESSION["recovery_security_identity"], $_SESSION["recovery_security_verified_user"], $_SESSION["recovery_security_verified_at"]);
+        $clearSecurityRecoverySession();
         $feedback = [
             "status" => "danger",
             "message" => "No se pudo procesar la solicitud."
@@ -127,14 +140,23 @@ $verifiedSecurityAt = (int)($_SESSION["recovery_security_verified_at"] ?? 0);
 $securityResetAuthorized = $securityRecoveryUser > 0
     && $verifiedSecurityUser === $securityRecoveryUser
     && $verifiedSecurityAt >= time() - 600;
+
 if($securityRecoveryUser > 0 && $securityQuestions === [] && !$securityResetComplete){
-    $identityForQuestions = $_SESSION["recovery_security_identity"] ?? "";
-    if(is_string($identityForQuestions)){
-        $recoveryData = $recovery->get_security_questions_controller($identityForQuestions);
-        $securityQuestions = $recoveryData["questions"] ?? [];
+    if(is_array($_SESSION["recovery_security_questions"] ?? null) && count($_SESSION["recovery_security_questions"]) === 2){
+        $securityQuestions = $_SESSION["recovery_security_questions"];
+    }else{
+        $identityForQuestions = $_SESSION["recovery_security_identity"] ?? "";
+        if(is_string($identityForQuestions) && $identityForQuestions !== ""){
+            $recoveryData = $recovery->get_security_questions_controller($identityForQuestions);
+            if($recoveryData && count($recoveryData["questions"]) === 2){
+                $_SESSION["recovery_security_questions"] = $recoveryData["questions"];
+                $securityQuestions = $recoveryData["questions"];
+            }
+        }
     }
 }
-$securityRecovery = $securityRecoveryUser > 0 && $securityQuestions !== [] && !$securityResetAuthorized;
+
+$securityRecovery = $securityRecoveryUser > 0 && count($securityQuestions) === 2 && !$securityResetAuthorized;
 $resetTokenValid = $resetMode && $recovery->is_valid_reset_token_controller($resetToken);
 $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
     || $securityRecovery
@@ -256,7 +278,7 @@ $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
 
               <details class="mb-3" <?php echo $selectedRecoveryMethod === "questions" ? "open" : ""; ?>>
                 <summary class="font-weight-bold text-dark py-2">Restablecer con preguntas de seguridad</summary>
-                <p class="small text-muted mt-2">Confirma tu identidad con las tres respuestas que configuraste en tu cuenta.</p>
+                <p class="small text-muted mt-2">Confirma tu identidad respondiendo dos preguntas seleccionadas aleatoriamente de tu cuenta.</p>
                 <?php if($securityResetAuthorized): ?>
                   <form class="pt-2" action="<?php echo APP_URL; ?>recovery/" method="POST" autocomplete="off">
                     <input type="hidden" name="recovery_action" value="security_reset">
@@ -286,7 +308,7 @@ $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
                       <?php $answerIndex = $index + 1; ?>
                       <div class="form-group mb-3">
                         <label class="text-dark font-weight-bold" for="securityAnswer<?php echo $answerIndex; ?>">
-                          <?php echo htmlspecialchars($question["text"], ENT_QUOTES, "UTF-8"); ?>
+                          <?php echo $answerIndex . '. ' . htmlspecialchars($question["text"], ENT_QUOTES, "UTF-8"); ?>
                         </label>
                         <input type="text" class="form-control form-control-lg" id="securityAnswer<?php echo $answerIndex; ?>"
                           name="security_answer_<?php echo $answerIndex; ?>" maxlength="100" autocomplete="off" required
@@ -309,7 +331,7 @@ $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
                         style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
                     </div>
                     <button class="btn btn-outline-primary w-100" type="submit">
-                      <i class="mdi mdi-shield-question-outline mr-1" aria-hidden="true"></i> Mostrar preguntas de seguridad
+                      <i class="mdi mdi-shield-question-outline mr-1" aria-hidden="true"></i> Mostrar 2 preguntas de seguridad
                     </button>
                   </form>
                 <?php endif; ?>

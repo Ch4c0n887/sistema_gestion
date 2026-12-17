@@ -44,6 +44,7 @@
               LEFT JOIN programa pr2 ON c2.codigo_programa = pr2.codigo_programa
               LEFT JOIN motor_asociado m2 ON pr2.codigo_motor_asociado = m2.codigo_motor
               LEFT JOIN lapso l ON p.codigo_lapso = l.codigo_lapso
+              WHERE COALESCE(p.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
               ORDER BY p.cod_planilla DESC
           ")->fetchAll(PDO::FETCH_ASSOC);
 

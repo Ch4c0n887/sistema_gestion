@@ -16,9 +16,12 @@ if (
     isset($_POST['cambiarEstadoGrado'])
 ) {
     $respuesta = "";
+    $ctrlPath = file_exists("../controllers/gradoInstruccionController.php")
+        ? "../controllers/gradoInstruccionController.php"
+        : (file_exists("../controllers/gradoIntruccionController.php") ? "../controllers/gradoIntruccionController.php" : "");
 
-    if (file_exists("../controllers/gradoInstruccionController.php") && file_exists("../models/gradoInstruccionModel.php")) {
-        require_once "../controllers/gradoInstruccionController.php";
+    if ($ctrlPath !== "" && file_exists("../models/gradoInstruccionModel.php")) {
+        require_once $ctrlPath;
         $ins_grado = new gradoInstruccionController();
 
         if (isset($_POST['guardarGrado'])) {
@@ -29,7 +32,6 @@ if (
             $respuesta = $ins_grado->change_status_grado_controller();
         }
     } else {
-        // Respaldo directo con mainModel en caso de que falte algún archivo en controllers/ o models/
         require_once "../models/mainModel.php";
         class gradoDirectoHelper extends mainModel {
             public function procesar() {
@@ -39,7 +41,7 @@ if (
                         $nombre = self::clean_string($_POST['nombre_grado'] ?? '');
                         $estado = self::clean_string($_POST['estado'] ?? 'Activo');
 
-                        if ($codigo === "" || $nombre === "") {
+                        if ($nombre === "") {
                             return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Complete todos los campos obligatorios.", "Tipo" => "warning"]);
                         }
                         $codigo = 'TMP-' . bin2hex(random_bytes(8));

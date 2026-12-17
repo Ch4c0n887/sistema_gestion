@@ -31,6 +31,7 @@ class institucionController extends institucionModel {
             ]);
 
             if ($guardar->rowCount() == 1) {
+                self::registrar_movimiento_model('Instituciones', 'Registrar', "Se registró la institución '$nombre' ($tipo).");
                 return json_encode([
                     "Alerta" => "recargar",
                     "Titulo" => "Institución registrada",
@@ -79,6 +80,8 @@ class institucionController extends institucionModel {
                 "Estado" => $estado
             ]);
 
+            self::registrar_movimiento_model('Instituciones', 'Modificar', "Se actualizó la institución #$id ('$nombre', $estado).", (string)$id);
+
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Actualizada",
@@ -102,6 +105,7 @@ class institucionController extends institucionModel {
             $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
 
             $this->change_status_institucion_model((int)$id, $nuevo);
+            self::registrar_movimiento_model('Instituciones', 'Cambiar estado', "Se cambió el estado de la institución #$id a $nuevo.", (string)$id);
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Estado actualizado",
@@ -137,7 +141,6 @@ class institucionController extends institucionModel {
 
                     $tabla .= '
                     <tr>
-                        <td class="font-weight-bold text-dark">' . $idInst . '</td>
                         <td class="font-weight-bold text-dark">' . $nomInst . '</td>
                         <td>' . $tipInst . '</td>
                         <td class="text-center"><span class="badge ' . $badge . ' text-white px-2 py-1">' . $estInst . '</span></td>

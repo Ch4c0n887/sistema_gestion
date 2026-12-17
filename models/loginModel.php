@@ -3,15 +3,32 @@
 
     /*------------ Modelo de login ------------------*/
     class loginModel extends mainModel{
+        private static function asegurar_columna_foto_login($connection){
+            try{
+                $st = $connection->prepare("
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE table_schema = DATABASE()
+                      AND table_name = 'usuario'
+                      AND column_name = 'usuario_foto'
+                ");
+                $st->execute();
+                if((int)$st->fetchColumn() === 0){
+                    $connection->exec("ALTER TABLE usuario ADD COLUMN usuario_foto VARCHAR(255) DEFAULT NULL AFTER usuario_bloqueado");
+                }
+            }catch(Throwable $e){}
+        }
+
         protected static function authenticate_user_model($data){
             $connection = self::conectar();
+            self::asegurar_columna_foto_login($connection);
             $connection->beginTransaction();
 
             try{
                 $sql = $connection->prepare(
                     "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_rol,
                             u.usuario_username, u.usuario_password, u.usuario_estatus,
-                            u.usuario_intentos_fallidos, u.usuario_bloqueado, r.rol_descripcion
+                            u.usuario_intentos_fallidos, u.usuario_bloqueado, u.usuario_foto, r.rol_descripcion
                     FROM usuario u
                     INNER JOIN rol r ON r.rol_id=u.usuario_rol AND r.rol_estatus=1
                     WHERE u.usuario_username=:Username

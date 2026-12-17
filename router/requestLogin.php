@@ -14,6 +14,15 @@
         $ins_login = new loginController();
         $ins_login->log_out_controller();
     } elseif (isset($_GET['logout'])) {
+        if (!empty($_SESSION['usuario_ea'])) {
+            require_once "../models/mainModel.php";
+            mainModel::registrar_movimiento_model(
+                'Sesión',
+                'Cierre de sesión',
+                "El usuario '" . $_SESSION['usuario_ea'] . "' cerró sesión.",
+                (string)($_SESSION['id_ea'] ?? '')
+            );
+        }
         app_end_session();
         header("Location: " . APP_URL . "login/", true, 303);
         exit();

@@ -12,7 +12,6 @@
   }
   $ins_usuario = new userController();
 
-  $lista_roles_activos = [];
   $lista_roles_activos = $ins_usuario->obtener_roles_controller();
   $preguntas_seguridad = $ins_usuario->obtener_preguntas_seguridad_controller();
 ?>
@@ -178,14 +177,14 @@
                 <h6 class="text-dark font-weight-bold mb-0">
                   <i class="mdi mdi-shield-question text-warning mr-2" aria-hidden="true"></i>Preguntas de Seguridad
                 </h6>
-                <small class="text-muted">Las tres preguntas son obligatorias y se usarán para desbloquear la cuenta.</small>
+                <small class="text-muted">Las tres preguntas deben ser diferentes; las que ya elijas se ocultarán de las siguientes listas.</small>
               </div>
               <div class="card-body">
                 <div class="row">
                   <?php for($i = 1; $i <= 3; $i++): ?>
                     <div class="col-md-6 form-group">
                       <label class="font-weight-bold text-dark" for="Pregunta<?php echo $i; ?>">Pregunta <?php echo $i; ?> <span class="text-gold">*</span></label>
-                      <select class="form-control dash-input" id="Pregunta<?php echo $i; ?>" name="Pregunta<?php echo $i; ?>_reg" required>
+                      <select class="form-control dash-input js-pregunta-seguridad-reg" id="Pregunta<?php echo $i; ?>" name="Pregunta<?php echo $i; ?>_reg" required>
                         <option value="">— Seleccione una pregunta —</option>
                         <?php foreach($preguntas_seguridad as $questionId => $questionText): ?>
                           <option value="<?php echo (int)$questionId; ?>"><?php echo htmlspecialchars($questionText, ENT_QUOTES, 'UTF-8'); ?></option>
@@ -238,6 +237,13 @@
                   <p class="text-muted small mb-0">El usuario y contraseña controlan el acceso al sistema.</p>
                 </div>
               </div>
+              <div class="d-flex align-items-start mb-3 pb-3 border-bottom dash-divider">
+                <i class="mdi mdi-shield-question text-warning mr-3" style="font-size: 1.3rem;" aria-hidden="true"></i>
+                <div>
+                  <p class="mb-1 font-weight-bold text-dark">Preguntas únicas</p>
+                  <p class="text-muted small mb-0">Al recuperar acceso se solicitarán 2 de estas 3 preguntas al azar.</p>
+                </div>
+              </div>
               <div class="d-flex align-items-start">
                 <i class="mdi mdi-email-outline text-info mr-3" style="font-size: 1.3rem;" aria-hidden="true"></i>
                 <div>
@@ -255,7 +261,29 @@
 </div>
 
 <script>
-  /* Corrige cualquier atributo pattern con guion sin escapar que inyecten scripts globales */
+  function actualizarPreguntasUnicasRegistro() {
+    var selects = Array.from(document.querySelectorAll(".js-pregunta-seguridad-reg"));
+    var seleccionadas = selects.map(function (sel) { return sel.value; }).filter(Boolean);
+
+    selects.forEach(function (sel) {
+      var valorPropio = sel.value;
+      Array.from(sel.options).forEach(function (opt) {
+        if (!opt.value) {
+          opt.hidden = false;
+          opt.disabled = false;
+          return;
+        }
+        var usadaEnOtro = seleccionadas.includes(opt.value) && opt.value !== valorPropio;
+        opt.hidden = usadaEnOtro;
+        opt.disabled = usadaEnOtro;
+      });
+    });
+
+    if (typeof window.syncSearchableSelects === "function") {
+      window.syncSearchableSelects();
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("#formAddUser input[pattern]").forEach(function (input) {
       var pat = input.getAttribute("pattern");
@@ -263,5 +291,19 @@
         input.setAttribute("pattern", "[A-Za-zÁÉÍÓÚÑáéíóúñ ]{3,30}");
       }
     });
+
+    var selectsPreguntas = document.querySelectorAll(".js-pregunta-seguridad-reg");
+    selectsPreguntas.forEach(function (sel) {
+      sel.addEventListener("change", actualizarPreguntasUnicasRegistro);
+    });
+
+    var form = document.getElementById("formAddUser");
+    if (form) {
+      form.addEventListener("reset", function () {
+        setTimeout(actualizarPreguntasUnicasRegistro, 60);
+      });
+    }
+
+    actualizarPreguntasUnicasRegistro();
   });
 </script>

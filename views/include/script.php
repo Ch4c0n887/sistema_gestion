@@ -24,11 +24,13 @@
     <script src="<?php echo APP_URL; ?>views/assets/js/dashboard.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/input-rules.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/form-draft.js"></script>
+    <script src="<?php echo APP_URL; ?>views/assets/js/searchable-select.js?v=<?php echo time(); ?>"></script>
+    <script src="<?php echo APP_URL; ?>views/assets/js/password-guard.js?v=<?php echo time(); ?>"></script>
 
     <!-- Page level plugins -->
 <script src="<?php echo APP_URL; ?>views/assets/vendors/datatables/jquery.dataTables.min.js"></script>
 <script src="<?php echo APP_URL; ?>views/assets/vendors/datatables/dataTables.bootstrap4.min.js"></script>
-<script src="<?php echo APP_URL; ?>views/assets/js/alertas.js"></script>
+<script src="<?php echo APP_URL; ?>views/assets/js/alertas.js?v=<?php echo time(); ?>"></script>
 <script>
   (function () {
     var revealPage = function () {

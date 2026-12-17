@@ -83,16 +83,42 @@ if (!function_exists('app_start_session')) {
         exit();
     }
 
+    function app_normalize_role_name($roleName)
+    {
+        $roleName = trim((string)$roleName);
+        if ($roleName === '') {
+            return '';
+        }
+        return function_exists('mb_strtolower')
+            ? mb_strtolower($roleName, 'UTF-8')
+            : strtolower($roleName);
+    }
+
     function app_is_administrator()
     {
-        $roleName = trim((string)($_SESSION['rol_nombre_ea'] ?? ''));
+        $roleName = app_normalize_role_name($_SESSION['rol_nombre_ea'] ?? '');
         if ($roleName !== '') {
-            return function_exists('mb_strtolower')
-                ? mb_strtolower($roleName, 'UTF-8') === 'administrador'
-                : strtolower($roleName) === 'administrador';
+            return $roleName === 'administrador';
         }
 
         return (int)($_SESSION['rol_ea'] ?? 0) === 1;
+    }
+
+    function app_is_main_admin()
+    {
+        $id = (int)($_SESSION['id_ea'] ?? 0);
+        $username = app_normalize_role_name($_SESSION['usuario_ea'] ?? '');
+        return $id === 1 || $username === 'admin';
+    }
+
+    function app_can_view_history()
+    {
+        $roleName = app_normalize_role_name($_SESSION['rol_nombre_ea'] ?? '');
+        if ($roleName !== '') {
+            return in_array($roleName, ['administrador', 'director', 'administrativo'], true);
+        }
+
+        return in_array((int)($_SESSION['rol_ea'] ?? 0), [1, 5, 6], true);
     }
 
     function app_refresh_current_role()
@@ -105,7 +131,7 @@ if (!function_exists('app_start_session')) {
         $connection = new PDO('mysql:host=' . SERVER . ';dbname=' . DB, USER, PASS);
         $connection->exec('SET CHARACTER SET utf8');
         $query = $connection->prepare(
-            "SELECT u.usuario_rol, u.usuario_estatus, r.rol_descripcion
+            "SELECT u.usuario_rol, u.usuario_estatus, u.usuario_username, r.rol_descripcion
             FROM usuario u
             INNER JOIN rol r ON r.rol_id=u.usuario_rol
             WHERE u.usuario_id=:ID AND r.rol_estatus=1
@@ -122,6 +148,7 @@ if (!function_exists('app_start_session')) {
 
         $_SESSION['rol_ea'] = (int)$user['usuario_rol'];
         $_SESSION['rol_nombre_ea'] = (string)$user['rol_descripcion'];
+        $_SESSION['usuario_ea'] = (string)$user['usuario_username'];
         return true;
     }
 
@@ -139,6 +166,54 @@ if (!function_exists('app_start_session')) {
                 'Alerta' => 'simple',
                 'Titulo' => 'Acceso denegado',
                 'Texto' => 'Solo el administrador puede gestionar usuarios.',
+                'Tipo' => 'error'
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $dashboardUrl = defined('APP_URL') ? APP_URL . 'dashboard/' : '../';
+        header('Location: ' . $dashboardUrl, true, 303);
+        exit();
+    }
+
+    function app_require_main_admin($jsonResponse = false)
+    {
+        app_start_session();
+        if (app_refresh_current_role() && app_is_main_admin()) {
+            return;
+        }
+
+        http_response_code(403);
+        if ($jsonResponse) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode([
+                'Alerta' => 'simple',
+                'Titulo' => 'Acceso restringido',
+                'Texto' => 'Solo el usuario ADMIN principal tiene permisos para desactivar o habilitar otros usuarios.',
+                'Tipo' => 'error'
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $dashboardUrl = defined('APP_URL') ? APP_URL . 'dashboard/' : '../';
+        header('Location: ' . $dashboardUrl, true, 303);
+        exit();
+    }
+
+    function app_require_history_access($jsonResponse = false)
+    {
+        app_start_session();
+        if (app_refresh_current_role() && app_can_view_history()) {
+            return;
+        }
+
+        http_response_code(403);
+        if ($jsonResponse) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode([
+                'Alerta' => 'simple',
+                'Titulo' => 'Acceso denegado',
+                'Texto' => 'No tienes permisos para consultar el historial de movimientos.',
                 'Tipo' => 'error'
             ], JSON_UNESCAPED_UNICODE);
             exit();

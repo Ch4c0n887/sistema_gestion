@@ -20,6 +20,22 @@ if (!class_exists('mainModel')) {
    ========================================================================== */
 class reporteMatriculaInicialModel extends mainModel {
 
+    protected static function tiene_columna($conexion, $tabla, $columna) {
+        try {
+            $sql = $conexion->prepare("
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = DATABASE()
+                  AND table_name = :Tabla
+                  AND column_name = :Columna
+            ");
+            $sql->execute([':Tabla' => $tabla, ':Columna' => $columna]);
+            return (int)$sql->fetchColumn() > 0;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     protected static function obtener_datos_curso_lapso_model($cod_curso = 0, $codigo_lapso = 0) {
         $conexion = self::conectar();
         $info = [
@@ -66,12 +82,61 @@ class reporteMatriculaInicialModel extends mainModel {
         return $info;
     }
 
+    protected static function obtener_director_activo_model() {
+        try {
+            $conexion = self::conectar();
+            if (!self::tiene_columna($conexion, 'profesor', 'cargo')) {
+                return null;
+            }
+            $sql = $conexion->prepare("
+                SELECT cedula, nombre_profesor, apellidos
+                FROM profesor
+                WHERE cargo = 'Director'
+                  AND estado = 'Activo'
+                LIMIT 1
+            ");
+            $sql->execute();
+            $row = $sql->fetch(PDO::FETCH_ASSOC);
+            return $row ?: null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    protected static function obtener_docente_curso_model($cod_curso = 0) {
+        if ((int)$cod_curso <= 0) {
+            return null;
+        }
+        try {
+            $conexion = self::conectar();
+            $sql = $conexion->prepare("
+                SELECT p.cedula, p.nombre_profesor, p.apellidos
+                FROM profesor_curso pc
+                INNER JOIN profesor p ON p.cedula = pc.cedula_profesor
+                WHERE pc.codigo_curso = :cod_curso
+                  AND pc.estado = 'Activo'
+                  AND p.estado = 'Activo'
+                ORDER BY pc.id_asignacion DESC
+                LIMIT 1
+            ");
+            $sql->bindValue(':cod_curso', (int)$cod_curso, PDO::PARAM_INT);
+            $sql->execute();
+            $row = $sql->fetch(PDO::FETCH_ASSOC);
+            return $row ?: null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
     protected static function obtener_estudiantes_matricula_model($cod_curso = 0, $codigo_lapso = 0, $turno = '') {
         if ((int)$cod_curso <= 0) {
             return [];
         }
 
         $conexion = self::conectar();
+        $filtroArchEst = self::tiene_columna($conexion, 'estudiante', 'archivado') ? " AND COALESCE(e.archivado, 0) = 0 " : "";
+        $filtroArchPl  = self::tiene_columna($conexion, 'planilla', 'archivado') ? " AND COALESCE(p.archivado, 0) = 0 " : "";
+
         $sql = $conexion->prepare("
             SELECT DISTINCT
                    e.cedula,
@@ -84,6 +149,10 @@ class reporteMatriculaInicialModel extends mainModel {
             INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
             WHERE (p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)
               AND (:codigo_lapso_todos = 0 OR p.codigo_lapso = :codigo_lapso_filtro)
+              AND e.estado = 'Activo'
+              AND p.estado = 'Activo'
+              {$filtroArchEst}
+              {$filtroArchPl}
             ORDER BY e.apellidos ASC, e.nombres ASC
             LIMIT 35
         ");
@@ -100,11 +169,20 @@ class reporteMatriculaInicialModel extends mainModel {
             return 0;
         }
 
-        $sql = self::conectar()->prepare("
+        $conexion = self::conectar();
+        $filtroArchEst = self::tiene_columna($conexion, 'estudiante', 'archivado') ? " AND COALESCE(e.archivado, 0) = 0 " : "";
+        $filtroArchPl  = self::tiene_columna($conexion, 'planilla', 'archivado') ? " AND COALESCE(p.archivado, 0) = 0 " : "";
+
+        $sql = $conexion->prepare("
             SELECT COUNT(DISTINCT p.cod_estudiante)
             FROM planilla p
+            INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
             WHERE (p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)
               AND (:codigo_lapso_todos = 0 OR p.codigo_lapso = :codigo_lapso_filtro)
+              AND e.estado = 'Activo'
+              AND p.estado = 'Activo'
+              {$filtroArchEst}
+              {$filtroArchPl}
         ");
         $sql->bindValue(':cod_curso_1', (int)$cod_curso, PDO::PARAM_INT);
         $sql->bindValue(':cod_curso_2', (int)$cod_curso, PDO::PARAM_INT);
@@ -121,10 +199,26 @@ class reporteMatriculaInicialModel extends mainModel {
 class reporteMatriculaInicialController extends reporteMatriculaInicialModel {
 
     public function preparar_datos_matricula_controller($cod_curso = 0, $codigo_lapso = 0, $turno = '', $postData = []) {
-        $info_curso  = self::obtener_datos_curso_lapso_model($cod_curso, $codigo_lapso);
-        $inscritos   = self::obtener_estudiantes_matricula_model($cod_curso, $codigo_lapso, $turno);
+        $info_curso      = self::obtener_datos_curso_lapso_model($cod_curso, $codigo_lapso);
+        $inscritos       = self::obtener_estudiantes_matricula_model($cod_curso, $codigo_lapso, $turno);
         $total_inscritos = self::contar_estudiantes_matricula_model($cod_curso, $codigo_lapso);
-        $anio_actual = (int)date('Y');
+        $director_activo = self::obtener_director_activo_model();
+        $docente_curso   = self::obtener_docente_curso_model($cod_curso);
+        $anio_actual     = (int)date('Y');
+
+        $director_nombre_auto = '';
+        $director_ci_auto     = '';
+        if ($director_activo) {
+            $director_nombre_auto = trim(($director_activo['apellidos'] ?? '') . ' ' . ($director_activo['nombre_profesor'] ?? ''));
+            $director_ci_auto     = trim((string)($director_activo['cedula'] ?? ''));
+        }
+
+        $docente_nombre_auto = '';
+        $docente_ci_auto     = '';
+        if ($docente_curso) {
+            $docente_nombre_auto = trim(($docente_curso['apellidos'] ?? '') . ' ' . ($docente_curso['nombre_profesor'] ?? ''));
+            $docente_ci_auto     = trim((string)($docente_curso['cedula'] ?? ''));
+        }
 
         // Preparar las 35 filas de la tabla (01 a 35)
         $filas_estudiantes = [];
@@ -191,8 +285,8 @@ class reporteMatriculaInicialController extends reporteMatriculaInicialModel {
             'observacion_1'           => '',
             'observacion_2'           => '',
             'fecha_remision'          => '',
-            'director_nombre'         => '',
-            'director_ci'             => '',
+            'director_nombre'         => $director_nombre_auto,
+            'director_ci'             => $director_ci_auto,
             'director_firma'          => '',
             'sello_institucion_1'     => 'SELLO DE LA',
             'sello_institucion_2'     => 'INSTITUCION EDUCATIVA',
@@ -204,6 +298,9 @@ class reporteMatriculaInicialController extends reporteMatriculaInicialModel {
             'sello_cdcee_2'           => 'DESARROLLO DE LA',
             'sello_cdcee_3'           => 'CALIDAD EDUCATIVA',
             'sello_cdcee_4'           => 'ESTADAL',
+            'docente_nombre'          => $docente_nombre_auto,
+            'docente_ci'              => $docente_ci_auto,
+            'docente_firma'           => '',
             'estudiantes'             => $filas_estudiantes
         ];
 
@@ -296,7 +393,7 @@ if ($modo !== 'pdf'):
       min-height: 297mm;
       margin: 16px auto;
       background: #fff;
-      padding: 8mm 12mm 10mm 12mm;
+      padding: 7mm 12mm 8mm 12mm;
       box-shadow: 0 4px 18px rgba(0,0,0,0.25);
     }
 
@@ -348,7 +445,7 @@ if ($modo !== 'pdf'):
       display: flex;
       align-items: flex-end;
       width: 100%;
-      height: 18px;
+      height: 17px;
       font-size: 10px;
       white-space: nowrap;
       margin-bottom: 1px;
@@ -365,7 +462,7 @@ if ($modo !== 'pdf'):
     .linea-input {
       border: none;
       border-bottom: 1px solid #000;
-      height: 16px;
+      height: 15px;
       font-size: 10px;
       font-family: inherit;
       padding: 0 3px;
@@ -394,18 +491,18 @@ if ($modo !== 'pdf'):
       border: 1px solid #000;
       padding: 0;
       font-size: 9.5px;
-      height: 16.5px;
+      height: 15.5px;
       text-align: center;
       vertical-align: middle;
     }
     .tabla-matricula thead th {
       font-weight: normal;
       line-height: 1.1;
-      height: 17px;
+      height: 16px;
     }
     .th-sexo-wrap {
       position: relative;
-      height: 34px;
+      height: 32px;
       width: 100%;
       display: flex;
       align-items: center;
@@ -419,7 +516,7 @@ if ($modo !== 'pdf'):
     }
     .celda-input {
       width: 100%;
-      height: 15.5px;
+      height: 14.5px;
       border: none;
       padding: 0 2px;
       font-size: 9.5px;
@@ -445,22 +542,34 @@ if ($modo !== 'pdf'):
     }
     .tabla-observaciones td {
       border: 1px solid #000;
-      height: 17px;
+      height: 16px;
       padding: 0;
     }
 
-    /* SECCIÓN VI Y VII. REMISIÓN Y RECEPCIÓN */
+    /* SECCIÓN VI, VII Y DOCENTE DEL CURSO */
     .tabla-firmas {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      margin-top: 9px;
+      margin-top: 7px;
     }
     .tabla-firmas td {
       border: 1px solid #000;
       padding: 0 4px;
-      font-size: 10px;
-      height: 17px;
+      font-size: 9.8px;
+      height: 16px;
+      vertical-align: middle;
+    }
+    .tabla-docente {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      margin-top: 5px;
+    }
+    .tabla-docente td {
+      border: 1px solid #000;
+      padding: 2px 5px;
+      font-size: 9.8px;
       vertical-align: middle;
     }
     .celda-sello {
@@ -504,7 +613,7 @@ if ($modo !== 'pdf'):
 
     <div class="barra-superior">
       <div>
-        <strong>MATRÍCULA INICIAL EDITABLE (RR-DEA-07-04)</strong> — Todos los campos, encabezados, filas (01–35) y pies de firma son editables.
+        <strong>MATRÍCULA INICIAL EDITABLE (RR-DEA-07-04)</strong> — Director y Docente del curso cargados automáticamente (sin firma). Todos los campos son editables.
       </div>
       <div>
         <button type="submit" class="btn-accion">Generar PDF (tFPDF)</button>
@@ -578,10 +687,10 @@ if ($modo !== 'pdf'):
 
       <div class="fila-form">
         <span class="lbl">Perfil y Sección:</span>
-        <input type="text" name="perfil_seccion" class="linea-input" style="width: 20%; text-align: center;" value="<?php echo htmlspecialchars($d['perfil_seccion'], ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="text" name="perfil_seccion" class="linea-input" style="width: 24%; text-align: center;" value="<?php echo htmlspecialchars($d['perfil_seccion'], ENT_QUOTES, 'UTF-8'); ?>">
         <span class="lbl" style="padding-left: 8px;">Nº de Estudiantes de la Sección:</span>
         <input type="text" name="num_estudiantes_seccion" class="linea-input" style="width: 7%; text-align: center;" value="<?php echo htmlspecialchars($d['num_estudiantes_seccion'], ENT_QUOTES, 'UTF-8'); ?>">
-        <span class="lbl" style="padding-left: 14px;">Nº de Estudiantes en esta Página:</span>
+        <span class="lbl" style="padding-left: 12px;">Nº de Estudiantes en esta Página:</span>
         <input type="text" name="num_estudiantes_pagina" class="linea-input" style="flex: 1; text-align: center;" value="<?php echo htmlspecialchars($d['num_estudiantes_pagina'], ENT_QUOTES, 'UTF-8'); ?>">
       </div>
 
@@ -590,17 +699,17 @@ if ($modo !== 'pdf'):
 
       <table class="tabla-matricula">
         <colgroup>
-          <col style="width: 3.76%;">  <!-- Nº (7mm) -->
-          <col style="width: 19.35%;"> <!-- Cédula (36mm) -->
-          <col style="width: 20.97%;"> <!-- Apellidos (39mm) -->
-          <col style="width: 20.97%;"> <!-- Nombres (39mm) -->
-          <col style="width: 4.84%;">  <!-- E.F. (9mm) -->
-          <col style="width: 3.76%;">  <!-- Sexo (7mm) -->
-          <col style="width: 4.30%;">  <!-- Día (8mm) -->
-          <col style="width: 4.30%;">  <!-- Mes (8mm) -->
-          <col style="width: 5.91%;">  <!-- Año (11mm) -->
-          <col style="width: 5.91%;">  <!-- RG (11mm) -->
-          <col style="width: 5.91%;">  <!-- RP (11mm) -->
+          <col style="width: 3.76%;">
+          <col style="width: 19.35%;">
+          <col style="width: 20.97%;">
+          <col style="width: 20.97%;">
+          <col style="width: 4.84%;">
+          <col style="width: 3.76%;">
+          <col style="width: 4.30%;">
+          <col style="width: 4.30%;">
+          <col style="width: 5.91%;">
+          <col style="width: 5.91%;">
+          <col style="width: 5.91%;">
         </colgroup>
         <thead>
           <tr>
@@ -626,39 +735,17 @@ if ($modo !== 'pdf'):
         <tbody>
           <?php foreach ($d['estudiantes'] as $idx => $est): ?>
           <tr>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][nro]" class="celda-input" value="<?php echo htmlspecialchars($est['nro'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][cedula]" class="celda-input" value="<?php echo htmlspecialchars($est['cedula'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][apellidos]" class="celda-input texto-izq" value="<?php echo htmlspecialchars($est['apellidos'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][nombres]" class="celda-input texto-izq" value="<?php echo htmlspecialchars($est['nombres'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][ef]" class="celda-input" value="<?php echo htmlspecialchars($est['ef'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][sexo]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['sexo'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][dia]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['dia'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][mes]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['mes'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][anio]" class="celda-input" maxlength="4" value="<?php echo htmlspecialchars($est['anio'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][rg]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['rg'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
-            <td>
-              <input type="text" name="estudiantes[<?php echo $idx; ?>][rp]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['rp'], ENT_QUOTES, 'UTF-8'); ?>">
-            </td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][nro]" class="celda-input" value="<?php echo htmlspecialchars($est['nro'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][cedula]" class="celda-input" value="<?php echo htmlspecialchars($est['cedula'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][apellidos]" class="celda-input texto-izq" value="<?php echo htmlspecialchars($est['apellidos'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][nombres]" class="celda-input texto-izq" value="<?php echo htmlspecialchars($est['nombres'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][ef]" class="celda-input" value="<?php echo htmlspecialchars($est['ef'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][sexo]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['sexo'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][dia]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['dia'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][mes]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['mes'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][anio]" class="celda-input" maxlength="4" value="<?php echo htmlspecialchars($est['anio'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][rg]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['rg'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+            <td><input type="text" name="estudiantes[<?php echo $idx; ?>][rp]" class="celda-input" maxlength="2" value="<?php echo htmlspecialchars($est['rp'], ENT_QUOTES, 'UTF-8'); ?>"></td>
           </tr>
           <?php endforeach; ?>
         </tbody>
@@ -668,24 +755,20 @@ if ($modo !== 'pdf'):
       <div class="titulo-seccion" style="margin-top: 3px;">V. Observaciones:</div>
       <table class="tabla-observaciones">
         <tr>
-          <td>
-            <input type="text" name="observacion_1" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['observacion_1'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
+          <td><input type="text" name="observacion_1" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['observacion_1'], ENT_QUOTES, 'UTF-8'); ?>"></td>
         </tr>
         <tr>
-          <td>
-            <input type="text" name="observacion_2" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['observacion_2'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
+          <td><input type="text" name="observacion_2" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['observacion_2'], ENT_QUOTES, 'UTF-8'); ?>"></td>
         </tr>
       </table>
 
-      <!-- VI. FECHA DE REMISIÓN Y VII. FECHA DE RECEPCIÓN -->
+      <!-- VI. FECHA DE REMISIÓN (DIRECTOR) Y VII. FECHA DE RECEPCIÓN -->
       <table class="tabla-firmas">
         <colgroup>
-          <col style="width: 25.8%;"> <!-- Director(a) (48mm) -->
-          <col style="width: 24.2%;"> <!-- Sello Institución (45mm) -->
-          <col style="width: 28.5%;"> <!-- Funcionario Receptor (53mm) -->
-          <col style="width: 21.5%;"> <!-- Sello CDCEE (40mm) -->
+          <col style="width: 25.8%;">
+          <col style="width: 24.2%;">
+          <col style="width: 28.5%;">
+          <col style="width: 21.5%;">
         </colgroup>
         <tr>
           <td colspan="2">
@@ -720,33 +803,53 @@ if ($modo !== 'pdf'):
           <td style="font-weight: bold;">Apellidos y Nombres:</td>
         </tr>
         <tr>
-          <td>
-            <input type="text" name="director_nombre" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['director_nombre'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
-          <td>
-            <input type="text" name="receptor_nombre" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['receptor_nombre'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
+          <td><input type="text" name="director_nombre" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['director_nombre'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+          <td><input type="text" name="receptor_nombre" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['receptor_nombre'], ENT_QUOTES, 'UTF-8'); ?>"></td>
         </tr>
         <tr>
           <td style="font-weight: bold;">Número de C.I.:</td>
           <td style="font-weight: bold;">Número de C.I.:</td>
         </tr>
         <tr>
-          <td>
-            <input type="text" name="director_ci" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['director_ci'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
-          <td>
-            <input type="text" name="receptor_ci" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['receptor_ci'], ENT_QUOTES, 'UTF-8'); ?>">
-          </td>
+          <td><input type="text" name="director_ci" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['director_ci'], ENT_QUOTES, 'UTF-8'); ?>"></td>
+          <td><input type="text" name="receptor_ci" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['receptor_ci'], ENT_QUOTES, 'UTF-8'); ?>"></td>
         </tr>
         <tr>
-          <td style="vertical-align: top; padding-top: 2px; height: 42px;">
-            <div style="font-weight: bold; margin-bottom: 4px;">Firma:</div>
+          <td style="vertical-align: top; padding-top: 2px; height: 34px;">
+            <div style="font-weight: bold; margin-bottom: 2px;">Firma:</div>
             <input type="text" name="director_firma" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['director_firma'], ENT_QUOTES, 'UTF-8'); ?>">
           </td>
-          <td style="vertical-align: top; padding-top: 2px; height: 42px;">
-            <div style="font-weight: bold; margin-bottom: 4px;">Firma:</div>
+          <td style="vertical-align: top; padding-top: 2px; height: 34px;">
+            <div style="font-weight: bold; margin-bottom: 2px;">Firma:</div>
             <input type="text" name="receptor_firma" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['receptor_firma'], ENT_QUOTES, 'UTF-8'); ?>">
+          </td>
+        </tr>
+      </table>
+
+      <!-- DOCENTE ASIGNADO AL CURSO (AUTORELLENADO SIN FIRMA) -->
+      <table class="tabla-docente">
+        <colgroup>
+          <col style="width: 48%;">
+          <col style="width: 24%;">
+          <col style="width: 28%;">
+        </colgroup>
+        <tr>
+          <td colspan="3" style="font-weight: bold; text-align: center; background: #f8f9fa;">Docente del Curso</td>
+        </tr>
+        <tr>
+          <td style="font-weight: bold;">Apellidos y Nombres:</td>
+          <td style="font-weight: bold;">Número de C.I.:</td>
+          <td style="font-weight: bold;">Firma:</td>
+        </tr>
+        <tr>
+          <td style="height: 24px;">
+            <input type="text" name="docente_nombre" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['docente_nombre'], ENT_QUOTES, 'UTF-8'); ?>">
+          </td>
+          <td style="height: 24px;">
+            <input type="text" name="docente_ci" class="celda-input" value="<?php echo htmlspecialchars($d['docente_ci'], ENT_QUOTES, 'UTF-8'); ?>">
+          </td>
+          <td style="height: 24px;">
+            <input type="text" name="docente_firma" class="celda-input texto-izq" value="<?php echo htmlspecialchars($d['docente_firma'], ENT_QUOTES, 'UTF-8'); ?>">
           </td>
         </tr>
       </table>
@@ -813,7 +916,7 @@ class PDF_MatriculaInicial extends tFPDF {
 }
 
 $pdf = new PDF_MatriculaInicial('P', 'mm', 'A4');
-$pdf->SetMargins(12, 7, 12);
+$pdf->SetMargins(12, 6, 12);
 $pdf->SetAutoPageBreak(false);
 
 $pdf->AddFont('DejaVu', '', 'DejaVuSansCondensed.ttf', true);
@@ -827,165 +930,157 @@ $pdf->AddPage();
 // -------------------------------------------------------------------------
 $logo_path = __DIR__ . '/../views/assets/images/brand_icons/logo-educacion-ministerio-header.png';
 if (file_exists($logo_path)) {
-    $pdf->Image($logo_path, 12, 8, 60);
+    $pdf->Image($logo_path, 12, 7, 60);
 }
 
-$pdf->SetXY(76, 8);
+$pdf->SetXY(76, 7);
 $pdf->SetFont('DejaVu', 'BU', 9);
-$pdf->Cell(122, 4.2, $d['titulo_principal'], 0, 1, 'C');
+$pdf->Cell(122, 4.0, $d['titulo_principal'], 0, 1, 'C');
 
 $pdf->SetX(76);
 $pdf->SetFont('DejaVu', 'BU', 8.5);
-$pdf->Cell(122, 4.2, $d['subtitulo_modalidad'], 0, 1, 'C');
+$pdf->Cell(122, 4.0, $d['subtitulo_modalidad'], 0, 1, 'C');
 
 $pdf->SetX(76);
 $pdf->SetFont('DejaVu', 'B', 8.5);
-$pdf->Cell(122, 4.2, 'Código del Formato:' . $d['codigo_formato'], 0, 1, 'C');
+$pdf->Cell(122, 4.0, 'Código del Formato:' . $d['codigo_formato'], 0, 1, 'C');
 
 // -------------------------------------------------------------------------
 // I. PLAN DE ESTUDIO
 // -------------------------------------------------------------------------
-$pdf->SetXY(76, 21.5);
+$pdf->SetXY(76, 20);
 $pdf->SetFont('DejaVu', 'B', 7.5);
-$pdf->Cell(25, 4.5, 'I. Plan de Estudio:', 0, 0, 'L');
+$pdf->Cell(25, 4.2, 'I. Plan de Estudio:', 0, 0, 'L');
 $pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(53, 4.5, $d['plan_estudio'], 'B', 0, 'C');
+$pdf->Cell(53, 4.2, $d['plan_estudio'], 'B', 0, 'C');
 $pdf->SetFont('DejaVu', 'B', 7.5);
-$pdf->Cell(14, 4.5, ' CODIGO:', 0, 0, 'L');
+$pdf->Cell(14, 4.2, ' CODIGO:', 0, 0, 'L');
 $pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(30, 4.5, $d['codigo_plan'], 'B', 1, 'C');
+$pdf->Cell(30, 4.2, $d['codigo_plan'], 'B', 1, 'C');
 
-$pdf->SetXY(76, 26.5);
+$pdf->SetXY(76, 24.5);
 $pdf->SetFont('DejaVu', 'B', 7.5);
-$pdf->Cell(18, 4.5, 'Año Escolar:', 0, 0, 'L');
+$pdf->Cell(18, 4.2, 'Año Escolar:', 0, 0, 'L');
 $pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(24, 4.5, $d['anio_escolar'], 'B', 0, 'C');
-$pdf->Cell(22, 4.5, '', 0, 0, 'C');
+$pdf->Cell(24, 4.2, $d['anio_escolar'], 'B', 0, 'C');
+$pdf->Cell(22, 4.2, '', 0, 0, 'C');
 $pdf->SetFont('DejaVu', 'B', 7.5);
-$pdf->Cell(16, 4.5, 'Mes y Año:', 0, 0, 'L');
+$pdf->Cell(16, 4.2, 'Mes y Año:', 0, 0, 'L');
 $pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(42, 4.5, $d['mes_anio'], 'B', 1, 'C');
+$pdf->Cell(42, 4.2, $d['mes_anio'], 'B', 1, 'C');
 
 // -------------------------------------------------------------------------
 // II. DATOS DE LA INSTITUCIÓN EDUCATIVA
 // -------------------------------------------------------------------------
-$pdf->SetXY(12, 33);
+$pdf->SetXY(12, 30.5);
 $pdf->SetFont('DejaVu', 'B', 8);
-$pdf->Cell(68, 4.2, 'II. Datos de la Institución Educativa:', 0, 0, 'L');
+$pdf->Cell(68, 4.0, 'II. Datos de la Institución Educativa:', 0, 0, 'L');
 $pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(118, 4.2, $d['inst_linea_extra'], 'B', 1, 'L');
+$pdf->Cell(118, 4.0, $d['inst_linea_extra'], 'B', 1, 'L');
 
 $pdf->SetFont('DejaVu', '', 7.8);
-$pdf->Cell(12, 4.5, 'Código:', 0, 0, 'L');
-$pdf->Cell(32, 4.5, $d['inst_codigo'], 'B', 0, 'C');
-$pdf->Cell(38, 4.5, ' Denominación y Epónimo:', 0, 0, 'L');
-$pdf->Cell(104, 4.5, $d['inst_denominacion'], 'B', 1, 'C');
+$pdf->Cell(12, 4.2, 'Código:', 0, 0, 'L');
+$pdf->Cell(32, 4.2, $d['inst_codigo'], 'B', 0, 'C');
+$pdf->Cell(38, 4.2, ' Denominación y Epónimo:', 0, 0, 'L');
+$pdf->Cell(104, 4.2, $d['inst_denominacion'], 'B', 1, 'C');
 
-$pdf->Cell(16, 4.5, 'Dirección:', 0, 0, 'L');
-$pdf->Cell(118, 4.5, '   ' . $d['inst_direccion'], 'B', 0, 'L');
-$pdf->Cell(15, 4.5, ' Teléfono:', 0, 0, 'L');
-$pdf->Cell(37, 4.5, $d['inst_telefono'], 'B', 1, 'C');
+$pdf->Cell(16, 4.2, 'Dirección:', 0, 0, 'L');
+$pdf->Cell(118, 4.2, '   ' . $d['inst_direccion'], 'B', 0, 'L');
+$pdf->Cell(15, 4.2, ' Teléfono:', 0, 0, 'L');
+$pdf->Cell(37, 4.2, $d['inst_telefono'], 'B', 1, 'C');
 
-$pdf->Cell(16, 4.5, 'Municipio:', 0, 0, 'L');
-$pdf->Cell(46, 4.5, $d['inst_municipio'], 'B', 0, 'C');
-$pdf->Cell(24, 4.5, ' Entidad Federal:', 0, 0, 'L');
-$pdf->Cell(48, 4.5, $d['inst_entidad'], 'B', 0, 'L');
-$pdf->Cell(13, 4.5, ' CDCEE', 0, 0, 'L');
-$pdf->Cell(39, 4.5, $d['inst_cdcee'], 'B', 1, 'C');
+$pdf->Cell(16, 4.2, 'Municipio:', 0, 0, 'L');
+$pdf->Cell(46, 4.2, $d['inst_municipio'], 'B', 0, 'C');
+$pdf->Cell(24, 4.2, ' Entidad Federal:', 0, 0, 'L');
+$pdf->Cell(48, 4.2, $d['inst_entidad'], 'B', 0, 'L');
+$pdf->Cell(13, 4.2, ' CDCEE', 0, 0, 'L');
+$pdf->Cell(39, 4.2, $d['inst_cdcee'], 'B', 1, 'C');
 
 // -------------------------------------------------------------------------
 // III. IDENTIFICACIÓN DEL CURSO
 // -------------------------------------------------------------------------
 $pdf->SetFont('DejaVu', 'B', 8);
-$pdf->Cell(186, 4.2, 'III.    Identificación del Curso', 0, 1, 'L');
+$pdf->Cell(186, 4.0, 'III.    Identificación del Curso', 0, 1, 'L');
 
 $pdf->SetFont('DejaVu', '', 7.8);
-$pdf->Cell(23, 4.5, 'Perfil y Sección:', 0, 0, 'L');
-$pdf->Cell(40, 4.5, $d['perfil_seccion'], 'B', 0, 'C');
-$pdf->Cell(47, 4.5, '  Nº de Estudiantes de la Sección:', 0, 0, 'L');
-$pdf->Cell(10, 4.5, $d['num_estudiantes_seccion'], 'B', 0, 'C');
-$pdf->Cell(48, 4.5, '    Nº de Estudiantes en esta Página:', 0, 0, 'L');
-$pdf->Cell(18, 4.5, $d['num_estudiantes_pagina'], 'B', 1, 'C');
+$pdf->Cell(23, 4.2, 'Perfil y Sección:', 0, 0, 'L');
+$pdf->Cell(40, 4.2, $d['perfil_seccion'], 'B', 0, 'C');
+$pdf->Cell(47, 4.2, '  Nº de Estudiantes de la Sección:', 0, 0, 'L');
+$pdf->Cell(10, 4.2, $d['num_estudiantes_seccion'], 'B', 0, 'C');
+$pdf->Cell(48, 4.2, '    Nº de Estudiantes en esta Página:', 0, 0, 'L');
+$pdf->Cell(18, 4.2, $d['num_estudiantes_pagina'], 'B', 1, 'C');
 
 // -------------------------------------------------------------------------
 // IV. DATOS DE IDENTIFICACIÓN DEL ESTUDIANTE (TABLA 01 - 35)
 // -------------------------------------------------------------------------
 $pdf->SetFont('DejaVu', 'B', 8);
-$pdf->Cell(186, 4.5, 'IV. Datos de Identificacion del Estudiante:', 0, 1, 'L');
+$pdf->Cell(186, 4.2, 'IV. Datos de Identificacion del Estudiante:', 0, 1, 'L');
 
 $y_th = $pdf->GetY();
-$h_th = 8.4;
-$h_sub = 4.2;
+$h_th = 8.0;
+$h_sub = 4.0;
 
-$pdf->SetFont('DejaVu', '', 7.5);
+$pdf->SetFont('DejaVu', '', 7.4);
 
-// 1. Nº (X=12, W=7)
 $pdf->Rect(12, $y_th, 7, $h_th);
-$pdf->SetXY(12, $y_th + 2.2);
+$pdf->SetXY(12, $y_th + 2.0);
 $pdf->Cell(7, 4, 'Nº', 0, 0, 'C');
 
-// 2. Cédula de Identidad o Cedula Escolar (X=19, W=36)
 $pdf->Rect(19, $y_th, 36, $h_th);
-$pdf->SetXY(19, $y_th + 0.8);
+$pdf->SetXY(19, $y_th + 0.6);
 $pdf->Cell(36, 3.4, 'Cédula de Identidad o', 0, 0, 'C');
-$pdf->SetXY(19, $y_th + 4.2);
+$pdf->SetXY(19, $y_th + 4.0);
 $pdf->Cell(36, 3.4, 'Cedula Escolar', 0, 0, 'C');
 
-// 3. Apellidos (X=55, W=39)
 $pdf->Rect(55, $y_th, 39, $h_th);
-$pdf->SetXY(55, $y_th + 2.2);
+$pdf->SetXY(55, $y_th + 2.0);
 $pdf->Cell(39, 4, 'Apellidos', 0, 0, 'C');
 
-// 4. Nombres (X=94, W=39)
 $pdf->Rect(94, $y_th, 39, $h_th);
-$pdf->SetXY(94, $y_th + 2.2);
+$pdf->SetXY(94, $y_th + 2.0);
 $pdf->Cell(39, 4, 'Nombres', 0, 0, 'C');
 
-// 5. E.F. (X=133, W=9)
 $pdf->Rect(133, $y_th, 9, $h_th);
-$pdf->SetXY(133, $y_th + 2.2);
+$pdf->SetXY(133, $y_th + 2.0);
 $pdf->Cell(9, 4, 'E.F.', 0, 0, 'C');
 
-// 6. Sexo (X=142, W=7) - Texto vertical rotado 90°
 $pdf->Rect(142, $y_th, 7, $h_th);
 $pdf->SetFont('DejaVu', '', 7);
-$pdf->RotatedText(146.5, $y_th + 7.2, 'Sexo', 90);
-$pdf->SetFont('DejaVu', '', 7.5);
+$pdf->RotatedText(146.5, $y_th + 6.9, 'Sexo', 90);
+$pdf->SetFont('DejaVu', '', 7.4);
 
-// 7-9. Fecha de Nac. (X=149, W=27) -> Día (8), Mes (8), Año (11)
 $pdf->Rect(149, $y_th, 27, $h_sub);
-$pdf->SetXY(149, $y_th + 0.4);
-$pdf->Cell(27, 3.5, 'Fecha de Nac.', 0, 0, 'C');
+$pdf->SetXY(149, $y_th + 0.3);
+$pdf->Cell(27, 3.4, 'Fecha de Nac.', 0, 0, 'C');
 
 $pdf->Rect(149, $y_th + $h_sub, 8, $h_sub);
-$pdf->SetXY(149, $y_th + $h_sub + 0.4);
-$pdf->Cell(8, 3.5, 'Día', 0, 0, 'C');
+$pdf->SetXY(149, $y_th + $h_sub + 0.3);
+$pdf->Cell(8, 3.4, 'Día', 0, 0, 'C');
 
 $pdf->Rect(157, $y_th + $h_sub, 8, $h_sub);
-$pdf->SetXY(157, $y_th + $h_sub + 0.4);
-$pdf->Cell(8, 3.5, 'Mes', 0, 0, 'C');
+$pdf->SetXY(157, $y_th + $h_sub + 0.3);
+$pdf->Cell(8, 3.4, 'Mes', 0, 0, 'C');
 
 $pdf->Rect(165, $y_th + $h_sub, 11, $h_sub);
-$pdf->SetXY(165, $y_th + $h_sub + 0.4);
-$pdf->Cell(11, 3.5, 'Año', 0, 0, 'C');
+$pdf->SetXY(165, $y_th + $h_sub + 0.3);
+$pdf->Cell(11, 3.4, 'Año', 0, 0, 'C');
 
-// 10-11. Escolaridad (X=176, W=22) -> RG (11), RP (11)
 $pdf->Rect(176, $y_th, 22, $h_sub);
-$pdf->SetXY(176, $y_th + 0.4);
-$pdf->Cell(22, 3.5, 'Escolaridad', 0, 0, 'C');
+$pdf->SetXY(176, $y_th + 0.3);
+$pdf->Cell(22, 3.4, 'Escolaridad', 0, 0, 'C');
 
 $pdf->Rect(176, $y_th + $h_sub, 11, $h_sub);
-$pdf->SetXY(176, $y_th + $h_sub + 0.4);
-$pdf->Cell(11, 3.5, 'RG', 0, 0, 'C');
+$pdf->SetXY(176, $y_th + $h_sub + 0.3);
+$pdf->Cell(11, 3.4, 'RG', 0, 0, 'C');
 
 $pdf->Rect(187, $y_th + $h_sub, 11, $h_sub);
-$pdf->SetXY(187, $y_th + $h_sub + 0.4);
-$pdf->Cell(11, 3.5, 'RP', 0, 0, 'C');
+$pdf->SetXY(187, $y_th + $h_sub + 0.3);
+$pdf->Cell(11, 3.4, 'RP', 0, 0, 'C');
 
 // Filas 01 a 35
 $pdf->SetXY(12, $y_th + $h_th);
-$pdf->SetFont('DejaVu', '', 7.4);
-$h_fila = 4.35;
+$pdf->SetFont('DejaVu', '', 7.2);
+$h_fila = 4.05;
 
 foreach ($d['estudiantes'] as $est) {
     $pdf->Cell(7,  $h_fila, $est['nro'],       1, 0, 'C');
@@ -1004,108 +1099,116 @@ foreach ($d['estudiantes'] as $est) {
 // -------------------------------------------------------------------------
 // V. OBSERVACIONES
 // -------------------------------------------------------------------------
-$pdf->SetFont('DejaVu', 'B', 8);
-$pdf->Cell(186, 4.2, 'V. Observaciones:', 0, 1, 'L');
+$pdf->SetFont('DejaVu', 'B', 7.8);
+$pdf->Cell(186, 3.8, 'V. Observaciones:', 0, 1, 'L');
 
-$pdf->SetFont('DejaVu', '', 7.5);
-$pdf->Cell(186, 4.5, $d['observacion_1'], 1, 1, 'L');
-$pdf->Cell(186, 4.5, $d['observacion_2'], 1, 1, 'L');
+$pdf->SetFont('DejaVu', '', 7.3);
+$pdf->Cell(186, 4.1, $d['observacion_1'], 1, 1, 'L');
+$pdf->Cell(186, 4.1, $d['observacion_2'], 1, 1, 'L');
 
 // -------------------------------------------------------------------------
-// VI. FECHA DE REMISIÓN Y VII. FECHA DE RECEPCIÓN
+// VI. FECHA DE REMISIÓN (DIRECTOR) Y VII. FECHA DE RECEPCIÓN
 // -------------------------------------------------------------------------
-$pdf->Ln(3);
-$y_firmas = $pdf->GetY();
+$pdf->Ln(2);
 
-// Fila de encabezados VI y VII
-$pdf->SetFont('DejaVu', 'B', 8);
-$pdf->Cell(93, 4.3, 'VI.  Fecha de Remisión: ' . $d['fecha_remision'], 1, 0, 'L');
-$pdf->Cell(93, 4.3, 'VII. Fecha de Recepción: ' . $d['fecha_recepcion'], 1, 1, 'L');
+$pdf->SetFont('DejaVu', 'B', 7.8);
+$pdf->Cell(93, 4.0, 'VI.  Fecha de Remisión: ' . $d['fecha_remision'], 1, 0, 'L');
+$pdf->Cell(93, 4.0, 'VII. Fecha de Recepción: ' . $d['fecha_recepcion'], 1, 1, 'L');
 
 $y_cuerpo = $pdf->GetY();
-$h_r1 = 4.2; // Director(a) / Funcionario Receptor
-$h_r2 = 4.2; // Apellidos y Nombres:
-$h_r3 = 4.3; // [valor nombre]
-$h_r4 = 4.2; // Número de C.I.:
-$h_r5 = 4.3; // [valor CI]
-$h_r6 = 12.0; // Firma: + espacio
+$h_r1 = 3.9;
+$h_r2 = 3.9;
+$h_r3 = 4.0;
+$h_r4 = 3.9;
+$h_r5 = 4.0;
+$h_r6 = 10.5;
 $h_total_sello = $h_r1 + $h_r2 + $h_r3 + $h_r4 + $h_r5 + $h_r6;
 
-// Cajas de Sellos (Derecha de cada bloque)
 $pdf->Rect(60,  $y_cuerpo, 45, $h_total_sello);
 $pdf->Rect(158, $y_cuerpo, 40, $h_total_sello);
 
-// Texto Sello Institución Educativa
-$pdf->SetFont('DejaVu', '', 7.3);
-$pdf->SetXY(60, $y_cuerpo + 11.5);
-$pdf->Cell(45, 3.8, $d['sello_institucion_1'], 0, 0, 'C');
-$pdf->SetXY(60, $y_cuerpo + 15.3);
-$pdf->Cell(45, 3.8, $d['sello_institucion_2'], 0, 0, 'C');
+$pdf->SetFont('DejaVu', '', 7.1);
+$pdf->SetXY(60, $y_cuerpo + 10.5);
+$pdf->Cell(45, 3.6, $d['sello_institucion_1'], 0, 0, 'C');
+$pdf->SetXY(60, $y_cuerpo + 14.1);
+$pdf->Cell(45, 3.6, $d['sello_institucion_2'], 0, 0, 'C');
 
-// Texto Sello CDCEE
-$pdf->SetXY(158, $y_cuerpo + 8.5);
-$pdf->Cell(40, 3.8, $d['sello_cdcee_1'], 0, 0, 'C');
-$pdf->SetXY(158, $y_cuerpo + 12.3);
-$pdf->Cell(40, 3.8, $d['sello_cdcee_2'], 0, 0, 'C');
-$pdf->SetXY(158, $y_cuerpo + 16.1);
-$pdf->Cell(40, 3.8, $d['sello_cdcee_3'], 0, 0, 'C');
-$pdf->SetXY(158, $y_cuerpo + 19.9);
-$pdf->Cell(40, 3.8, $d['sello_cdcee_4'], 0, 0, 'C');
+$pdf->SetXY(158, $y_cuerpo + 7.5);
+$pdf->Cell(40, 3.6, $d['sello_cdcee_1'], 0, 0, 'C');
+$pdf->SetXY(158, $y_cuerpo + 11.1);
+$pdf->Cell(40, 3.6, $d['sello_cdcee_2'], 0, 0, 'C');
+$pdf->SetXY(158, $y_cuerpo + 14.7);
+$pdf->Cell(40, 3.6, $d['sello_cdcee_3'], 0, 0, 'C');
+$pdf->SetXY(158, $y_cuerpo + 18.3);
+$pdf->Cell(40, 3.6, $d['sello_cdcee_4'], 0, 0, 'C');
 
-// Fila 1: Director(a) / Funcionario Receptor
-$pdf->SetFont('DejaVu', 'B', 8);
+$pdf->SetFont('DejaVu', 'B', 7.8);
 $pdf->SetXY(12, $y_cuerpo);
 $pdf->Cell(48, $h_r1, 'Director(a)', 1, 0, 'C');
 $pdf->SetXY(105, $y_cuerpo);
 $pdf->Cell(53, $h_r1, 'Funcionario Receptor', 1, 0, 'L');
 
-// Fila 2: Apellidos y Nombres:
 $y_curr = $y_cuerpo + $h_r1;
 $pdf->SetXY(12, $y_curr);
 $pdf->Cell(48, $h_r2, 'Apellidos y Nombres:', 1, 0, 'L');
 $pdf->SetXY(105, $y_curr);
 $pdf->Cell(53, $h_r2, 'Apellidos y Nombres:', 1, 0, 'L');
 
-// Fila 3: Valor Apellidos y Nombres
 $y_curr += $h_r2;
-$pdf->SetFont('DejaVu', '', 7.5);
+$pdf->SetFont('DejaVu', '', 7.3);
 $pdf->SetXY(12, $y_curr);
 $pdf->Cell(48, $h_r3, $d['director_nombre'], 1, 0, 'L');
 $pdf->SetXY(105, $y_curr);
 $pdf->Cell(53, $h_r3, $d['receptor_nombre'], 1, 0, 'L');
 
-// Fila 4: Número de C.I.:
 $y_curr += $h_r3;
-$pdf->SetFont('DejaVu', 'B', 8);
+$pdf->SetFont('DejaVu', 'B', 7.8);
 $pdf->SetXY(12, $y_curr);
 $pdf->Cell(48, $h_r4, 'Número de C.I.:', 1, 0, 'L');
 $pdf->SetXY(105, $y_curr);
 $pdf->Cell(53, $h_r4, 'Número de C.I.:', 1, 0, 'L');
 
-// Fila 5: Valor Número de C.I.
 $y_curr += $h_r4;
-$pdf->SetFont('DejaVu', '', 7.5);
+$pdf->SetFont('DejaVu', '', 7.3);
 $pdf->SetXY(12, $y_curr);
 $pdf->Cell(48, $h_r5, $d['director_ci'], 1, 0, 'L');
 $pdf->SetXY(105, $y_curr);
 $pdf->Cell(53, $h_r5, $d['receptor_ci'], 1, 0, 'L');
 
-// Fila 6: Firma + espacio inferior
 $y_curr += $h_r5;
 $pdf->Rect(12,  $y_curr, 48, $h_r6);
 $pdf->Rect(105, $y_curr, 53, $h_r6);
 
-$pdf->SetFont('DejaVu', 'B', 8);
+$pdf->SetFont('DejaVu', 'B', 7.8);
 $pdf->SetXY(12, $y_curr);
-$pdf->Cell(48, 4.2, 'Firma:', 'B', 0, 'L');
+$pdf->Cell(48, 3.8, 'Firma:', 'B', 0, 'L');
 $pdf->SetXY(105, $y_curr);
-$pdf->Cell(53, 4.2, 'Firma:', 'B', 0, 'L');
+$pdf->Cell(53, 3.8, 'Firma:', 'B', 0, 'L');
 
-$pdf->SetFont('DejaVu', '', 7.5);
-$pdf->SetXY(12, $y_curr + 4.5);
-$pdf->Cell(48, 6.5, $d['director_firma'], 0, 0, 'L');
-$pdf->SetXY(105, $y_curr + 4.5);
-$pdf->Cell(53, 6.5, $d['receptor_firma'], 0, 0, 'L');
+$pdf->SetFont('DejaVu', '', 7.3);
+$pdf->SetXY(12, $y_curr + 4.1);
+$pdf->Cell(48, 6.0, $d['director_firma'], 0, 0, 'L');
+$pdf->SetXY(105, $y_curr + 4.1);
+$pdf->Cell(53, 6.0, $d['receptor_firma'], 0, 0, 'L');
+
+// -------------------------------------------------------------------------
+// DOCENTE ASIGNADO AL CURSO (SIN FIRMA)
+// -------------------------------------------------------------------------
+$y_doc = $y_cuerpo + $h_total_sello + 2.0;
+$pdf->SetXY(12, $y_doc);
+$pdf->SetFont('DejaVu', 'B', 7.8);
+$pdf->Cell(186, 4.0, 'Docente del Curso', 1, 1, 'C');
+
+$pdf->SetX(12);
+$pdf->Cell(89, 3.9, 'Apellidos y Nombres:', 1, 0, 'L');
+$pdf->Cell(45, 3.9, 'Número de C.I.:', 1, 0, 'L');
+$pdf->Cell(52, 3.9, 'Firma:', 1, 1, 'L');
+
+$pdf->SetX(12);
+$pdf->SetFont('DejaVu', '', 7.4);
+$pdf->Cell(89, 7.0, $d['docente_nombre'], 1, 0, 'L');
+$pdf->Cell(45, 7.0, $d['docente_ci'], 1, 0, 'C');
+$pdf->Cell(52, 7.0, $d['docente_firma'], 1, 1, 'L');
 
 $pdf->Output('I', 'Matricula_Inicial_RR-DEA-07-04.pdf');
 ?>

@@ -1,35 +1,34 @@
 <?php
+ob_start();
 $peticionAjax = true;
-require_once ("../config/APP.php");
+
+if (file_exists("../config/APP.php")) {
+    require_once "../config/APP.php";
+} elseif (file_exists("../config/app.php")) {
+    require_once "../config/app.php";
+}
 require_once "../config/session.php";
 app_require_authenticated_session(true);
 
-if(isset($_POST['guardarMotor']) || isset($_POST['deshabilitarMotor']) || isset($_POST['actualizarMotor'])){
-    
-    require_once ("../controllers/motorController.php"); 
+if (isset($_POST['guardarMotor']) || isset($_POST['deshabilitarMotor']) || isset($_POST['actualizarMotor'])) {
+    require_once "../controllers/motorController.php";
     $motorController = new motorController();
 
-    /*--------- Registrar motor ---------*/
-    if(isset($_POST['guardarMotor']) && isset($_POST['codigo'])){
+    if (isset($_POST['guardarMotor'])) {
         $motorController->add_motor_controller();
-    }
-    
-    /*--------- Deshabilitar / Cambiar estado motor ---------*/
-    if(isset($_POST['deshabilitarMotor']) && isset($_POST['codigo_motor_desh'])){
+    } elseif (isset($_POST['deshabilitarMotor']) && isset($_POST['codigo_motor_desh'])) {
         $motorController->deshabilitar_motor_controller();
-    }
-
-    /*--------- Actualizar motor ---------*/
-    if(isset($_POST['actualizarMotor']) && isset($_POST['codigo_motor_up'])){
+    } elseif (isset($_POST['actualizarMotor']) && isset($_POST['codigo_motor_up'])) {
         $motorController->update_motor_controller();
     }
-} else {
-    $alert = [
-        "Alerta" => "simple",
-        "Titulo" => "Ocurrió un error inesperado",
-        "Texto" => "Petición no válida o no autorizada",
-        "Tipo" => "error"
-    ];
-    echo json_encode($alert);
-    exit();
 }
+
+ob_clean();
+header('Content-Type: application/json; charset=utf-8');
+echo json_encode([
+    "Alerta" => "simple",
+    "Titulo" => "Ocurrió un error inesperado",
+    "Texto"  => "Petición no válida o no autorizada.",
+    "Tipo"   => "error"
+], JSON_UNESCAPED_UNICODE);
+exit();

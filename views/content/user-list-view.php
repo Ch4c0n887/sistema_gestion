@@ -4,6 +4,8 @@
   app_require_authenticated_session();
   app_require_administrator();
 
+  $es_admin_principal = function_exists('app_is_main_admin') && app_is_main_admin();
+
   $peticionAjax = false;
   if(file_exists("./controller/userController.php")){
       require_once "./controller/userController.php";
@@ -11,9 +13,6 @@
       require_once "./controllers/userController.php";
   }
   $ins_usuario = new userController();
-
-  $lista_roles_activos = [];
-  $metricas_usuarios   = ["total" => 0, "activos" => 0, "inactivos" => 0, "roles" => 0];
 
   $lista_roles_activos = $ins_usuario->obtener_roles_controller();
   $preguntas_seguridad = $ins_usuario->obtener_preguntas_seguridad_controller();
@@ -25,13 +24,23 @@
 
     <!-- Encabezado -->
     <div class="welcome-banner p-3 px-4 mb-4 shadow-sm">
-      <div class="d-flex align-items-center">
-        <span class="welcome-icon mr-3 shadow-sm">
-          <i class="mdi mdi-account-multiple"></i>
-        </span>
-        <div>
-          <h4 class="font-weight-bold text-dark mb-0">Gestión de Usuarios</h4>
-          <p class="text-muted mb-0 welcome-subtitle">Revise las cuentas registradas, roles asignados y el estado de los usuarios en el sistema.</p>
+      <div class="d-flex align-items-center justify-content-between flex-wrap">
+        <div class="d-flex align-items-center">
+          <span class="welcome-icon mr-3 shadow-sm">
+            <i class="mdi mdi-account-multiple"></i>
+          </span>
+          <div>
+            <h4 class="font-weight-bold text-dark mb-0">Gestión de Usuarios Activos</h4>
+            <p class="text-muted mb-0 welcome-subtitle">Administra las cuentas activas y sus roles. Solo el usuario ADMIN principal puede desactivar o habilitar otros usuarios.</p>
+          </div>
+        </div>
+        <div class="mt-2 mt-md-0">
+          <a class="btn btn-dash-light btn-sm px-3 mr-2" href="<?php echo APP_URL; ?>user-inactive/">
+            <i class="mdi mdi-account-off-outline mr-1"></i> Inactivos (<?php echo $metricas_usuarios['inactivos']; ?>)
+          </a>
+          <a class="btn btn-dash-light btn-sm px-3" href="<?php echo APP_URL; ?>user-history/">
+            <i class="mdi mdi-history mr-1"></i> Historial
+          </a>
         </div>
       </div>
     </div>
@@ -41,12 +50,12 @@
       <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
         <div>
           <h5 class="font-weight-bold mb-1 text-dark">
-            <i class="mdi mdi-account-group text-warning mr-1"></i> Usuarios Registrados
+            <i class="mdi mdi-account-group text-warning mr-1"></i> Usuarios Activos
           </h5>
-          <p class="text-muted small mb-0">Consulta y administra las cuentas, sus roles y su estado.</p>
+          <p class="text-muted small mb-0">Los usuarios deshabilitados se trasladan automáticamente a la lista de Usuarios Inactivos.</p>
         </div>
         <div class="d-flex align-items-center flex-wrap mt-2 mt-md-0">
-          <span id="total-usuarios" class="badge dash-badge-pill mr-2 mb-2 mb-md-0" aria-live="polite"><?php echo $metricas_usuarios['total']; ?> usuarios</span>
+          <span id="total-usuarios" class="badge dash-badge-pill mr-2 mb-2 mb-md-0" aria-live="polite"><?php echo $metricas_usuarios['activos']; ?> activos</span>
           <a class="btn btn-dash-primary btn-sm px-3" href="<?php echo APP_URL; ?>user-add/">
             <i class="mdi mdi-account-plus mr-1"></i> Agregar Usuario
           </a>
@@ -55,7 +64,7 @@
 
       <div class="alert alert-light border py-2 px-3 mb-3 small" role="note">
         <i class="mdi mdi-shield-account-outline text-warning mr-1" aria-hidden="true"></i>
-        Para habilitar la recuperación por preguntas en cuentas existentes, edítalas y configura las tres preguntas de seguridad.
+        Para habilitar la recuperación por preguntas aleatorias en cuentas existentes, edítalas y configura sus tres preguntas de seguridad.
       </div>
 
       <div class="mb-4">
@@ -128,7 +137,7 @@
             </div>
             <div class="col-md-6 form-group">
               <label class="font-weight-bold text-dark">Email <span class="text-gold">*</span></label>
-              <input class="form-control dash-input" name="Email_reg" id="up-email" type="email" required>
+              <input class="form-control dash-input" name="Email_reg" id="up-email" type="email" maxlength="30" required>
             </div>
             <div class="col-md-6 form-group">
               <label class="font-weight-bold text-dark">Teléfono <span class="text-gold">*</span></label>
@@ -151,10 +160,19 @@
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Estado</label>
-              <select class="form-control dash-input" name="usuario_estatus" id="up-estatus">
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-              </select>
+              <?php if($es_admin_principal): ?>
+                <select class="form-control dash-input" name="usuario_estatus" id="up-estatus">
+                  <option value="1">Activo</option>
+                  <option value="0">Inactivo</option>
+                </select>
+              <?php else: ?>
+                <input type="hidden" name="usuario_estatus" id="up-estatus-hidden" value="1">
+                <select class="form-control dash-input" id="up-estatus" disabled>
+                  <option value="1">Activo</option>
+                  <option value="0">Inactivo</option>
+                </select>
+                <small class="text-muted">Solo ADMIN puede cambiar el estado.</small>
+              <?php endif; ?>
             </div>
           </div>
 
@@ -162,12 +180,12 @@
           <h6 class="text-dark font-weight-bold mb-1">
             <i class="mdi mdi-shield-question text-warning mr-1"></i> Preguntas de Seguridad
           </h6>
-          <p class="text-muted small">Opcional al editar. Completa las tres para configurar o reemplazar las preguntas de recuperación.</p>
+          <p class="text-muted small">Opcional al editar. Completa las tres preguntas (sin repetir) para configurar o reemplazar las preguntas de recuperación.</p>
           <div class="row">
             <?php for($i = 1; $i <= 3; $i++): ?>
               <div class="col-md-6 form-group">
                 <label class="font-weight-bold text-dark">Pregunta <?php echo $i; ?></label>
-                <select class="form-control dash-input" name="Pregunta<?php echo $i; ?>_up">
+                <select class="form-control dash-input js-pregunta-seguridad-up" id="up-pregunta-<?php echo $i; ?>" name="Pregunta<?php echo $i; ?>_up">
                   <option value="">— No modificar —</option>
                   <?php foreach($preguntas_seguridad as $questionId => $questionText): ?>
                     <option value="<?php echo (int)$questionId; ?>"><?php echo htmlspecialchars($questionText, ENT_QUOTES, 'UTF-8'); ?></option>
@@ -176,7 +194,7 @@
               </div>
               <div class="col-md-6 form-group">
                 <label class="font-weight-bold text-dark">Respuesta <?php echo $i; ?></label>
-                <input class="form-control dash-input" name="Respuesta<?php echo $i; ?>_up" type="text" maxlength="100" autocomplete="off">
+                <input class="form-control dash-input" id="up-respuesta-<?php echo $i; ?>" name="Respuesta<?php echo $i; ?>_up" type="text" maxlength="100" autocomplete="off">
               </div>
             <?php endfor; ?>
           </div>
@@ -248,8 +266,32 @@
 </div>
 
 <script>
+function actualizarPreguntasUnicasUpdate() {
+    const selects = Array.from(document.querySelectorAll('.js-pregunta-seguridad-up'));
+    const seleccionadas = selects.map(sel => sel.value).filter(Boolean);
+
+    selects.forEach(sel => {
+        const valorPropio = sel.value;
+        Array.from(sel.options).forEach(opt => {
+            if (!opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            const usadaEnOtro = seleccionadas.includes(opt.value) && opt.value !== valorPropio;
+            opt.hidden = usadaEnOtro;
+            opt.disabled = usadaEnOtro;
+        });
+    });
+
+    if (typeof window.syncSearchableSelects === 'function') {
+        window.syncSearchableSelects();
+    }
+}
+
 function cargarDatosUpdateUsuario(boton) {
     let datos = JSON.parse(boton.getAttribute('data-usuario'));
+    const estVal = (datos.usuario_estatus !== undefined) ? String(datos.usuario_estatus) : '1';
     document.getElementById('up-usuario_id').value = datos.usuario_id || '';
     document.getElementById('up-nombres').value    = datos.usuario_nombre || '';
     document.getElementById('up-apellidos').value  = datos.usuario_apellido || '';
@@ -257,7 +299,16 @@ function cargarDatosUpdateUsuario(boton) {
     document.getElementById('up-telefono').value   = datos.usuario_telefono || '';
     document.getElementById('up-rol').value        = datos.usuario_rol || '';
     document.getElementById('up-username').value   = datos.usuario_username || '';
-    document.getElementById('up-estatus').value    = (datos.usuario_estatus !== undefined) ? datos.usuario_estatus : '1';
+    document.getElementById('up-estatus').value    = estVal;
+    const hiddenEst = document.getElementById('up-estatus-hidden');
+    if (hiddenEst) hiddenEst.value = estVal;
+
+    document.querySelectorAll('.js-pregunta-seguridad-up').forEach(sel => { sel.value = ''; });
+    for (let i = 1; i <= 3; i++) {
+        const resp = document.getElementById('up-respuesta-' + i);
+        if (resp) resp.value = '';
+    }
+    actualizarPreguntasUnicasUpdate();
 }
 
 function cargarDatosConsultaUsuario(boton) {
@@ -285,7 +336,13 @@ function filtrarTablaUsuarios() {
 
     const total = document.getElementById('total-usuarios');
     const sinResultados = document.getElementById('sin-resultados-usuarios');
-    if (total) total.textContent = `${visibles} ${visibles === 1 ? 'usuario' : 'usuarios'}`;
+    if (total) total.textContent = `${visibles} ${visibles === 1 ? 'activo' : 'activos'}`;
     if (sinResultados) sinResultados.hidden = filas.length === 0 || visibles > 0;
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.js-pregunta-seguridad-up').forEach(sel => {
+        sel.addEventListener('change', actualizarPreguntasUnicasUpdate);
+    });
+});
 </script>

@@ -1,6 +1,6 @@
 <?php
 class viewmodel{ 
-    /*------modelo obtener <vista--------*/
+    /*------modelo obtener vista--------*/
     protected static function get_view_model($view){ 
         $whiteList=[
             "dashboard",
@@ -15,6 +15,7 @@ class viewmodel{
             "especialidades",
             "lapso",
             "inscritos",
+            "archivados",
             "egreso",
             "curso",
             "estado",
@@ -25,7 +26,10 @@ class viewmodel{
             "lugar-trabajo",
             "area-conocimiento",
             "user-list",
-            "user-add"
+            "user-add",
+            "user-inactive",
+            "user-history",
+            "perfil"
         ];
         if(in_array($view, $whiteList)){
             if(is_file("./views/content/".$view."-view.php")){

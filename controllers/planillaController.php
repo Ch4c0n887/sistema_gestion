@@ -1,9 +1,5 @@
 <?php
-if (isset($peticionAjax) && $peticionAjax) {
-    require_once "../models/planillaModel.php";
-} else {
-    require_once "./models/planillaModel.php";
-}
+require_once __DIR__ . '/../models/planillaModel.php';
 
 class planillaController extends planillaModel {
 
@@ -13,17 +9,17 @@ class planillaController extends planillaModel {
 
     public function add_planilla_controller() {
         try {
-            self::asegurar_estructura_planilla();
+            $this->asegurar_estructura_planilla();
 
-            $estudiante    = substr(self::clean_string($_POST['cod_estudiante'] ?? ''), 0, 20);
-            $fecha         = self::clean_string($_POST['fecha_inscripcion'] ?? date('Y-m-d'));
-            $turno1        = self::clean_string($_POST['turno'] ?? '');
-            $ficha         = (int)($_POST['cancelacion_ficha'] ?? 0);
-            $curso1        = !empty($_POST['cod_curso']) ? (int)$_POST['cod_curso'] : 0;
-            $modo_cursos   = (int)($_POST['desea_segundo_curso'] ?? 0);
-            $curso2        = ($modo_cursos !== 0 && !empty($_POST['cod_curso_2'])) ? (int)$_POST['cod_curso_2'] : null;
-            $turno2        = ($modo_cursos !== 0 && !empty($_POST['turno_2'])) ? self::clean_string($_POST['turno_2']) : null;
-            $lapso         = !empty($_POST['codigo_lapso']) ? (int)$_POST['codigo_lapso'] : 0;
+            $estudiante  = substr(self::clean_string($_POST['cod_estudiante'] ?? ''), 0, 20);
+            $fecha       = self::clean_string($_POST['fecha_inscripcion'] ?? date('Y-m-d'));
+            $turno1      = self::clean_string($_POST['turno'] ?? '');
+            $ficha       = (int)($_POST['cancelacion_ficha'] ?? 0);
+            $curso1      = !empty($_POST['cod_curso']) ? (int)$_POST['cod_curso'] : 0;
+            $modo_cursos = (int)($_POST['desea_segundo_curso'] ?? 0);
+            $curso2      = ($modo_cursos !== 0 && !empty($_POST['cod_curso_2'])) ? (int)$_POST['cod_curso_2'] : null;
+            $turno2      = ($modo_cursos !== 0 && !empty($_POST['turno_2'])) ? self::clean_string($_POST['turno_2']) : null;
+            $lapso       = !empty($_POST['codigo_lapso']) ? (int)$_POST['codigo_lapso'] : 0;
 
             if (!in_array($modo_cursos, [0, 1, 2], true)) {
                 return json_encode([
@@ -31,66 +27,66 @@ class planillaController extends planillaModel {
                     "Titulo" => "Modalidad inválida",
                     "Texto"  => "Seleccione una modalidad de inscripción válida.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            // 1. Verificar estudiante seleccionado
             if ($estudiante === "") {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Falta seleccionar el estudiante",
                     "Texto"  => "Ingrese el número de cédula y presione el botón 'Buscar' para cargar al estudiante.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            $checkEst = self::ejecutar_consulta_simple("SELECT cedula, nombres, apellidos, estado FROM estudiante WHERE cedula = '$estudiante'");
-            if ($checkEst->rowCount() == 0) {
+            $pdo = self::conectar();
+            $checkEst = $pdo->prepare("SELECT cedula, nombres, apellidos, estado FROM estudiante WHERE cedula = :Cedula LIMIT 1");
+            $checkEst->execute([":Cedula" => $estudiante]);
+            $datosEst = $checkEst->fetch(PDO::FETCH_ASSOC);
+
+            if (!$datosEst) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Estudiante no registrado",
                     "Texto"  => "No existe ningún estudiante con la cédula '$estudiante'. Regístrelo primero en el módulo de Estudiantes.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
-            $datosEst = $checkEst->fetch(PDO::FETCH_ASSOC);
             if (($datosEst['estado'] ?? 'Activo') !== 'Activo') {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Estudiante inactivo",
-                    "Texto"  => "El expediente del estudiante seleccionado se encuentra Inactivo.",
+                    "Texto"  => "El expediente del estudiante seleccionado se encuentra Inactivo o Archivado.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            // 2. Verificar Lapso Académico
             if (!$lapso) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Seleccione un Lapso",
                     "Texto"  => "Debe seleccionar un Lapso Académico habilitado para registrar la planilla.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            // 3. Verificar Curso 1 (Principal) en la base de datos
             if (!$curso1) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Falta el Curso Principal",
                     "Texto"  => "Seleccione el Motor, Programa y el Curso Principal (Curso 1) que desea inscribir.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            $qCurso1 = self::verificar_curso_activo_model($curso1);
+            $qCurso1 = $this->verificar_curso_activo_model($curso1);
             if ($qCurso1->rowCount() == 0) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Curso 1 no válido",
                     "Texto"  => "El Curso Principal seleccionado no existe en la base de datos.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
             $infoCurso1 = $qCurso1->fetch(PDO::FETCH_ASSOC);
             if (($infoCurso1['estado'] ?? 'Activo') !== 'Activo') {
@@ -99,7 +95,7 @@ class planillaController extends planillaModel {
                     "Titulo" => "Curso 1 Inactivo",
                     "Texto"  => "El curso '" . $infoCurso1['nombre_curso'] . "' no se encuentra activo.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
             if ($modo_cursos === 2) {
                 if ($this->normalizar_turno_planilla($infoCurso1['turno'] ?? '') !== 'mañana') {
@@ -108,7 +104,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Curso principal fuera del turno",
                         "Texto"  => "Para inscribir dos cursos en la mañana, el Curso 1 debe estar registrado en el turno Mañana.",
                         "Tipo"   => "warning"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 $turno1 = 'Mañana';
             }
@@ -116,7 +112,6 @@ class planillaController extends planillaModel {
                 $turno1 = $infoCurso1['turno'] ?: 'Mañana';
             }
 
-            // 4. Verificar Curso 2 (si el estudiante desea agregar un segundo curso)
             $infoCurso2 = null;
             if ($modo_cursos !== 0) {
                 if (!$curso2) {
@@ -125,7 +120,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Falta seleccionar el Segundo Curso",
                         "Texto"  => "Activó la opción de inscribir un segundo curso, pero no ha seleccionado el Curso 2.",
                         "Tipo"   => "warning"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
 
                 if ($curso1 === $curso2) {
@@ -134,17 +129,17 @@ class planillaController extends planillaModel {
                         "Titulo" => "Cursos repetidos",
                         "Texto"  => "El Segundo Curso no puede ser el mismo que el Curso Principal.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
 
-                $qCurso2 = self::verificar_curso_activo_model($curso2);
+                $qCurso2 = $this->verificar_curso_activo_model($curso2);
                 if ($qCurso2->rowCount() == 0) {
                     return json_encode([
                         "Alerta" => "simple",
                         "Titulo" => "Curso 2 no válido",
                         "Texto"  => "El Segundo Curso seleccionado no existe en la base de datos.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 $infoCurso2 = $qCurso2->fetch(PDO::FETCH_ASSOC);
                 if (($infoCurso2['estado'] ?? 'Activo') !== 'Activo') {
@@ -153,7 +148,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Curso 2 Inactivo",
                         "Texto"  => "El segundo curso '" . $infoCurso2['nombre_curso'] . "' se encuentra inactivo.",
                         "Tipo"   => "warning"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 if ($modo_cursos === 2) {
                     if ($this->normalizar_turno_planilla($infoCurso2['turno'] ?? '') !== 'mañana') {
@@ -162,7 +157,7 @@ class planillaController extends planillaModel {
                             "Titulo" => "Segundo curso fuera del turno",
                             "Texto"  => "El Curso 2 también debe estar registrado en el turno Mañana para esta modalidad.",
                             "Tipo"   => "warning"
-                        ]);
+                        ], JSON_UNESCAPED_UNICODE);
                     }
                     $turno2 = 'Mañana';
                 } elseif (!$turno2 || $turno2 === "") {
@@ -175,19 +170,25 @@ class planillaController extends planillaModel {
                         "Titulo" => "¡Choque de Horario entre los 2 Cursos!",
                         "Texto"  => "El Curso 1 (" . $infoCurso1['nombre_curso'] . ") y el Curso 2 (" . $infoCurso2['nombre_curso'] . ") están en el mismo turno (" . $turno1 . "). Debe elegir un turno distinto para el segundo curso porque el horario choca.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
             } else {
                 $curso2 = null;
                 $turno2 = null;
             }
 
-            // 5. Verificar inscripciones previas del mismo estudiante en este lapso
-            $qPrev = self::ejecutar_consulta_simple("
+            $qPrev = $pdo->prepare("
                 SELECT cod_planilla, cod_curso, cod_curso_2, turno, turno_2
                 FROM planilla
-                WHERE cod_estudiante = '$estudiante' AND codigo_lapso = '$lapso' AND estado = 'Activo'
+                WHERE cod_estudiante = :Estudiante
+                  AND codigo_lapso = :Lapso
+                  AND estado = 'Activo'
+                  AND COALESCE(archivado, 0) = 0
             ");
+            $qPrev->execute([
+                ":Estudiante" => $estudiante,
+                ":Lapso"      => $lapso
+            ]);
 
             $totalCursosPrevios = 0;
             $cursosPreviosIds   = [];
@@ -213,48 +214,47 @@ class planillaController extends planillaModel {
                     "Titulo" => "Límite de 2 cursos alcanzado",
                     "Texto"  => "El estudiante ya tiene $totalCursosPrevios curso(s) inscrito(s) en este lapso. Un estudiante solo puede cursar hasta 2 cursos por lapso.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            if (in_array($curso1, $cursosPreviosIds)) {
+            if (in_array($curso1, $cursosPreviosIds, true)) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Curso 1 ya inscrito",
                     "Texto"  => "El estudiante ya tiene inscrito el curso '" . $infoCurso1['nombre_curso'] . "' en este lapso.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            if ($curso2 !== null && in_array($curso2, $cursosPreviosIds)) {
+            if ($curso2 !== null && in_array($curso2, $cursosPreviosIds, true)) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Curso 2 ya inscrito",
                     "Texto"  => "El estudiante ya tiene inscrito el curso '" . $infoCurso2['nombre_curso'] . "' en este lapso.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            if ($modo_cursos !== 2 && in_array($this->normalizar_turno_planilla($turno1), $turnosPrevios)) {
+            if ($modo_cursos !== 2 && in_array($this->normalizar_turno_planilla($turno1), $turnosPrevios, true)) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "¡Choque de Horario con otra Planilla!",
                     "Texto"  => "El estudiante ya cursa otra formación en el turno '$turno1' durante este lapso. Seleccione otro turno.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            if ($modo_cursos !== 2 && $turno2 !== null && in_array($this->normalizar_turno_planilla($turno2), $turnosPrevios)) {
+            if ($modo_cursos !== 2 && $turno2 !== null && in_array($this->normalizar_turno_planilla($turno2), $turnosPrevios, true)) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "¡Choque de Horario en Segundo Curso!",
                     "Texto"  => "El estudiante ya tiene ocupado el turno '$turno2' en este lapso.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            // 6. Registrar Planilla
             $codigo_pl = 'PLN-' . date('Ymd') . '-' . rand(100, 999);
-            $guardar = self::add_planilla_model([
+            $guardar = $this->add_planilla_model([
                 "CodigoPlanilla" => $codigo_pl,
                 "Fecha"          => $fecha,
                 "Turno1"         => $turno1,
@@ -272,12 +272,18 @@ class planillaController extends planillaModel {
                 if ($infoCurso2) {
                     $resumenCursos .= " y " . $infoCurso2['nombre_curso'] . " ($turno2)";
                 }
+                self::registrar_movimiento_model(
+                    'Planillas',
+                    'Registrar',
+                    "Se registró planilla para " . $datosEst['nombres'] . " " . $datosEst['apellidos'] . " (C.I: $estudiante) en: $resumenCursos.",
+                    $estudiante
+                );
                 return json_encode([
                     "Alerta" => "recargar",
                     "Titulo" => "¡Planilla Guardada con Éxito!",
-                    "Texto"  => "Planilla $codigo_pl registrada para " . $datosEst['nombres'] . " " . $datosEst['apellidos'] . " en: $resumenCursos.",
+                    "Texto"  => "Planilla registrada para " . $datosEst['nombres'] . " " . $datosEst['apellidos'] . " en: $resumenCursos.",
                     "Tipo"   => "success"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             return json_encode([
@@ -285,28 +291,28 @@ class planillaController extends planillaModel {
                 "Titulo" => "Error al guardar",
                 "Texto"  => "No se pudo insertar el registro en la tabla planilla.",
                 "Tipo"   => "error"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
                 "Titulo" => "Error de Servidor / BD",
                 "Texto"  => "Detalle: " . $e->getMessage(),
                 "Tipo"   => "error"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         }
     }
 
     public function update_planilla_controller() {
         try {
-            $id     = (int)($_POST['cod_planilla_up'] ?? 0);
-            $turno1 = self::clean_string($_POST['turno_up'] ?? 'Mañana');
-            $turno2 = !empty($_POST['turno_2_up']) ? self::clean_string($_POST['turno_2_up']) : null;
-            $ficha  = (int)($_POST['cancelacion_ficha_up'] ?? 0);
-            $curso1 = (int)($_POST['cod_curso_up'] ?? 0);
-            $curso2 = !empty($_POST['cod_curso_2_up']) ? (int)$_POST['cod_curso_2_up'] : null;
+            $id          = (int)($_POST['cod_planilla_up'] ?? 0);
+            $turno1      = self::clean_string($_POST['turno_up'] ?? 'Mañana');
+            $turno2      = !empty($_POST['turno_2_up']) ? self::clean_string($_POST['turno_2_up']) : null;
+            $ficha       = (int)($_POST['cancelacion_ficha_up'] ?? 0);
+            $curso1      = (int)($_POST['cod_curso_up'] ?? 0);
+            $curso2      = !empty($_POST['cod_curso_2_up']) ? (int)$_POST['cod_curso_2_up'] : null;
             $modo_cursos = (int)($_POST['modo_cursos_up'] ?? ($curso2 ? 1 : 0));
-            $lapso  = (int)($_POST['codigo_lapso_up'] ?? 0);
-            $estado = self::clean_string($_POST['estado_up'] ?? 'Activo');
+            $lapso       = (int)($_POST['codigo_lapso_up'] ?? 0);
+            $estado      = self::clean_string($_POST['estado_up'] ?? 'Activo');
 
             if (!$id || !$curso1 || !$lapso || !in_array($modo_cursos, [0, 1, 2], true)) {
                 return json_encode([
@@ -314,7 +320,7 @@ class planillaController extends planillaModel {
                     "Titulo" => "Datos incompletos",
                     "Texto"  => "El Curso Principal y el Lapso son obligatorios.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
             if ($modo_cursos !== 0 && !$curso2) {
                 return json_encode([
@@ -322,17 +328,17 @@ class planillaController extends planillaModel {
                     "Titulo" => "Falta el segundo curso",
                     "Texto"  => "Seleccione un Curso 2 o cambie la modalidad a un solo curso.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
 
-            $qCurso1 = self::verificar_curso_activo_model($curso1);
+            $qCurso1 = $this->verificar_curso_activo_model($curso1);
             if ($qCurso1->rowCount() === 0) {
                 return json_encode([
                     "Alerta" => "simple",
                     "Titulo" => "Curso principal no válido",
                     "Texto"  => "El Curso 1 seleccionado no existe.",
                     "Tipo"   => "error"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
             $infoCurso1 = $qCurso1->fetch(PDO::FETCH_ASSOC);
             if (($infoCurso1['estado'] ?? 'Activo') !== 'Activo') {
@@ -341,7 +347,7 @@ class planillaController extends planillaModel {
                     "Titulo" => "Curso principal inactivo",
                     "Texto"  => "El Curso 1 seleccionado no está activo.",
                     "Tipo"   => "warning"
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
             }
             $turnoCatalogo1 = $infoCurso1['turno'] ?? 'Mañana';
 
@@ -352,7 +358,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Cursos repetidos",
                         "Texto"  => "El Curso 2 no puede ser igual al Curso 1.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 if ($modo_cursos === 0) {
                     $curso2 = null;
@@ -361,14 +367,14 @@ class planillaController extends planillaModel {
             }
 
             if ($curso2 !== null) {
-                $qCurso2 = self::verificar_curso_activo_model($curso2);
+                $qCurso2 = $this->verificar_curso_activo_model($curso2);
                 if ($qCurso2->rowCount() === 0) {
                     return json_encode([
                         "Alerta" => "simple",
                         "Titulo" => "Segundo curso no válido",
                         "Texto"  => "El Curso 2 seleccionado no existe.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 $infoCurso2 = $qCurso2->fetch(PDO::FETCH_ASSOC);
                 if (($infoCurso2['estado'] ?? 'Activo') !== 'Activo') {
@@ -377,7 +383,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Segundo curso inactivo",
                         "Texto"  => "El Curso 2 seleccionado no está activo.",
                         "Tipo"   => "warning"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
                 $turnoCatalogo2 = $infoCurso2['turno'] ?? 'Tarde';
 
@@ -389,7 +395,7 @@ class planillaController extends planillaModel {
                         "Titulo" => "Turno no válido",
                         "Texto"  => "Los dos cursos deben estar registrados en el turno Mañana para esta modalidad.",
                         "Tipo"   => "warning"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
 
                 $turno1 = $turnoCatalogo1;
@@ -401,14 +407,14 @@ class planillaController extends planillaModel {
                         "Titulo" => "¡Choque de Horario!",
                         "Texto"  => "Para esta modalidad, los cursos deben pertenecer a turnos opuestos.",
                         "Tipo"   => "error"
-                    ]);
+                    ], JSON_UNESCAPED_UNICODE);
                 }
             } else {
                 $turno1 = $turnoCatalogo1;
                 $turno2 = null;
             }
 
-            self::update_planilla_model([
+            $this->update_planilla_model([
                 "ID"     => $id,
                 "Turno1" => $turno1,
                 "Turno2" => $turno2,
@@ -419,19 +425,26 @@ class planillaController extends planillaModel {
                 "Estado" => $estado
             ]);
 
+            self::registrar_movimiento_model(
+                'Planillas',
+                'Modificar',
+                "Se actualizó la planilla #$id (curso1 #$curso1, curso2 #" . ($curso2 ?: 'N/A') . ", lapso #$lapso, estado: $estado).",
+                (string)$id
+            );
+
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Planilla Actualizada",
                 "Texto"  => "Los cambios de la planilla y sus cursos fueron guardados correctamente.",
                 "Tipo"   => "success"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
                 "Titulo" => "Error al actualizar",
                 "Texto"  => $e->getMessage(),
                 "Tipo"   => "error"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         }
     }
 
@@ -441,20 +454,37 @@ class planillaController extends planillaModel {
             $actual = self::clean_string($_POST['estado_actual'] ?? 'Activo');
             $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
 
-            self::change_status_planilla_model($id, $nuevo);
+            if ($id <= 0) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Datos inválidos",
+                    "Texto"  => "No se pudo identificar la planilla.",
+                    "Tipo"   => "error"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
+            $this->change_status_planilla_model($id, $nuevo);
+
+            self::registrar_movimiento_model(
+                'Planillas',
+                $nuevo === 'Activo' ? 'Habilitar' : 'Deshabilitar',
+                "Se cambió el estado de la planilla #$id de $actual a $nuevo.",
+                (string)$id
+            );
+
             return json_encode([
                 "Alerta" => "recargar",
                 "Titulo" => "Estado actualizado",
                 "Texto"  => "La planilla ahora está " . $nuevo . ".",
                 "Tipo"   => "success"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
                 "Titulo" => "Error",
-                "Texto"  => "No se pudo cambiar el estado.",
+                "Texto"  => "No se pudo cambiar el estado: " . $e->getMessage(),
                 "Tipo"   => "error"
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
         }
     }
 }

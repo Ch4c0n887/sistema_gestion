@@ -28,7 +28,7 @@
       } catch (Throwable $e) {}
 
       try {
-          $estudiantes_js = $ins_hp->consultar("SELECT cedula, nombres, apellidos, telefono FROM estudiante WHERE estado = 'Activo'")->fetchAll(PDO::FETCH_ASSOC);
+          $estudiantes_js = $ins_hp->consultar("SELECT cedula, nombres, apellidos, telefono FROM estudiante WHERE estado = 'Activo' AND COALESCE(archivado, 0) = 0")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
       try {
           $motores_act = $ins_hp->consultar("SELECT codigo_motor, codigo, nombre, descripcion FROM motor_asociado WHERE estado = 'Activo' ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
@@ -58,6 +58,7 @@
               LEFT JOIN cursos c1 ON pl.cod_curso = c1.codigo_curso
               LEFT JOIN cursos c2 ON pl.cod_curso_2 = c2.codigo_curso
               LEFT JOIN lapso l ON pl.codigo_lapso = l.codigo_lapso
+              WHERE COALESCE(pl.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
               ORDER BY pl.cod_planilla DESC
           ")->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}

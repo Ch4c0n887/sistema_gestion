@@ -20,21 +20,46 @@ class recoveryController extends recoveryModel{
         }
 
         $catalog = $this->security_questions_controller();
-        $questions = [];
-        foreach(["pregunta_1", "pregunta_2", "pregunta_3"] as $field){
-            $questionId = (int)$user[$field];
+        $allQuestions = [];
+        for($slot = 1; $slot <= 3; $slot++){
+            $questionId = (int)$user["pregunta_{$slot}"];
             if(!isset($catalog[$questionId])){
                 return null;
             }
-            $questions[] = ["id" => $questionId, "text" => $catalog[$questionId]];
+            $allQuestions[] = [
+                "slot" => $slot,
+                "id"   => $questionId,
+                "text" => $catalog[$questionId]
+            ];
         }
 
-        return ["user_id" => (int)$user["usuario_id"], "questions" => $questions];
+        // Selección aleatoria de exactamente 2 preguntas usando random_int
+        for($i = count($allQuestions) - 1; $i > 0; $i--){
+            $j = random_int(0, $i);
+            $tmp = $allQuestions[$i];
+            $allQuestions[$i] = $allQuestions[$j];
+            $allQuestions[$j] = $tmp;
+        }
+        $selectedTwo = array_slice($allQuestions, 0, 2);
+
+        return [
+            "user_id"   => (int)$user["usuario_id"],
+            "questions" => $selectedTwo
+        ];
     }
 
-    public function verify_security_answers_controller(int $userId, array $answers): array{
-        if($userId < 1 || count($answers) !== 3){
+    public function verify_security_answers_controller(int $userId, array $answers, array $expectedSlots = []): array{
+        if($userId < 1 || count($expectedSlots) !== 2){
             return ["status" => "danger", "message" => "No se pudo validar la recuperación. Vuelve a solicitar las preguntas."];
+        }
+
+        $slotsValidos = [];
+        foreach($expectedSlots as $slot){
+            $slotInt = (int)$slot;
+            if(!in_array($slotInt, [1, 2, 3], true) || in_array($slotInt, $slotsValidos, true)){
+                return ["status" => "danger", "message" => "La sesión de preguntas es inválida. Vuelve a iniciar el proceso."];
+            }
+            $slotsValidos[] = $slotInt;
         }
 
         $savedAnswers = $this->get_security_answers_model($userId);
@@ -43,14 +68,15 @@ class recoveryController extends recoveryModel{
         }
 
         $answersMatch = true;
-        foreach([1, 2, 3] as $index){
-            $answer = $answers[$index] ?? "";
+        foreach($slotsValidos as $idx => $slot){
+            $answer = $answers[$idx + 1] ?? "";
             if(!is_string($answer) || trim($answer) === "" || mb_strlen($answer, "UTF-8") > 100){
-                return ["status" => "danger", "message" => "Responde las tres preguntas para continuar."];
+                return ["status" => "danger", "message" => "Responde las dos preguntas de seguridad para continuar."];
             }
-            $answerHash = $savedAnswers["respuesta_{$index}_hash"] ?? "";
+            $answerHash = $savedAnswers["respuesta_{$slot}_hash"] ?? "";
             $answersMatch = password_verify(self::security_answer_digest($answer), $answerHash) && $answersMatch;
         }
+
         if(!$answersMatch){
             return ["status" => "danger", "message" => "Las respuestas no coinciden. Verifícalas e inténtalo nuevamente."];
         }
@@ -72,6 +98,17 @@ class recoveryController extends recoveryModel{
             if(!$this->reset_password_with_security_model($userId, $this->encryption($password))){
                 return ["status" => "danger", "message" => "No se pudo actualizar la contraseña. Vuelve a validar tus preguntas."];
             }
+            self::registrar_movimiento_model(
+                'Recuperación',
+                'Restablecer contraseña',
+                "Se restableció la contraseña mediante 2 preguntas de seguridad aleatorias (usuario #$userId).",
+                (string)$userId,
+                [
+                    'usuario_id' => $userId,
+                    'usuario_username' => 'Usuario #' . $userId,
+                    'usuario_nombre' => 'Recuperación por preguntas'
+                ]
+            );
         }catch(PDOException $exception){
             error_log("Security-question password reset could not access the database.");
             return ["status" => "danger", "message" => "No se pudo actualizar la contraseña en este momento. Inténtalo más tarde."];
@@ -169,6 +206,18 @@ class recoveryController extends recoveryModel{
                 "message" => "El enlace de recuperación no es válido o ya venció."
             ];
         }
+
+        self::registrar_movimiento_model(
+            'Recuperación',
+            'Restablecer contraseña',
+            "Se restableció una contraseña mediante enlace de correo electrónico.",
+            null,
+            [
+                'usuario_id' => null,
+                'usuario_username' => 'Recuperación Correo',
+                'usuario_nombre' => 'Enlace de recuperación'
+            ]
+        );
 
         return [
             "status" => "success",

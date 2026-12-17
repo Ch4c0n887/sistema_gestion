@@ -11,20 +11,37 @@ if (!class_exists('mainModel')) {
 
 class estudianteModel extends mainModel {
 
+    protected static function asegurar_columnas_archivo_estudiante($conexion = null) {
+        try {
+            $pdo = $conexion ?: self::conectar();
+            $cols = $pdo->query("SHOW COLUMNS FROM estudiante")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('archivado', $cols, true)) {
+                $pdo->exec("ALTER TABLE estudiante ADD COLUMN archivado TINYINT(1) NOT NULL DEFAULT 0 AFTER estado");
+            }
+            if (!in_array('fecha_archivado', $cols, true)) {
+                $pdo->exec("ALTER TABLE estudiante ADD COLUMN fecha_archivado DATETIME DEFAULT NULL AFTER archivado");
+            }
+            if (!in_array('lapso_archivado', $cols, true)) {
+                $pdo->exec("ALTER TABLE estudiante ADD COLUMN lapso_archivado INT DEFAULT NULL AFTER fecha_archivado");
+            }
+        } catch (Throwable $e) {}
+    }
+
     public function add_estudiante_model($datos) {
+        self::asegurar_columnas_archivo_estudiante();
         $sql = self::conectar()->prepare("
             INSERT INTO estudiante (
                 cedula, nombres, apellidos, fecha_nacimiento, sexo, lugar_nacimiento,
                 telefono, direccion_habitacion, correo, profesion_oficio, trabaja,
                 lugar_trabajo, carga_familiar, religion, estudia, institucion,
                 grado_instruccion, edad, lateralidad, peso, talla, talla_camisa,
-                talla_pantalon, talla_zapatos, id_estado, id_municipio, id_parroquia, estado
+                talla_pantalon, talla_zapatos, id_estado, id_municipio, id_parroquia, estado, archivado
             ) VALUES (
                 :Cedula, :Nombres, :Apellidos, :FechaNac, :Sexo, :LugarNac,
                 :Telefono, :Direccion, :Correo, :Profesion, :Trabaja,
                 :LugarTrabajo, :CargaFamiliar, :Religion, :Estudia, :Institucion,
                 :GradoInstruccion, :Edad, :Lateralidad, :Peso, :Talla, :TallaCamisa,
-                :TallaPantalon, :TallaZapatos, :IdEstado, :IdMunicipio, :IdParroquia, :Estado
+                :TallaPantalon, :TallaZapatos, :IdEstado, :IdMunicipio, :IdParroquia, :Estado, 0
             )
         ");
         $sql->bindParam(":Cedula", $datos['Cedula']);
@@ -60,13 +77,14 @@ class estudianteModel extends mainModel {
     }
 
     public function data_estudiante_model($tipo, $cedula) {
+        self::asegurar_columnas_archivo_estudiante();
         if ($tipo == "Unique") {
             $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE cedula = :Cedula");
             $sql->bindParam(":Cedula", $cedula);
         } elseif ($tipo == "Active") {
-            $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE estado = 'Activo' ORDER BY apellidos ASC, nombres ASC");
+            $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE estado = 'Activo' AND COALESCE(archivado, 0) = 0 ORDER BY apellidos ASC, nombres ASC");
         } else {
-            $sql = self::conectar()->prepare("SELECT * FROM estudiante ORDER BY cedula DESC");
+            $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE COALESCE(archivado, 0) = 0 ORDER BY cedula DESC");
         }
         $sql->execute();
         return $sql;

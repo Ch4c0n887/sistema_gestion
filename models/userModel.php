@@ -4,6 +4,23 @@
     /*------------ Modelo de usuario ------------------*/
     class userModel extends mainModel{
 
+        protected function asegurar_columna_foto_model($connection = null){
+            try{
+                $pdo = $connection ?: $this->conectar();
+                $st = $pdo->prepare("
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE table_schema = DATABASE()
+                      AND table_name = 'usuario'
+                      AND column_name = 'usuario_foto'
+                ");
+                $st->execute();
+                if((int)$st->fetchColumn() === 0){
+                    $pdo->exec("ALTER TABLE usuario ADD COLUMN usuario_foto VARCHAR(255) DEFAULT NULL AFTER usuario_bloqueado");
+                }
+            }catch(Throwable $e){}
+        }
+
         protected function obtener_roles_model(){
             $sql = $this->conectar()->prepare(
                 "SELECT rol_id, rol_descripcion
@@ -24,7 +41,7 @@
                 $userId = (int)$db->lastInsertId();
                 $this->save_security_questions_model($userId, $data['SecurityQuestions'], $db);
                 $db->commit();
-                return $sql;
+                return ["stmt" => $sql, "id" => $userId];
             } catch (PDOException $e) {
                 if($db->inTransaction()){
                     $db->rollBack();
@@ -50,7 +67,7 @@
                         }
                         throw $insertException;
                     }
-                    return $sql;
+                    return ["stmt" => $sql, "id" => $userId];
                 }
                 throw $e;
             }catch(Throwable $e){
@@ -169,6 +186,19 @@
             return $sql;
         }
 
+        protected function update_profile_photo_model($id, $fotoRuta){
+            $this->asegurar_columna_foto_model();
+            $sql = $this->conectar()->prepare("UPDATE usuario SET usuario_foto=:Foto WHERE usuario_id=:ID");
+            if($fotoRuta === null || $fotoRuta === ''){
+                $sql->bindValue(":Foto", null, PDO::PARAM_NULL);
+            }else{
+                $sql->bindValue(":Foto", $fotoRuta, PDO::PARAM_STR);
+            }
+            $sql->bindValue(":ID", (int)$id, PDO::PARAM_INT);
+            $sql->execute();
+            return $sql;
+        }
+
         protected function verify_profile_password_model($id, $password){
             $sql = $this->conectar()->prepare("SELECT usuario_id FROM usuario WHERE usuario_id=:ID AND usuario_password=:Password");
             $sql->bindParam(":ID", $id, PDO::PARAM_INT);
@@ -185,20 +215,47 @@
             return $sql;
         }
 
-        protected function delete_user_model($id){
-            $sql = $this->conectar()->prepare("DELETE FROM usuario WHERE usuario_id=:ID");
-            $sql->bindParam(":ID", $id, PDO::PARAM_INT);
+        protected function list_users_by_status_model($estatus = null){
+            $this->asegurar_columna_foto_model();
+            if($estatus === null){
+                $sql = $this->conectar()->prepare(
+                    "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, u.usuario_bloqueado, u.usuario_foto, r.rol_descripcion
+                    FROM usuario u
+                    LEFT JOIN rol r ON r.rol_id=u.usuario_rol
+                    ORDER BY u.usuario_id DESC"
+                );
+            }else{
+                $sql = $this->conectar()->prepare(
+                    "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, u.usuario_bloqueado, u.usuario_foto, r.rol_descripcion
+                    FROM usuario u
+                    LEFT JOIN rol r ON r.rol_id=u.usuario_rol
+                    WHERE u.usuario_estatus=:Estatus
+                    ORDER BY u.usuario_id DESC"
+                );
+                $sql->bindValue(":Estatus", (int)$estatus, PDO::PARAM_INT);
+            }
             $sql->execute();
             return $sql;
         }
 
         protected function list_users_model(){
-            $sql = $this->conectar()->prepare(
-                "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, u.usuario_bloqueado, r.rol_descripcion
-                FROM usuario u
-                LEFT JOIN rol r ON r.rol_id=u.usuario_rol
-                ORDER BY u.usuario_id DESC"
+            return $this->list_users_by_status_model(1);
+        }
+
+        protected function list_inactive_users_model(){
+            return $this->list_users_by_status_model(0);
+        }
+
+        protected function list_history_model($limite = 500){
+            $pdo = $this->conectar();
+            self::asegurar_tabla_historial_model($pdo);
+            $sql = $pdo->prepare(
+                "SELECT id_movimiento, usuario_id, usuario_username, usuario_nombre, modulo, accion, registro_id, detalle, ip_origen, fecha_hora
+                FROM historial_movimientos
+                ORDER BY id_movimiento DESC
+                LIMIT :Limite"
             );
+            $sql->bindValue(":Limite", max(1, (int)$limite), PDO::PARAM_INT);
             $sql->execute();
             return $sql;
         }
@@ -218,8 +275,9 @@
         }
 
         protected function get_user_model($id){
+            $this->asegurar_columna_foto_model();
             $sql = $this->conectar()->prepare(
-                "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, r.rol_descripcion
+                "SELECT u.usuario_id, u.usuario_nombre, u.usuario_apellido, u.usuario_email, u.usuario_telefono, u.usuario_rol, u.usuario_username, u.usuario_estatus, u.usuario_bloqueado, u.usuario_foto, r.rol_descripcion
                 FROM usuario u
                 LEFT JOIN rol r ON r.rol_id=u.usuario_rol
                 WHERE u.usuario_id=:ID"

@@ -1,5 +1,5 @@
 <?php
-    if($peticionAjax){
+    if(isset($peticionAjax) && $peticionAjax){
         if(file_exists("../model/userModel.php")){
             require_once "../model/userModel.php";
         }else{
@@ -36,6 +36,17 @@
 
         public function obtener_preguntas_seguridad_controller(){
             return self::security_question_catalog();
+        }
+
+        public function obtener_historial_movimientos_controller($limite = 500){
+            if(function_exists('app_require_history_access')){
+                app_require_history_access(false);
+            }
+            try {
+                return $this->list_history_model($limite)->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Throwable $e) {
+                return [];
+            }
         }
 
         private function preparar_preguntas_seguridad($suffix, $required){
@@ -88,7 +99,7 @@
             if(function_exists('app_require_administrator')){
                 app_require_administrator(true);
             }
-            /*== Recibir campos via POST ==*/
+
             $nombre = $this->clean_string($_POST['Nombres_reg'] ?? '');
             $apellido = $this->clean_string($_POST['Apellidos_reg'] ?? '');
             $email = $this->clean_string($_POST['Email_reg'] ?? '');
@@ -98,12 +109,10 @@
             $password = $this->clean_string($_POST['Password_reg'] ?? '');
             $password2 = $this->clean_string($_POST['Password_confirm_reg'] ?? '');
 
-            /*== Comprobar campos vacios ==*/
             if($nombre == "" || $apellido == "" || $email == "" || $telefono == "" || $rol == "" || $username == "" || $password == "" || $password2 == ""){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "No has llenado todos los campos que son obligatorios", "error");
             }
 
-            /*== Verificando integridad de los datos ==*/
             if($this->verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,30}", $nombre)){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "El Campo Nombre solo permite letras (entre 3 y 30 caracteres)", "error");
             }
@@ -112,38 +121,27 @@
                 $this->user_alert("simple", "Ocurrió un error inesperado", "El Campo Apellido solo permite letras (entre 3 y 30 caracteres)", "error");
             }
 
-            /*== Comprobando email ==*/
-            if(filter_var($email, FILTER_VALIDATE_EMAIL) && strlen($email) <= 30){
-                $check_email = $this->ejecutar_consulta_simple("SELECT usuario_email FROM usuario WHERE usuario_email='$email'");
-                if($check_email->rowCount() > 0){
-                    $this->user_alert("simple", "Ocurrió un error inesperado", "El EMAIL ingresado ya se encuentra registrado en el sistema", "error");
-                }
-            }else{
-                $this->user_alert("simple", "Ocurrió un error inesperado", "Ha ingresado un correo no válido", "error");
+            if(!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 30){
+                $this->user_alert("simple", "Ocurrió un error inesperado", "Ha ingresado un correo no válido (máximo 30 caracteres)", "error");
             }
 
-            /*== Comprobando telefono ==*/
             if($this->verificar_datos("[0-9+]{7,15}", $telefono)){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "El Campo Teléfono debe tener entre 7 y 15 dígitos numéricos", "error");
             }
 
-            /*== Comprobando rol activo ==*/
             $rol_id = filter_var($rol, FILTER_VALIDATE_INT);
             if($rol_id === false || $this->active_role_model($rol_id)->rowCount() !== 1){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "Seleccione un rol de usuario válido y activo", "error");
             }
 
-            /*== Comprobando usuario ==*/
             if($this->verificar_datos("[a-zA-Z0-9]{1,35}", $username)){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "El Campo Usuario solo permite letras y números (1 a 35 caracteres)", "error");
             }
 
-            $check_user = $this->ejecutar_consulta_simple("SELECT usuario_username FROM usuario WHERE usuario_username='$username'");
-            if($check_user->rowCount() > 0){
-                $this->user_alert("simple", "Ocurrió un error inesperado", "El NOMBRE DE USUARIO ingresado ya se encuentra registrado en el sistema", "error");
+            if($this->user_exists_model($email, $username, 0)->rowCount() > 0){
+                $this->user_alert("simple", "Usuario duplicado", "El correo electrónico o el nombre de usuario ya se encuentra registrado en el sistema", "error");
             }
 
-            /*== Comprobando contraseñas ==*/
             if($this->verificar_datos("[a-zA-Z0-9ñÑ$@.-]{7,35}", $password) || $this->verificar_datos("[a-zA-Z0-9ñÑ$@.-]{7,35}", $password2)){
                 $this->user_alert("simple", "Ocurrió un error inesperado", "Las contraseñas deben tener entre 7 y 35 caracteres válidos", "error");
             }
@@ -167,27 +165,34 @@
                 "SecurityQuestions" => $securityQuestions
             ];
 
-            $add_user = $this->add_user_model($data);
+            $resultado = $this->add_user_model($data);
 
-            if($add_user->rowCount() == 1){
+            if($resultado['stmt']->rowCount() == 1){
+                $rolNombre = (string)($this->role_description_model($rol_id) ?: $rol_id);
+                self::registrar_movimiento_model(
+                    'Usuarios',
+                    'Registrar',
+                    "Se creó el usuario '$username' ($nombre $apellido) con rol $rolNombre.",
+                    (string)$resultado['id']
+                );
                 $this->user_alert("limpiar", "Usuario registrado", "El usuario se ha registrado con éxito", "success");
             }else{
                 $this->user_alert("simple", "Ocurrió un error inesperado", "No se ha podido registrar el usuario", "error");
             }
         }
 
-        public function list_users_controller(){
-            if(function_exists('app_require_administrator')){
-                app_require_administrator(true);
-            }
-            $usuarios = $this->list_users_model()->fetchAll(PDO::FETCH_ASSOC);
+        private function render_users_rows($usuarios, $modo = 'activos'){
             if(!$usuarios){
-                return '<tr><td colspan="6" class="text-center text-muted py-4">No hay usuarios registrados.</td></tr>';
+                $textoVacio = $modo === 'inactivos'
+                    ? 'No hay usuarios inactivos en este momento.'
+                    : 'No hay usuarios activos registrados.';
+                return '<tr><td colspan="6" class="text-center text-muted py-4">' . $textoVacio . '</td></tr>';
             }
 
             $tabla = '';
             $appUrl = defined('APP_URL') ? APP_URL : '';
             $usuarioActual = (int)($_SESSION['id_ea'] ?? 0);
+            $esAdminPrincipal = function_exists('app_is_main_admin') && app_is_main_admin();
 
             foreach($usuarios as $usuario){
                 $id = (int)$usuario['usuario_id'];
@@ -205,6 +210,37 @@
                 );
                 $idEsc = htmlspecialchars((string)$id, ENT_QUOTES, 'UTF-8');
                 $protectedUser = $id === 1 || $id === $usuarioActual;
+                $nuevoEstatus = $activo ? 0 : 1;
+                $btnEstadoClass = $activo ? 'btn-accion-activo' : 'btn-accion-inactivo';
+                $btnEstadoIcon = $activo ? 'mdi-toggle-switch' : 'mdi-toggle-switch-off';
+                $btnEstadoTitle = $activo ? 'Deshabilitar usuario' : 'Habilitar usuario';
+
+                $btnEditar = '';
+                if($modo === 'activos'){
+                    $btnEditar = '
+                            <button type="button" class="btn btn-accion-editar"
+                                    data-usuario="' . $datos . '" data-toggle="modal" data-target="#ModalModificarUsuario"
+                                    onclick="cargarDatosUpdateUsuario(this)" title="Modificar" aria-label="Modificar usuario">
+                                <i class="mdi mdi-pencil"></i>
+                            </button>';
+                }
+
+                if($esAdminPrincipal){
+                    $btnEstadoHtml = '
+                            <form class="FormularioAjax d-inline" action="' . $appUrl . 'router/requestUser.php" method="POST" data-form="update">
+                                <input type="hidden" name="actualizarEstatusUsuario" value="1">
+                                <input type="hidden" name="usuario_id" value="' . $idEsc . '">
+                                <input type="hidden" name="usuario_estatus" value="' . $nuevoEstatus . '">
+                                <button type="submit" class="btn btn-accion-estado ' . $btnEstadoClass . '" title="' . $btnEstadoTitle . '" aria-label="' . $btnEstadoTitle . '"' . ($protectedUser ? ' disabled' : '') . '>
+                                    <i class="mdi ' . $btnEstadoIcon . '"></i>
+                                </button>
+                            </form>';
+                }else{
+                    $btnEstadoHtml = '
+                            <button type="button" class="btn btn-accion-estado btn-secondary" disabled title="Solo el usuario ADMIN principal puede desactivar o habilitar otros usuarios" aria-label="Acción reservada al usuario ADMIN">
+                                <i class="mdi mdi-lock-outline"></i>
+                            </button>';
+                }
 
                 $tabla .= '
                 <tr>
@@ -222,19 +258,7 @@
                                     data-usuario="' . $datos . '" data-toggle="modal" data-target="#ModalConsultaUsuario"
                                     onclick="cargarDatosConsultaUsuario(this)" title="Visualizar" aria-label="Visualizar usuario">
                                 <i class="mdi mdi-eye"></i>
-                            </button>
-                            <button type="button" class="btn btn-accion-editar"
-                                    data-usuario="' . $datos . '" data-toggle="modal" data-target="#ModalModificarUsuario"
-                                    onclick="cargarDatosUpdateUsuario(this)" title="Modificar" aria-label="Modificar usuario">
-                                <i class="mdi mdi-pencil"></i>
-                            </button>
-                            <form class="FormularioAjax d-inline" action="' . $appUrl . 'router/requestUser.php" method="POST" data-form="delete">
-                                <input type="hidden" name="eliminarUsuario" value="1">
-                                <input type="hidden" name="usuario_id" value="' . $idEsc . '">
-                                <button type="submit" class="btn btn-accion-estado btn-danger" title="Eliminar" aria-label="Eliminar usuario"' . ($protectedUser ? ' disabled' : '') . '>
-                                    <i class="mdi mdi-delete"></i>
-                                </button>
-                            </form>
+                            </button>' . $btnEditar . $btnEstadoHtml . '
                         </div>
                     </td>
                 </tr>';
@@ -243,13 +267,29 @@
             return $tabla;
         }
 
+        public function list_users_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
+            $usuarios = $this->list_users_model()->fetchAll(PDO::FETCH_ASSOC);
+            return $this->render_users_rows($usuarios, 'activos');
+        }
+
+        public function list_inactive_users_controller(){
+            if(function_exists('app_require_administrator')){
+                app_require_administrator(true);
+            }
+            $usuarios = $this->list_inactive_users_model()->fetchAll(PDO::FETCH_ASSOC);
+            return $this->render_users_rows($usuarios, 'inactivos');
+        }
+
         public function obtener_metricas_usuarios_controller(){
             $metricas = $this->user_metrics_model()->fetch(PDO::FETCH_ASSOC);
             return [
-                'total' => (int)$metricas['total'],
-                'activos' => (int)$metricas['activos'],
-                'inactivos' => (int)$metricas['inactivos'],
-                'roles' => (int)$metricas['roles']
+                'total' => (int)($metricas['total'] ?? 0),
+                'activos' => (int)($metricas['activos'] ?? 0),
+                'inactivos' => (int)($metricas['inactivos'] ?? 0),
+                'roles' => (int)($metricas['roles'] ?? 0)
             ];
         }
 
@@ -259,91 +299,6 @@
 
         public function get_profile_controller(){
             return $this->get_user_controller((int)($_SESSION['id_ea'] ?? 0));
-        }
-
-        public function update_profile_controller(){
-            $id = (int)($_SESSION['id_ea'] ?? 0);
-            $nombre = $this->clean_string($_POST['Nombres_reg'] ?? '');
-            $apellido = $this->clean_string($_POST['Apellidos_reg'] ?? '');
-            $email = $this->clean_string($_POST['Email_reg'] ?? '');
-            $telefono = $this->clean_string($_POST['Telefono_reg'] ?? '');
-            $username = $this->clean_string($_POST['Username_reg'] ?? '');
-
-            if($id < 1 || $nombre == "" || $apellido == "" || $email == "" || $telefono == "" || $username == ""){
-                $this->user_alert("simple", "Datos incompletos", "Completa todos los campos obligatorios.", "error");
-            }
-
-            if($this->verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,30}", $nombre) || $this->verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,30}", $apellido)){
-                $this->user_alert("simple", "Datos inválidos", "El nombre y el apellido deben tener entre 3 y 30 caracteres.", "error");
-            }
-
-            if(!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 30){
-                $this->user_alert("simple", "Correo inválido", "Ingresa un correo electrónico válido de hasta 30 caracteres.", "error");
-            }
-
-            if($this->verificar_datos("[0-9+]{7,15}", $telefono) || $this->verificar_datos("[a-zA-Z0-9]{1,35}", $username)){
-                $this->user_alert("simple", "Datos inválidos", "Verifica el formato del teléfono y del nombre de usuario.", "error");
-            }
-
-            if(!$this->get_user_model($id)->fetch(PDO::FETCH_ASSOC)){
-                $this->user_alert("simple", "Cuenta no encontrada", "No se encontró la cuenta asociada a esta sesión.", "error");
-            }
-
-            if($this->user_exists_model($email, $username, $id)->rowCount() > 0){
-                $this->user_alert("simple", "Datos ya registrados", "El correo o nombre de usuario ya pertenece a otra cuenta.", "error");
-            }
-
-            $updated = $this->update_profile_model([
-                "ID" => $id,
-                "Nombre" => $nombre,
-                "Apellido" => $apellido,
-                "Email" => $email,
-                "Telefono" => $telefono,
-                "Username" => $username
-            ]);
-
-            if($updated){
-                $_SESSION['usuario_ea'] = $username;
-                $_SESSION['nombre_ea'] = $nombre." ".$apellido;
-                $this->user_alert("recargar", "Perfil actualizado", "Tus datos personales se actualizaron correctamente.", "success");
-            }
-
-            $this->user_alert("simple", "Error", "No se pudieron actualizar tus datos personales.", "error");
-        }
-
-        public function update_profile_password_controller(){
-            $id = (int)($_SESSION['id_ea'] ?? 0);
-            $currentPassword = $this->clean_string($_POST['CurrentPassword_reg'] ?? '');
-            $newPassword = $this->clean_string($_POST['NewPassword_reg'] ?? '');
-            $confirmPassword = $this->clean_string($_POST['ConfirmPassword_reg'] ?? '');
-
-            if($id < 1 || $currentPassword == "" || $newPassword == "" || $confirmPassword == ""){
-                $this->user_alert("simple", "Datos incompletos", "Completa todos los campos de contraseña.", "error");
-            }
-
-            if($this->verificar_datos("[a-zA-Z0-9ñÑ$@.-]{7,35}", $newPassword)){
-                $this->user_alert("simple", "Contraseña inválida", "La nueva contraseña debe tener entre 7 y 35 caracteres.", "error");
-            }
-
-            if($newPassword !== $confirmPassword){
-                $this->user_alert("simple", "Las contraseñas no coinciden", "Confirma correctamente la nueva contraseña.", "error");
-            }
-
-            if($currentPassword === $newPassword){
-                $this->user_alert("simple", "Contraseña sin cambios", "La nueva contraseña debe ser diferente a la actual.", "error");
-            }
-
-            if($this->verify_profile_password_model($id, $this->encryption($currentPassword))->rowCount() !== 1){
-                $this->user_alert("simple", "Contraseña actual incorrecta", "Verifica tu contraseña actual e inténtalo nuevamente.", "error");
-            }
-
-            $updated = $this->update_profile_password_model($id, $this->encryption($newPassword));
-            if($updated){
-                session_regenerate_id(true);
-                $this->user_alert("recargar", "Contraseña actualizada", "Tu contraseña se cambió correctamente.", "success");
-            }
-
-            $this->user_alert("simple", "Error", "No se pudo actualizar la contraseña.", "error");
         }
 
         public function update_user_controller(){
@@ -365,12 +320,19 @@
                 $this->user_alert("simple", "Datos incompletos", "Completa todos los campos obligatorios.", "error");
             }
 
-            if(($id === 1 || $id === (int)($_SESSION['id_ea'] ?? 0)) && $estatus === 0){
-                $this->user_alert("simple", "Operación no permitida", "No puedes desactivar esta cuenta.", "error");
+            $usuarioExistente = $this->get_user_model($id)->fetch(PDO::FETCH_ASSOC);
+            if(!$usuarioExistente){
+                $this->user_alert("simple", "Usuario no encontrado", "El usuario seleccionado no existe.", "error");
             }
 
-            if(!$this->get_user_model($id)->fetch(PDO::FETCH_ASSOC)){
-                $this->user_alert("simple", "Usuario no encontrado", "El usuario seleccionado no existe.", "error");
+            $estatusActual = (int)$usuarioExistente['usuario_estatus'];
+            $esAdminPrincipal = function_exists('app_is_main_admin') && app_is_main_admin();
+            if($estatus !== $estatusActual && !$esAdminPrincipal){
+                $this->user_alert("simple", "Acceso restringido", "Solo el usuario ADMIN principal puede desactivar o habilitar otros usuarios.", "error");
+            }
+
+            if(($id === 1 || $id === (int)($_SESSION['id_ea'] ?? 0)) && $estatus === 0){
+                $this->user_alert("simple", "Operación no permitida", "No puedes desactivar esta cuenta.", "error");
             }
 
             if($this->verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,30}", $nombre) || $this->verificar_datos("[a-zA-ZáéíóúÁÉÍÓÚñÑ ]{3,30}", $apellido)){
@@ -430,6 +392,15 @@
                     $_SESSION['rol_nombre_ea'] = (string)$this->role_description_model($rol);
                     session_regenerate_id(true);
                 }
+
+                $estadoTxt = $estatus === 1 ? 'Activo' : 'Inactivo';
+                self::registrar_movimiento_model(
+                    'Usuarios',
+                    'Modificar',
+                    "Se actualizaron los datos del usuario '$username' ($nombre $apellido, estado: $estadoTxt).",
+                    (string)$id
+                );
+
                 $this->user_alert("recargar", "Usuario actualizado", "Los datos del usuario se actualizaron correctamente.", "success");
             }
 
@@ -437,9 +408,12 @@
         }
 
         public function update_user_status_controller(){
-            if(function_exists('app_require_administrator')){
+            if(function_exists('app_require_main_admin')){
+                app_require_main_admin(true);
+            }elseif(function_exists('app_require_administrator')){
                 app_require_administrator(true);
             }
+
             $id = filter_var($_POST['usuario_id'] ?? '', FILTER_VALIDATE_INT);
             $status = filter_var($_POST['usuario_estatus'] ?? '', FILTER_VALIDATE_INT);
 
@@ -448,44 +422,153 @@
             }
 
             if($id === 1 || $id === (int)($_SESSION['id_ea'] ?? 0)){
-                $this->user_alert("simple", "Operación no permitida", "No puedes modificar el estatus de esta cuenta.", "error");
+                $this->user_alert("simple", "Operación no permitida", "No puedes deshabilitar esta cuenta.", "error");
             }
 
-            if(!$this->get_user_model($id)->fetch(PDO::FETCH_ASSOC)){
+            $usuarioObj = $this->get_user_model($id)->fetch(PDO::FETCH_ASSOC);
+            if(!$usuarioObj){
                 $this->user_alert("simple", "Usuario no encontrado", "El usuario seleccionado no existe.", "error");
             }
 
             $updated = $this->update_user_status_model($id, $status);
             if($updated){
-                $this->user_alert("recargar", "Estatus actualizado", "El estatus del usuario se actualizó correctamente.", "success");
+                $accion = $status === 1 ? 'Habilitar' : 'Deshabilitar';
+                $estadoTxt = $status === 1 ? 'habilitado (Activo)' : 'deshabilitado (Inactivo)';
+                self::registrar_movimiento_model(
+                    'Usuarios',
+                    $accion,
+                    "El usuario '" . $usuarioObj['usuario_username'] . "' (" . $usuarioObj['usuario_nombre'] . " " . $usuarioObj['usuario_apellido'] . ") fue $estadoTxt.",
+                    (string)$id
+                );
+                $this->user_alert("recargar", "Estatus actualizado", "El usuario ha sido $estadoTxt correctamente.", "success");
             }
 
             $this->user_alert("simple", "Error", "No se pudo modificar el estatus del usuario.", "error");
         }
 
-        public function delete_user_controller(){
-            if(function_exists('app_require_administrator')){
-                app_require_administrator(true);
+        private function eliminar_archivo_foto_anterior($rutaRelativa){
+            $rutaRelativa = ltrim(str_replace('\\', '/', (string)$rutaRelativa), '/');
+            if($rutaRelativa === '' || strpos($rutaRelativa, 'views/assets/images/profiles/') !== 0){
+                return;
             }
-            $id = filter_var($_POST['usuario_id'] ?? '', FILTER_VALIDATE_INT);
-
-            if($id === false || $id < 1){
-                $this->user_alert("simple", "Datos inválidos", "No se pudo eliminar el usuario.", "error");
+            $baseDir = realpath(dirname(__DIR__) . '/views/assets/images/profiles');
+            $fullPath = realpath(dirname(__DIR__) . '/' . $rutaRelativa);
+            if($baseDir && $fullPath && strpos($fullPath, $baseDir) === 0 && is_file($fullPath)){
+                @unlink($fullPath);
             }
+        }
 
-            if($id === 1 || $id === (int)($_SESSION['id_ea'] ?? 0)){
-                $this->user_alert("simple", "Operación no permitida", "No puedes eliminar esta cuenta.", "error");
-            }
-
-            if(!$this->get_user_model($id)->fetch(PDO::FETCH_ASSOC)){
-                $this->user_alert("simple", "Usuario no encontrado", "El usuario seleccionado no existe.", "error");
-            }
-
-            $deleted = $this->delete_user_model($id);
-            if($deleted){
-                $this->user_alert("recargar", "Usuario eliminado", "El usuario se eliminó correctamente.", "success");
+        public function update_profile_photo_controller(){
+            $id = (int)($_SESSION['id_ea'] ?? 0);
+            if($id < 1){
+                $this->user_alert("simple", "Sesión inválida", "Vuelve a iniciar sesión para actualizar tu foto.", "error");
             }
 
-            $this->user_alert("simple", "Error", "No se pudo eliminar el usuario.", "error");
+            $usuario = $this->get_user_model($id)->fetch(PDO::FETCH_ASSOC);
+            if(!$usuario){
+                $this->user_alert("simple", "Cuenta no encontrada", "No se encontró el usuario de la sesión actual.", "error");
+            }
+
+            if(!isset($_FILES['foto_perfil']) || !is_array($_FILES['foto_perfil'])){
+                $this->user_alert("simple", "Sin imagen", "Selecciona una imagen antes de guardar.", "warning");
+            }
+
+            $archivo = $_FILES['foto_perfil'];
+            $errorCode = (int)($archivo['error'] ?? UPLOAD_ERR_NO_FILE);
+            if($errorCode === UPLOAD_ERR_NO_FILE){
+                $this->user_alert("simple", "Sin imagen", "Selecciona una imagen JPG, PNG o WEBP.", "warning");
+            }
+            if($errorCode === UPLOAD_ERR_INI_SIZE || $errorCode === UPLOAD_ERR_FORM_SIZE){
+                $this->user_alert("simple", "Archivo muy grande", "La imagen supera el tamaño máximo permitido (3 MB).", "warning");
+            }
+            if($errorCode !== UPLOAD_ERR_OK){
+                $this->user_alert("simple", "Error de carga", "No se pudo subir la imagen seleccionada.", "error");
+            }
+
+            $maxBytes = 3 * 1024 * 1024;
+            if((int)($archivo['size'] ?? 0) <= 0 || (int)$archivo['size'] > $maxBytes){
+                $this->user_alert("simple", "Tamaño no permitido", "La imagen debe pesar máximo 3 MB.", "warning");
+            }
+
+            $tmpPath = (string)($archivo['tmp_name'] ?? '');
+            if($tmpPath === '' || !is_uploaded_file($tmpPath) || @getimagesize($tmpPath) === false){
+                $this->user_alert("simple", "Archivo inválido", "El archivo seleccionado no es una imagen válida.", "error");
+            }
+
+            $mime = '';
+            if(function_exists('finfo_open')){
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                if($finfo){
+                    $mime = (string)finfo_file($finfo, $tmpPath);
+                    finfo_close($finfo);
+                }
+            }
+            if($mime === ''){
+                $info = @getimagesize($tmpPath);
+                $mime = (string)($info['mime'] ?? '');
+            }
+
+            $extensiones = [
+                'image/jpeg' => 'jpg',
+                'image/png'  => 'png',
+                'image/webp' => 'webp'
+            ];
+            if(!isset($extensiones[$mime])){
+                $this->user_alert("simple", "Formato no compatible", "Solo se permiten imágenes en formato JPG, PNG o WEBP.", "warning");
+            }
+
+            $carpetaRel = 'views/assets/images/profiles';
+            $carpetaAbs = dirname(__DIR__) . '/' . $carpetaRel;
+            if(!is_dir($carpetaAbs) && !@mkdir($carpetaAbs, 0755, true)){
+                $this->user_alert("simple", "Error de servidor", "No se pudo crear la carpeta de imágenes de perfil.", "error");
+            }
+
+            $nombreArchivo = 'user_' . $id . '_' . bin2hex(random_bytes(8)) . '.' . $extensiones[$mime];
+            $destinoAbs = $carpetaAbs . '/' . $nombreArchivo;
+            $rutaRelativa = $carpetaRel . '/' . $nombreArchivo;
+
+            if(!move_uploaded_file($tmpPath, $destinoAbs)){
+                $this->user_alert("simple", "Error al guardar", "No se pudo guardar la imagen en el servidor.", "error");
+            }
+
+            $fotoAnterior = (string)($usuario['usuario_foto'] ?? '');
+            $this->update_profile_photo_model($id, $rutaRelativa);
+            $this->eliminar_archivo_foto_anterior($fotoAnterior);
+            $_SESSION['foto_ea'] = $rutaRelativa;
+
+            self::registrar_movimiento_model(
+                'Perfil',
+                'Cambiar foto',
+                "El usuario '" . ($usuario['usuario_username'] ?? '') . "' actualizó su foto de perfil.",
+                (string)$id
+            );
+
+            $this->user_alert("recargar", "Foto actualizada", "Tu foto de perfil se actualizó correctamente.", "success");
+        }
+
+        public function delete_profile_photo_controller(){
+            $id = (int)($_SESSION['id_ea'] ?? 0);
+            if($id < 1){
+                $this->user_alert("simple", "Sesión inválida", "Vuelve a iniciar sesión para continuar.", "error");
+            }
+
+            $usuario = $this->get_user_model($id)->fetch(PDO::FETCH_ASSOC);
+            if(!$usuario){
+                $this->user_alert("simple", "Cuenta no encontrada", "No se encontró el usuario de la sesión actual.", "error");
+            }
+
+            $fotoAnterior = (string)($usuario['usuario_foto'] ?? '');
+            $this->update_profile_photo_model($id, null);
+            $this->eliminar_archivo_foto_anterior($fotoAnterior);
+            $_SESSION['foto_ea'] = '';
+
+            self::registrar_movimiento_model(
+                'Perfil',
+                'Restaurar foto',
+                "El usuario '" . ($usuario['usuario_username'] ?? '') . "' restauró su foto de perfil por defecto.",
+                (string)$id
+            );
+
+            $this->user_alert("recargar", "Foto restaurada", "Se restauró la imagen de perfil predeterminada.", "success");
         }
     }

@@ -46,9 +46,23 @@ class profesorModel extends mainModel {
         if (!in_array('codigo_especialidad', $cols)) {
             $pdo->exec("ALTER TABLE profesor ADD COLUMN codigo_especialidad INT DEFAULT NULL AFTER id_parroquia");
         }
+        if (!in_array('cargo', $cols)) {
+            $pdo->exec("ALTER TABLE profesor ADD COLUMN cargo ENUM('Docente','Administrativo','Director') NOT NULL DEFAULT 'Docente' AFTER codigo_especialidad");
+        }
         if (!in_array('estado', $cols)) {
             $pdo->exec("ALTER TABLE profesor ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
         }
+        if (!in_array('director_activo_unico', $cols)) {
+            try {
+                $pdo->exec("ALTER TABLE profesor ADD COLUMN director_activo_unico TINYINT GENERATED ALWAYS AS (IF(cargo = 'Director' AND estado = 'Activo', 1, NULL)) STORED AFTER cargo");
+            } catch (Throwable $e) {}
+        }
+        try {
+            $idx = $pdo->query("SHOW INDEX FROM profesor WHERE Key_name = 'uk_profesor_director_unico'")->fetchAll(PDO::FETCH_ASSOC);
+            if (empty($idx)) {
+                $pdo->exec("ALTER TABLE profesor ADD UNIQUE KEY uk_profesor_director_unico (director_activo_unico)");
+            }
+        } catch (Throwable $e) {}
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS profesor_curso (
@@ -69,7 +83,35 @@ class profesorModel extends mainModel {
         ");
     }
 
-    // INTERFAZ 1: Guardar Profesor con Estado, Municipio, Parroquia y Especialidad
+    public static function existe_director_activo_model($cedulaExcluir = '') {
+        self::asegurar_estructura_profesor();
+        $sql = self::conectar()->prepare("
+            SELECT cedula, nombre_profesor, apellidos
+            FROM profesor
+            WHERE cargo = 'Director'
+              AND estado = 'Activo'
+              AND cedula <> :CedulaExcluir
+            LIMIT 1
+        ");
+        $sql->bindValue(":CedulaExcluir", (string)$cedulaExcluir, PDO::PARAM_STR);
+        $sql->execute();
+        return $sql->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public static function obtener_profesor_por_cedula_model($cedula) {
+        self::asegurar_estructura_profesor();
+        $sql = self::conectar()->prepare("
+            SELECT cedula, nombre_profesor, apellidos, cargo, estado
+            FROM profesor
+            WHERE cedula = :Cedula
+            LIMIT 1
+        ");
+        $sql->bindValue(":Cedula", (string)$cedula, PDO::PARAM_STR);
+        $sql->execute();
+        return $sql->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // INTERFAZ 1: Guardar Profesor con Estado, Municipio, Parroquia, Especialidad y Cargo
     public static function add_profesor_con_especialidad_model($datos) {
         self::asegurar_estructura_profesor();
         $pdo = self::conectar();
@@ -79,12 +121,12 @@ class profesorModel extends mainModel {
                 cedula, nombre_profesor, apellidos, fecha_nacimiento, edad, sexo,
                 lugar_nacimiento, telefono, direccion_habitacion, correo_electronico,
                 id_estado, id_municipio, id_parroquia,
-                codigo_especialidad, estado
+                codigo_especialidad, cargo, estado
             ) VALUES (
                 :Cedula, :Nombres, :Apellidos, :FechaNac, :Edad, :Sexo,
                 :LugarNac, :Telefono, :Direccion, :Correo,
                 :IdEstado, :IdMunicipio, :IdParroquia,
-                :Especialidad, :Estado
+                :Especialidad, :Cargo, :Estado
             )
         ");
         $sql->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
@@ -101,10 +143,11 @@ class profesorModel extends mainModel {
         $sql->bindValue(":IdMunicipio", !empty($datos['IdMunicipio']) ? (int)$datos['IdMunicipio'] : null, !empty($datos['IdMunicipio']) ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $sql->bindValue(":IdParroquia", !empty($datos['IdParroquia']) ? (int)$datos['IdParroquia'] : null, !empty($datos['IdParroquia']) ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $sql->bindValue(":Especialidad", (int)$datos['Especialidad'], PDO::PARAM_INT);
+        $sql->bindValue(":Cargo", $datos['Cargo'], PDO::PARAM_STR);
         $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
         $sql->execute();
 
-        // Guardar también en la tabla relacional profesor_especialidad
+        // Guardar también en la tabla relacional profesor_especialidad si existe
         try {
             $rel = $pdo->prepare("INSERT INTO profesor_especialidad (codigo_especialidad, cod_profesor) VALUES (:Esp, :Ced)");
             $rel->bindValue(":Esp", (int)$datos['Especialidad'], PDO::PARAM_INT);
@@ -116,8 +159,9 @@ class profesorModel extends mainModel {
     }
 
     public static function obtener_profesor_para_curso_model($cedula) {
+        self::asegurar_estructura_profesor();
         $sql = self::conectar()->prepare("
-            SELECT p.cedula, p.nombre_profesor, p.apellidos, p.codigo_especialidad, p.estado,
+            SELECT p.cedula, p.nombre_profesor, p.apellidos, p.codigo_especialidad, p.cargo, p.estado,
                    e.descripcion AS nombre_especialidad
             FROM profesor p
             LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
@@ -222,20 +266,22 @@ class profesorModel extends mainModel {
     }
 
     public static function listar_profesores_para_curso_model() {
+        self::asegurar_estructura_profesor();
         return self::conectar()->query("
-            SELECT p.cedula, p.nombre_profesor, p.apellidos, e.descripcion AS nombre_especialidad
+            SELECT p.cedula, p.nombre_profesor, p.apellidos, p.cargo, e.descripcion AS nombre_especialidad
             FROM profesor p
             INNER JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
             WHERE p.estado = 'Activo' AND e.estado = 'Activo'
-            ORDER BY p.apellidos, p.nombre_profesor
+            ORDER BY FIELD(p.cargo, 'Docente', 'Director', 'Administrativo'), p.apellidos, p.nombre_profesor
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public static function listar_asignaciones_curso_model() {
+        self::asegurar_estructura_profesor();
         return self::conectar()->query("
             SELECT pc.id_asignacion, pc.cedula_profesor, pc.codigo_curso,
                    pc.fecha_registro, pc.observacion, pc.estado,
-                   p.nombre_profesor, p.apellidos,
+                   p.nombre_profesor, p.apellidos, p.cargo,
                    e.descripcion AS nombre_especialidad,
                    c.nombre_curso, c.seccion, c.estado AS estado_curso,
                    pr.codigo_programa, pr.nombre_programa, pr.codigo_motor_asociado,
@@ -265,6 +311,7 @@ class profesorModel extends mainModel {
                 id_municipio = :IdMunicipio,
                 id_parroquia = :IdParroquia,
                 codigo_especialidad = :Especialidad,
+                cargo = :Cargo,
                 estado = :Estado
             WHERE cedula = :Cedula
         ");
@@ -278,6 +325,7 @@ class profesorModel extends mainModel {
         $sql->bindValue(":IdMunicipio", !empty($datos['IdMunicipio']) ? (int)$datos['IdMunicipio'] : null, !empty($datos['IdMunicipio']) ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $sql->bindValue(":IdParroquia", !empty($datos['IdParroquia']) ? (int)$datos['IdParroquia'] : null, !empty($datos['IdParroquia']) ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $sql->bindValue(":Especialidad", (int)$datos['Especialidad'], PDO::PARAM_INT);
+        $sql->bindValue(":Cargo", $datos['Cargo'], PDO::PARAM_STR);
         $sql->bindValue(":Estado", $datos['Estado'], PDO::PARAM_STR);
         $sql->bindValue(":Cedula", $datos['Cedula'], PDO::PARAM_STR);
         $sql->execute();
