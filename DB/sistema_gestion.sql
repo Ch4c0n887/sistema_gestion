@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: localhost:3306
--- Tiempo de generación: 14-12-2026 a las 02:07:01
+-- Tiempo de generación: 18-12-2026 a las 02:50:07
 -- Versión del servidor: 8.0.30
 -- Versión de PHP: 8.4.15
 
@@ -68,37 +68,6 @@ DELIMITER ;
 -- --------------------------------------------------------
 
 --
--- Estructura de tabla para la tabla `area_de_formacion`
---
-
-CREATE TABLE `area_de_formacion` (
-  `codigo_area_formacion` int NOT NULL,
-  `codigo` varchar(30) NOT NULL,
-  `nombre_area` varchar(100) NOT NULL,
-  `descripcion` varchar(255) NOT NULL,
-  `codigo_curso` int NOT NULL,
-  `fecha_registro` date NOT NULL,
-  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
-) ;
-
---
--- Disparadores `area_de_formacion`
---
-DELIMITER $$
-CREATE TRIGGER `trg_bi_area_formacion_codigo` BEFORE INSERT ON `area_de_formacion` FOR EACH ROW BEGIN
-  IF NEW.codigo IS NULL OR TRIM(NEW.codigo) = '' OR NEW.codigo = 'AR-GEN' THEN
-    SET NEW.codigo = CONCAT('AR-', UPPER(SUBSTRING(REPLACE(NEW.nombre_area, ' ', ''), 1, 4)), '-', FLOOR(100 + RAND() * 900));
-  END IF;
-  IF NEW.fecha_registro IS NULL THEN
-    SET NEW.fecha_registro = CURDATE();
-  END IF;
-END
-$$
-DELIMITER ;
-
--- --------------------------------------------------------
-
---
 -- Estructura de tabla para la tabla `cursos`
 --
 
@@ -120,33 +89,33 @@ CREATE TABLE `cursos` (
 --
 
 INSERT INTO `cursos` (`codigo_curso`, `codigo`, `nombre_curso`, `seccion`, `codigo_programa`, `duracion`, `modalidad`, `turno`, `cupo_maximo`, `estado`) VALUES
-(1, 'CUR-001', 'Cocina Básica', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(2, 'CUR-002', 'Cocina Nacional', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(3, 'CUR-003', 'Cocina Internacional', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(4, 'CUR-004', 'Cocina Alternativa', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(5, 'CUR-005', 'Cocina Vegetariana', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(6, 'CUR-006', 'Dulcería Criolla', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(7, 'CUR-007', 'Panadería y Pastelería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(8, 'CUR-008', 'Repostería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(9, 'CUR-009', 'Cocteles y Pasapalos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(10, 'CUR-010', 'Cocina Avanzada', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(11, 'CUR-011', 'Cocina para Eventos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(12, 'CUR-012', 'Conservación de Alimentos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(13, 'CUR-013', 'Confitería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(14, 'CUR-014', 'Elaboración de Productos Lácteos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(15, 'CUR-015', 'Elaboración de Embutidos', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(16, 'CUR-016', 'Bartender', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(17, 'CUR-017', 'BIOFERTILIZANTES Y BIOCONTROLADORES', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(18, 'CUR-018', 'Siembra Urbana (cultivos protegidos y casa de cultivos)', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(19, 'CUR-019', 'Viveros', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(20, 'CUR-020', 'Cultivos Organopónicos', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(21, 'CUR-021', 'Patios Productivos', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(22, 'CUR-022', 'Producción de Semillas Orgánicas', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(23, 'CUR-023', 'Siembra de Ciclo Corto', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(24, 'CUR-024', 'Siembra de Ciclo Largo', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(25, 'CUR-025', 'Pesca Tradicional', 'Única', 3, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
-(26, 'CUR-026', 'Canículas', 'Única', 3, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
-(27, 'CUR-027', 'Piscicultura', 'Única', 3, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
+(1, 'CUR-001', 'Cocina Básica', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(2, 'CUR-002', 'Cocina Nacional', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(3, 'CUR-003', 'Cocina Internacional', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(4, 'CUR-004', 'Cocina Alternativa', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(5, 'CUR-005', 'Cocina Vegetariana', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(6, 'CUR-006', 'Dulcería Criolla', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(7, 'CUR-007', 'Panadería y Pastelería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(8, 'CUR-008', 'Repostería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(9, 'CUR-009', 'Cocteles y Pasapalos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(10, 'CUR-010', 'Cocina Avanzada', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(11, 'CUR-011', 'Cocina para Eventos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(12, 'CUR-012', 'Conservación de Alimentos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(13, 'CUR-013', 'Confitería', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(14, 'CUR-014', 'Elaboración de Productos Lácteos', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(15, 'CUR-015', 'Elaboración de Embutidos', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(16, 'CUR-016', 'Bartender', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(17, 'CUR-017', 'BIOFERTILIZANTES Y BIOCONTROLADORES', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(18, 'CUR-018', 'Siembra Urbana (cultivos protegidos y casa de cultivos)', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(19, 'CUR-019', 'Viveros', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(20, 'CUR-020', 'Cultivos Organopónicos', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(21, 'CUR-021', 'Patios Productivos', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(22, 'CUR-022', 'Producción de Semillas Orgánicas', 'Única', 2, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(23, 'CUR-023', 'Siembra de Ciclo Corto', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(24, 'CUR-024', 'Siembra de Ciclo Largo', 'Única', 2, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(25, 'CUR-025', 'Pesca Tradicional', 'Única', 3, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(26, 'CUR-026', 'Canículas', 'Única', 3, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
+(27, 'CUR-027', 'Piscicultura', 'Única', 3, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
 (28, 'CUR-028', 'Cosmetología', 'Única', 4, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
 (29, 'CUR-029', 'Perfumería Artesanal', 'Única', 4, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
 (30, 'CUR-030', 'Elaboración de Aceites Artesanales', 'Única', 4, 'Anual', 'Presencial', 'Tarde', 25, 'Activo'),
@@ -400,7 +369,8 @@ INSERT INTO `especialidad` (`codigo_especialidad`, `codigo`, `descripcion`, `id_
 (71, 'ESP-071', 'Mecánica y Reparación de Motocicletas', 12, 'Activo'),
 (72, 'ESP-072', 'Jardinería, Floristería y Viverismo', 12, 'Activo'),
 (73, '73', 'INGENIERO EN AGROECOLOGIA', 6, 'Activo'),
-(74, '74', 'INGENIERO', 1, 'Activo');
+(74, '74', 'INGENIERO', 1, 'Activo'),
+(75, '75', 'AGRONOMO', 9, 'Activo');
 
 --
 -- Disparadores `especialidad`
@@ -507,15 +477,18 @@ CREATE TABLE `estudiante` (
   `id_lugar_trabajo` int DEFAULT NULL,
   `id_institucion` int DEFAULT NULL,
   `id_grado` int DEFAULT NULL,
-  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
+  `estado` varchar(20) NOT NULL DEFAULT 'Activo',
+  `archivado` tinyint(1) NOT NULL DEFAULT '0',
+  `fecha_archivado` datetime DEFAULT NULL,
+  `lapso_archivado` int DEFAULT NULL
 ) ;
 
 --
 -- Volcado de datos para la tabla `estudiante`
 --
 
-INSERT INTO `estudiante` (`cedula`, `nombres`, `apellidos`, `fecha_nacimiento`, `sexo`, `lugar_nacimiento`, `telefono`, `direccion_habitacion`, `correo`, `profesion_oficio`, `trabaja`, `lugar_trabajo`, `carga_familiar`, `religion`, `estudia`, `institucion`, `grado_instruccion`, `edad`, `lateralidad`, `peso`, `talla`, `talla_camisa`, `talla_pantalon`, `talla_zapatos`, `id_estado`, `id_municipio`, `id_parroquia`, `id_lugar_trabajo`, `id_institucion`, `id_grado`, `estado`) VALUES
-('32818208', 'MARIANGEL ANDREA', 'RAMIREZ CHACON', '2007-09-14', 'F', 'LA CRUZ ROJA, SAN CRISTÓBAL, TÁCHIRA', '04125242782', 'EL 2', 'mariangelandrear@gmail.com', 'NADA', 0, 'No aplica', 1, 'CATOLICA', 0, 'Ninguna', 'SECUNDARIA COMPLETA BACHILLER', 19, 'D', 66.00, 1.00, 'M', '32', '38', 21, 274, 223, NULL, NULL, NULL, 'Activo');
+INSERT INTO `estudiante` (`cedula`, `nombres`, `apellidos`, `fecha_nacimiento`, `sexo`, `lugar_nacimiento`, `telefono`, `direccion_habitacion`, `correo`, `profesion_oficio`, `trabaja`, `lugar_trabajo`, `carga_familiar`, `religion`, `estudia`, `institucion`, `grado_instruccion`, `edad`, `lateralidad`, `peso`, `talla`, `talla_camisa`, `talla_pantalon`, `talla_zapatos`, `id_estado`, `id_municipio`, `id_parroquia`, `id_lugar_trabajo`, `id_institucion`, `id_grado`, `estado`, `archivado`, `fecha_archivado`, `lapso_archivado`) VALUES
+('32818208', 'MARIANGEL ANDREA', 'RAMIREZ CHACON', '2007-09-14', 'F', 'LA CRUZ ROJA, SAN CRISTÓBAL, TÁCHIRA', '04125242782', 'EL 2', 'mariangelandrear@gmail.com', 'NADA', 0, 'No aplica', 1, 'CATOLICA', 0, 'Ninguna', 'SECUNDARIA COMPLETA BACHILLER', 19, 'D', 66.00, 1.00, 'M', '32', '38', 21, 274, 223, NULL, NULL, NULL, 'Activo', 0, NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -554,6 +527,100 @@ DELIMITER ;
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `historial_movimientos`
+--
+
+CREATE TABLE `historial_movimientos` (
+  `id_movimiento` int NOT NULL,
+  `usuario_id` int DEFAULT NULL,
+  `usuario_username` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Sistema',
+  `usuario_nombre` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Sistema',
+  `modulo` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `accion` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `registro_id` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `detalle` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ip_origen` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `fecha_hora` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `historial_movimientos`
+--
+
+INSERT INTO `historial_movimientos` (`id_movimiento`, `usuario_id`, `usuario_username`, `usuario_nombre`, `modulo`, `accion`, `registro_id`, `detalle`, `ip_origen`, `fecha_hora`) VALUES
+(1, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Profesores', 'Registrar', '32127995', 'Se registró a TUTORIALES JUEGOS Y DIVERSION (C.I: 32127995) con el cargo Administrativo.', '::1', '2026-12-16 23:41:40'),
+(2, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Profesor-Curso', 'Asignar curso', '32127995-3', 'Se enlazó a TUTORIALES JUEGOS Y DIVERSION (C.I: 32127995) con el curso #3.', '::1', '2026-12-16 23:42:07'),
+(3, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Instituciones', 'Registrar', NULL, 'Se registró la institución \'IUTEP\' (Pública).', '::1', '2026-12-16 23:43:23'),
+(4, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 00:22:14'),
+(5, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:04:57'),
+(6, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 14:05:00'),
+(7, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:05:02'),
+(8, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Motores', 'Registrar', 'RAMON', 'Se registró el motor productivo \'RAMON\' (estado: Activo).', '::1', '2026-12-17 14:05:24'),
+(9, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Registrar', '2', 'Se creó el lapso \'SEGUNDO MOMENTO ACADEMICO\' (#2, del 2027-11-11 al 2027-12-11, estado: Activo).', '::1', '2026-12-17 14:06:54'),
+(10, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Planillas', 'Deshabilitar', '1', 'Se cambió el estado de la planilla #1 de Activo a Inactivo.', '::1', '2026-12-17 14:23:19'),
+(11, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Migrar estudiantes', '1->2', 'Migración de \'PRIMER MOMENTO ACADEMICO\' (#1) hacia \'SEGUNDO MOMENTO ACADEMICO\' (#2): 0 planilla(s) activa(s) transferidas y 1 estudiante(s) inactivo(s) (1 planilla(s)) enviados a Archivados.', '::1', '2026-12-17 14:23:47'),
+(12, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 14:24:18'),
+(13, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 14:25:01'),
+(14, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-17 14:25:09'),
+(15, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-17 14:25:12'),
+(16, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:25:13'),
+(17, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Profesores', 'Modificar', '32127995', 'Se actualizaron los datos de TUTORIALES JUEGOS Y DIVERSION (C.I: 32127995), cargo: Director, estado: Activo.', '::1', '2026-12-17 14:27:58'),
+(18, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 14:33:43'),
+(19, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-17 14:33:49'),
+(20, 3, 'ROSI2', 'ROSI MARTINEZ', 'Perfil', 'Cambiar foto', '3', 'El usuario \'ROSI2\' actualizó su foto de perfil.', '::1', '2026-12-17 14:39:01'),
+(21, 3, 'ROSI2', 'ROSI MARTINEZ', 'Perfil', 'Restaurar foto', '3', 'El usuario \'ROSI2\' restauró su foto de perfil por defecto.', '::1', '2026-12-17 14:39:06'),
+(22, 3, 'ROSI2', 'ROSI MARTINEZ', 'Perfil', 'Cambiar foto', '3', 'El usuario \'ROSI2\' actualizó su foto de perfil.', '::1', '2026-12-17 14:39:20'),
+(23, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-17 14:39:35'),
+(24, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:39:37'),
+(25, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 14:47:34'),
+(26, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:47:35'),
+(27, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 14:48:08'),
+(28, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-17 14:48:12'),
+(29, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-17 14:58:07'),
+(30, 3, 'Usuario #3', 'Recuperación por preguntas', 'Recuperación', 'Restablecer contraseña', '3', 'Se restableció la contraseña mediante 2 preguntas de seguridad aleatorias (usuario #3).', '::1', '2026-12-17 14:58:33'),
+(31, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 14:58:41'),
+(32, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Perfil', 'Cambiar foto', '1', 'El usuario \'ADMIN\' actualizó su foto de perfil.', '::1', '2026-12-17 15:00:43'),
+(33, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Modificar', '1', 'Se modificó el lapso #1 (antes: \'PRIMER MOMENTO ACADEMICO\' / Inactivo; ahora: \'PRIMER MOMENTO ACADEMICO\', del 2027-10-20 al 2027-11-20, estado: Inactivo).', '::1', '2026-12-17 15:11:49'),
+(34, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Registrar', '3', 'Se creó el lapso \'TERCER MOMENTO ACADEMICO\' (#3, del 2026-12-17 al 2027-02-17, estado inicial: Activo).', '::1', '2026-12-17 15:15:10'),
+(35, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 15:18:21'),
+(36, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 15:24:41'),
+(37, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Motores', 'Deshabilitar', '1', 'Se cambió el estado del motor \'Agroalimentario\' (#1) de Activo a Inactivo.', '::1', '2026-12-17 15:31:02'),
+(38, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Motores', 'Habilitar', '1', 'Se cambió el estado del motor \'Agroalimentario\' (#1) de Inactivo a Activo.', '::1', '2026-12-17 15:31:07'),
+(39, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 15:39:04'),
+(40, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 15:39:06'),
+(41, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 20:58:43'),
+(42, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 21:16:31'),
+(43, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-17 21:16:43'),
+(44, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Deshabilitar', '3', 'Se cambió el estado del lapso \'TERCER MOMENTO ACADEMICO\' (#3) de Activo a Inactivo.', '::1', '2026-12-17 21:18:05'),
+(45, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Habilitar', '3', 'Se cambió el estado del lapso \'TERCER MOMENTO ACADEMICO\' (#3) de Inactivo a Activo.', '::1', '2026-12-17 21:18:22'),
+(46, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Deshabilitar', '3', 'Se cambió el estado del lapso \'TERCER MOMENTO ACADEMICO\' (#3) de Activo a Inactivo.', '::1', '2026-12-17 21:19:07'),
+(47, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Habilitar', '3', 'Se cambió el estado del lapso \'TERCER MOMENTO ACADEMICO\' (#3) de Inactivo a Activo.', '::1', '2026-12-17 21:19:18'),
+(48, 3, 'ROSI2', 'ROSI MARTINEZ', 'Municipios', 'Deshabilitar', '335', 'Estado actualizado: El municipio ahora está Inactivo. [Id municipio status: 335 | Estado actual: Activo]', '::1', '2026-12-17 21:41:49'),
+(49, 3, 'ROSI2', 'ROSI MARTINEZ', 'Municipios', 'Habilitar', '335', 'Estado actualizado: El municipio ahora está Activo. [Id municipio status: 335 | Estado actual: Inactivo]', '::1', '2026-12-17 21:42:04'),
+(50, 3, 'ROSI2', 'ROSI MARTINEZ', 'Estudiantes', 'Deshabilitar', '32818208', 'Estado actualizado: El expediente del estudiante ahora está Inactivo. [Cedula status: 32818208 | Estado actual: Activo]', '::1', '2026-12-17 21:42:21'),
+(51, 3, 'ROSI2', 'ROSI MARTINEZ', 'Estudiantes', 'Habilitar', '32818208', 'Estado actualizado: El expediente del estudiante ahora está Activo. [Cedula status: 32818208 | Estado actual: Inactivo]', '::1', '2026-12-17 21:42:53'),
+(52, 3, 'ROSI2', 'ROSI MARTINEZ', 'Estudiantes', 'Deshabilitar', '32818208', 'Estado actualizado: El expediente del estudiante ahora está Inactivo. [Cedula status: 32818208 | Estado actual: Activo]', '::1', '2026-12-17 21:47:23'),
+(53, 3, 'ROSI2', 'ROSI MARTINEZ', 'Estudiantes', 'Habilitar', '32818208', 'Estado actualizado: El expediente del estudiante ahora está Activo. [Cedula status: 32818208 | Estado actual: Inactivo]', '::1', '2026-12-17 21:47:40'),
+(54, 3, 'ROSI2', 'ROSI MARTINEZ', 'Planillas', 'Habilitar', '1', 'Se cambió el estado de la planilla #1 de Inactivo a Activo.', '::1', '2026-12-17 21:47:58'),
+(55, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Migrar estudiantes', '2->3', 'Migración de \'SEGUNDO MOMENTO ACADEMICO\' (#2) hacia \'TERCER MOMENTO ACADEMICO\' (#3): 1 planilla(s) activa(s) transferidas y 0 estudiante(s) inactivo(s) (0 planilla(s)) enviados a Archivados.', '::1', '2026-12-17 21:48:27'),
+(56, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Habilitar', '2', 'Se cambió el estado del lapso \'SEGUNDO MOMENTO ACADEMICO\' (#2) de Inactivo a Activo.', '::1', '2026-12-17 21:48:56'),
+(57, 3, 'ROSI2', 'ROSI MARTINEZ', 'Planillas', 'Deshabilitar', '1', 'Se cambió el estado de la planilla #1 de Activo a Inactivo.', '::1', '2026-12-17 21:49:11'),
+(58, 3, 'ROSI2', 'ROSI MARTINEZ', 'Lapsos', 'Migrar estudiantes', '3->2', 'Migración de \'TERCER MOMENTO ACADEMICO\' (#3) hacia \'SEGUNDO MOMENTO ACADEMICO\' (#2): 0 planilla(s) activa(s) transferidas y 1 estudiante(s) inactivo(s) (1 planilla(s)) enviados a Archivados.', '::1', '2026-12-17 21:49:36'),
+(59, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 21:50:42'),
+(60, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 0) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:24:05'),
+(61, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 0) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:24:16'),
+(62, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '::1', '2026-12-17 22:27:53'),
+(63, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:29:24'),
+(64, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '::1', '2026-12-17 22:31:04'),
+(65, 3, 'ROSI2', 'ROSI MARTINEZ', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:32:52'),
+(66, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-17 22:46:15'),
+(67, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 22:46:43'),
+(68, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '::1', '2026-12-17 22:47:08'),
+(69, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:47:34');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `institucion_educativa`
 --
 
@@ -570,8 +637,7 @@ CREATE TABLE `institucion_educativa` (
 --
 
 INSERT INTO `institucion_educativa` (`id_institucion`, `codigo_institucion`, `nombre_institucion`, `tipo_institucion`, `estado`) VALUES
-(1, '1', 'LICEO NACIONAL BOLIVARIANO NEGRO PRIMERO', 'Pública', 'Activo'),
-(2, '2', 'HHFHFH', 'Pública', 'Activo');
+(1, '1', 'LICEO NACIONAL BOLIVARIANO NEGRO PRIMERO', 'Pública', 'Activo');
 
 --
 -- Disparadores `institucion_educativa`
@@ -595,18 +661,21 @@ CREATE TABLE `lapso` (
   `codigo_lapso` int NOT NULL,
   `codigo` varchar(30) NOT NULL,
   `descripcion_lapso` varchar(100) NOT NULL,
-  `fecha_inicio` date NOT NULL,
-  `fecha_fin` date NOT NULL,
-  `fecha_lapso` date NOT NULL,
-  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
+  `fecha_inicio` date DEFAULT NULL,
+  `fecha_fin` date DEFAULT NULL,
+  `fecha_lapso` date DEFAULT NULL,
+  `estado` varchar(20) NOT NULL DEFAULT 'Activo',
+  `desactivado_manual` tinyint(1) NOT NULL DEFAULT '0'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Volcado de datos para la tabla `lapso`
 --
 
-INSERT INTO `lapso` (`codigo_lapso`, `codigo`, `descripcion_lapso`, `fecha_inicio`, `fecha_fin`, `fecha_lapso`, `estado`) VALUES
-(1, '1', 'PRIMER MOMENTO ACADEMICO', '2027-10-20', '2027-11-20', '2027-10-20', 'Activo');
+INSERT INTO `lapso` (`codigo_lapso`, `codigo`, `descripcion_lapso`, `fecha_inicio`, `fecha_fin`, `fecha_lapso`, `estado`, `desactivado_manual`) VALUES
+(1, '1', 'PRIMER MOMENTO ACADEMICO', '2027-10-20', '2027-11-20', '2027-10-20', 'Inactivo', 0),
+(2, '2', 'SEGUNDO MOMENTO ACADEMICO', '2027-11-11', '2027-12-11', '2027-11-11', 'Activo', 0),
+(3, '3', 'TERCER MOMENTO ACADEMICO', '2026-12-17', '2027-02-17', '2026-12-17', 'Inactivo', 0);
 
 --
 -- Disparadores `lapso`
@@ -1196,15 +1265,18 @@ CREATE TABLE `planilla` (
   `cod_curso_2` int DEFAULT NULL,
   `cod_estudiante` varchar(20) NOT NULL,
   `codigo_lapso` int DEFAULT NULL,
-  `estado` varchar(20) NOT NULL DEFAULT 'Activo'
+  `estado` varchar(20) NOT NULL DEFAULT 'Activo',
+  `archivado` tinyint(1) NOT NULL DEFAULT '0',
+  `fecha_archivado` datetime DEFAULT NULL,
+  `lapso_origen_archivo` int DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Volcado de datos para la tabla `planilla`
 --
 
-INSERT INTO `planilla` (`cod_planilla`, `codigo_planilla`, `fecha_inscripcion`, `turno`, `turno_2`, `cancelacion_ficha`, `cod_curso`, `cod_curso_2`, `cod_estudiante`, `codigo_lapso`, `estado`) VALUES
-(1, '1', '2026-12-11', 'Mañana', NULL, 0, 3, NULL, '32818208', 1, 'Activo');
+INSERT INTO `planilla` (`cod_planilla`, `codigo_planilla`, `fecha_inscripcion`, `turno`, `turno_2`, `cancelacion_ficha`, `cod_curso`, `cod_curso_2`, `cod_estudiante`, `codigo_lapso`, `estado`, `archivado`, `fecha_archivado`, `lapso_origen_archivo`) VALUES
+(1, '1', '2026-12-11', 'Mañana', NULL, 0, 3, NULL, '32818208', 2, 'Activo', 0, NULL, NULL);
 
 --
 -- Disparadores `planilla`
@@ -1239,8 +1311,18 @@ CREATE TABLE `profesor` (
   `id_municipio` int NOT NULL,
   `id_parroquia` int NOT NULL,
   `codigo_especialidad` int NOT NULL,
+  `cargo` enum('Docente','Administrativo','Director') NOT NULL DEFAULT 'Docente',
+  `director_activo_unico` tinyint GENERATED ALWAYS AS (if(((`cargo` = _utf8mb4'Director') and (`estado` = _utf8mb4'Activo')),1,NULL)) STORED,
+  `codigo_area_formacion` int DEFAULT NULL,
   `estado` varchar(20) NOT NULL DEFAULT 'Activo'
 ) ;
+
+--
+-- Volcado de datos para la tabla `profesor`
+--
+
+INSERT INTO `profesor` (`cedula`, `nombre_profesor`, `apellidos`, `fecha_nacimiento`, `edad`, `sexo`, `lugar_nacimiento`, `telefono`, `direccion_habitacion`, `correo_electronico`, `id_estado`, `id_municipio`, `id_parroquia`, `codigo_especialidad`, `cargo`, `codigo_area_formacion`, `estado`) VALUES
+('32127995', 'TUTORIALES', 'JUEGOS Y DIVERSION', '2000-12-24', 25, 'M', 'PORTUGUESA, TURÉN, VILLA BRUZUAL', '04127421421', 'PERU', 'chaconrommer12@gmail.com', 19, 236, 186, 20, 'Director', NULL, 'Activo');
 
 -- --------------------------------------------------------
 
@@ -1256,6 +1338,13 @@ CREATE TABLE `profesor_curso` (
   `observacion` varchar(255) DEFAULT NULL,
   `estado` varchar(20) NOT NULL DEFAULT 'Activo'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+--
+-- Volcado de datos para la tabla `profesor_curso`
+--
+
+INSERT INTO `profesor_curso` (`id_asignacion`, `cedula_profesor`, `codigo_curso`, `fecha_registro`, `observacion`, `estado`) VALUES
+(1, '32127995', 3, '2026-12-16', 'NADA', 'Activo');
 
 -- --------------------------------------------------------
 
@@ -1302,7 +1391,8 @@ INSERT INTO `programa` (`codigo_programa`, `nombre_programa`, `codigo_motor_asoc
 (25, 'Turismo', 8, 'Activo'),
 (26, 'Servicios Administrativos', 9, 'Activo'),
 (27, 'Mecánica Automotriz', 10, 'Activo'),
-(28, 'Mecánica de Moto', 10, 'Activo');
+(28, 'Mecánica de Moto', 10, 'Activo'),
+(29, 'PROMOTOR', 1, 'Activo');
 
 -- --------------------------------------------------------
 
@@ -1355,15 +1445,18 @@ CREATE TABLE `usuario` (
   `usuario_password` varchar(100) CHARACTER SET utf8mb3 COLLATE utf8mb3_spanish2_ci NOT NULL,
   `usuario_estatus` tinyint(1) NOT NULL,
   `usuario_intentos_fallidos` tinyint UNSIGNED NOT NULL DEFAULT '0',
-  `usuario_bloqueado` tinyint(1) NOT NULL DEFAULT '0'
+  `usuario_bloqueado` tinyint(1) NOT NULL DEFAULT '0',
+  `usuario_foto` varchar(255) COLLATE utf8mb3_spanish2_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish2_ci;
 
 --
 -- Volcado de datos para la tabla `usuario`
 --
 
-INSERT INTO `usuario` (`usuario_id`, `usuario_nombre`, `usuario_apellido`, `usuario_email`, `usuario_telefono`, `usuario_rol`, `usuario_username`, `usuario_password`, `usuario_estatus`, `usuario_intentos_fallidos`, `usuario_bloqueado`) VALUES
-(1, 'ADMINISTRADOR', 'SISTEMA', 'admin@sistema.local', '0000000000', 1, 'ADMIN', 'NTNaQWQreGV6eHBDOEVJZHZ2ZEh1dz09', 1, 0, 0);
+INSERT INTO `usuario` (`usuario_id`, `usuario_nombre`, `usuario_apellido`, `usuario_email`, `usuario_telefono`, `usuario_rol`, `usuario_username`, `usuario_password`, `usuario_estatus`, `usuario_intentos_fallidos`, `usuario_bloqueado`, `usuario_foto`) VALUES
+(1, 'ADMINISTRADOR', 'SISTEMA', 'admin@sistema.local', '0000000000', 1, 'ADMIN', 'NTNaQWQreGV6eHBDOEVJZHZ2ZEh1dz09', 1, 0, 0, 'views/assets/images/profiles/user_1_9c6dfa280c189578.jpg'),
+(2, 'ROMMER JESUS', 'CHACON', 'chaconrommer12@gmail.com', '04127421421', 1, 'ROMMER1', 'dVFkdEh3bis3cDdoMXZCU2ZhTTg5UT09', 1, 0, 0, NULL),
+(3, 'ROSI', 'MARTINEZ', 'chaconrommer@gmail.com', '04127421585', 5, 'ROSI2', 'dVFkdEh3bis3cDdoMXZCU2ZhTTg5UT09', 1, 0, 0, 'views/assets/images/profiles/user_3_14b5f87d1dca82bc.jpg');
 
 -- --------------------------------------------------------
 
@@ -1387,7 +1480,9 @@ CREATE TABLE `usuario_preguntas_seguridad` (
 --
 
 INSERT INTO `usuario_preguntas_seguridad` (`usuario_id`, `pregunta_1`, `respuesta_1_hash`, `pregunta_2`, `respuesta_2_hash`, `pregunta_3`, `respuesta_3_hash`, `updated_at`) VALUES
-(1, 1, '$2y$12$SxCcRJaXGumxpZtdqqL9wukxmHvyqLqDcG7M4tzpJetC1KSuEd6sm', 2, '$2y$12$V8S8haTnC7E6fOQjvno.BuBruN6QINUiS.hHQX9u33qw4/18kNT.K', 3, '$2y$12$6kRLLGQNCEnR14UwT3lbr.d9xiG09G0Sj673apSGkf8en744KdC16', '2026-12-10 02:54:38');
+(1, 1, '$2y$12$SxCcRJaXGumxpZtdqqL9wukxmHvyqLqDcG7M4tzpJetC1KSuEd6sm', 2, '$2y$12$V8S8haTnC7E6fOQjvno.BuBruN6QINUiS.hHQX9u33qw4/18kNT.K', 3, '$2y$12$6kRLLGQNCEnR14UwT3lbr.d9xiG09G0Sj673apSGkf8en744KdC16', '2026-12-10 02:54:38'),
+(2, 3, '$2y$12$mW/WgKOsYPXitEZ47xF6peSJEE.d3/p9MdIsZhXsa4sgI5kiuINwy', 4, '$2y$12$Z7o9ypNoAEKGkkTMb2Zpc.jxzCK02m3iQbXG/gu3fRsR8nvGbGfH2', 5, '$2y$12$qsrAFcjmG/e8Uf1u5j263ebzKfe82/jlTtTXJl/aHYGwEesB8Pjd6', '2026-12-14 03:13:28'),
+(3, 1, '$2y$12$HDlesXv0cK5It1Whs32khuv7Cv3QFzk4eDScVC/mCHwKLFEM4useG', 2, '$2y$12$Tjq0XtXJzJ.AUfIxBGK4n..b8ZRJc6Iqk2nbzzJGGfAbnHmthVNWa', 3, '$2y$12$bpTGYTKgKdv1pzZIrs1p6eJ32CyZTlOoaTn4SiBq6hiGkjh6KGo4C', '2026-12-14 14:33:58');
 
 --
 -- Índices para tablas volcadas
@@ -1399,14 +1494,6 @@ INSERT INTO `usuario_preguntas_seguridad` (`usuario_id`, `pregunta_1`, `respuest
 ALTER TABLE `area_conocimiento`
   ADD PRIMARY KEY (`id_area_conocimiento`),
   ADD UNIQUE KEY `uk_codigo_area_conocimiento` (`codigo_area_conocimiento`);
-
---
--- Indices de la tabla `area_de_formacion`
---
-ALTER TABLE `area_de_formacion`
-  ADD PRIMARY KEY (`codigo_area_formacion`),
-  ADD UNIQUE KEY `uk_area_form_codigo` (`codigo`),
-  ADD KEY `codigo_curso` (`codigo_curso`);
 
 --
 -- Indices de la tabla `cursos`
@@ -1450,6 +1537,15 @@ ALTER TABLE `estudiante`
 ALTER TABLE `grado_instruccion`
   ADD PRIMARY KEY (`id_grado`),
   ADD UNIQUE KEY `uk_codigo_grado` (`codigo_grado`);
+
+--
+-- Indices de la tabla `historial_movimientos`
+--
+ALTER TABLE `historial_movimientos`
+  ADD PRIMARY KEY (`id_movimiento`),
+  ADD KEY `idx_historial_usuario` (`usuario_id`),
+  ADD KEY `idx_historial_modulo` (`modulo`),
+  ADD KEY `idx_historial_fecha` (`fecha_hora`);
 
 --
 -- Indices de la tabla `institucion_educativa`
@@ -1518,7 +1614,9 @@ ALTER TABLE `planilla`
 -- Indices de la tabla `profesor`
 --
 ALTER TABLE `profesor`
-  ADD PRIMARY KEY (`cedula`);
+  ADD PRIMARY KEY (`cedula`),
+  ADD UNIQUE KEY `uk_profesor_director_unico` (`director_activo_unico`),
+  ADD KEY `codigo_area_formacion` (`codigo_area_formacion`);
 
 --
 -- Indices de la tabla `profesor_curso`
@@ -1574,12 +1672,6 @@ ALTER TABLE `area_conocimiento`
   MODIFY `id_area_conocimiento` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
--- AUTO_INCREMENT de la tabla `area_de_formacion`
---
-ALTER TABLE `area_de_formacion`
-  MODIFY `codigo_area_formacion` int NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT de la tabla `cursos`
 --
 ALTER TABLE `cursos`
@@ -1610,6 +1702,12 @@ ALTER TABLE `grado_instruccion`
   MODIFY `id_grado` int NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT de la tabla `historial_movimientos`
+--
+ALTER TABLE `historial_movimientos`
+  MODIFY `id_movimiento` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=70;
+
+--
 -- AUTO_INCREMENT de la tabla `institucion_educativa`
 --
 ALTER TABLE `institucion_educativa`
@@ -1619,7 +1717,7 @@ ALTER TABLE `institucion_educativa`
 -- AUTO_INCREMENT de la tabla `lapso`
 --
 ALTER TABLE `lapso`
-  MODIFY `codigo_lapso` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `codigo_lapso` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de la tabla `lugar_trabajo`
@@ -1655,7 +1753,7 @@ ALTER TABLE `planilla`
 -- AUTO_INCREMENT de la tabla `profesor_curso`
 --
 ALTER TABLE `profesor_curso`
-  MODIFY `id_asignacion` int NOT NULL AUTO_INCREMENT;
+  MODIFY `id_asignacion` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `programa`
@@ -1679,17 +1777,11 @@ ALTER TABLE `rol`
 -- AUTO_INCREMENT de la tabla `usuario`
 --
 ALTER TABLE `usuario`
-  MODIFY `usuario_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `usuario_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- Restricciones para tablas volcadas
 --
-
---
--- Filtros para la tabla `area_de_formacion`
---
-ALTER TABLE `area_de_formacion`
-  ADD CONSTRAINT `area_de_formacion_ibfk_1` FOREIGN KEY (`codigo_curso`) REFERENCES `cursos` (`codigo_curso`);
 
 --
 -- Filtros para la tabla `cursos`
@@ -1731,11 +1823,17 @@ ALTER TABLE `planilla`
   ADD CONSTRAINT `planilla_ibfk_4` FOREIGN KEY (`cod_curso_2`) REFERENCES `cursos` (`codigo_curso`) ON DELETE SET NULL;
 
 --
+-- Filtros para la tabla `profesor`
+--
+ALTER TABLE `profesor`
+  ADD CONSTRAINT `profesor_ibfk_1` FOREIGN KEY (`codigo_area_formacion`) REFERENCES `area_de_formacion` (`codigo_area_formacion`) ON DELETE SET NULL;
+
+--
 -- Filtros para la tabla `profesor_curso`
 --
 ALTER TABLE `profesor_curso`
-  ADD CONSTRAINT `fk_profesor_curso_profesor` FOREIGN KEY (`cedula_profesor`) REFERENCES `profesor` (`cedula`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_profesor_curso_curso` FOREIGN KEY (`codigo_curso`) REFERENCES `cursos` (`codigo_curso`) ON DELETE RESTRICT;
+  ADD CONSTRAINT `fk_profesor_curso_curso` FOREIGN KEY (`codigo_curso`) REFERENCES `cursos` (`codigo_curso`) ON DELETE RESTRICT,
+  ADD CONSTRAINT `fk_profesor_curso_profesor` FOREIGN KEY (`cedula_profesor`) REFERENCES `profesor` (`cedula`) ON DELETE CASCADE;
 
 --
 -- Filtros para la tabla `programa`
