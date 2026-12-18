@@ -24,7 +24,7 @@ try {
   <div class="content-wrapper w-100 px-4 py-4 dash-wrapper">
     <div class="welcome-banner p-3 px-4 mb-4 shadow-sm">
       <div class="d-flex align-items-center">
-        <span class="welcome-icon mr-3 shadow-sm"><i class="mdi mdi-account-school-outline"></i></span>
+        <span class="welcome-icon mr-3 shadow-sm"><i class="mdi mdi-link-variant"></i></span>
         <div>
           <h4 class="mb-0 font-weight-bold text-dark">Asignar Cursos a Profesores</h4>
           <p class="text-muted mb-0 welcome-subtitle">Vincule cada profesor con el curso específico que impartirá</p>
@@ -100,7 +100,7 @@ try {
                       <label class="font-weight-bold text-dark">
                         Curso específico <span class="text-gold">*</span>
                         <a href="<?php echo APP_URL; ?>curso/?return_to=profesor-curso" class="ml-2 dash-link-sm" data-save-form-draft="profesor-curso" data-draft-form="#form-profesor-curso">
-                          <i class="mdi mdi-cog-outline"></i> Gestionar cursos
+                          <i class="mdi mdi-view-dashboard"></i> Gestionar cursos
                         </a>
                       </label>
                       <select class="form-control dash-input" id="asig-curso" name="codigo_curso" disabled required>

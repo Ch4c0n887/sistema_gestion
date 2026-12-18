@@ -448,4 +448,49 @@ class lapsoController extends lapsoModel {
             ], JSON_UNESCAPED_UNICODE);
         }
     }
+
+    public function archivar_inscrito_controller() {
+        try {
+            if (($errorPwd = $this->verificar_password_o_error()) !== null) {
+                return $errorPwd;
+            }
+
+            $cedula      = trim(self::clean_string($_POST['cedula_arch'] ?? ''));
+            $codPlanilla = (int)($_POST['cod_planilla_arch'] ?? 0);
+            $lapsoOrigen = (int)($_POST['lapso_origen_arch'] ?? 0);
+
+            if ($cedula === '' && $codPlanilla <= 0) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Datos incompletos",
+                    "Texto"  => "No se pudo identificar ni la cédula ni la planilla del estudiante a archivar.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
+            $res = self::archivar_estudiante_planilla_model($cedula, $codPlanilla, $lapsoOrigen);
+            $cedFinal = $res['cedula'] ?? $cedula;
+
+            self::registrar_movimiento_model(
+                'Archivados',
+                'Archivar estudiante',
+                "Se archivó desde Inscritos por Lapso a " . $res['estudiante'] . " (C.I: $cedFinal, planillas archivadas: " . $res['planillas_archivadas'] . ").",
+                $cedFinal
+            );
+
+            return json_encode([
+                "Alerta" => "recargar",
+                "Titulo" => "Estudiante archivado",
+                "Texto"  => $res['estudiante'] . " (C.I: $cedFinal) y su planilla (" . $res['planillas_archivadas'] . ") fueron enviados a Estudiantes Archivados.",
+                "Tipo"   => "success"
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            return json_encode([
+                "Alerta" => "simple",
+                "Titulo" => "Error al archivar",
+                "Texto"  => $e->getMessage(),
+                "Tipo"   => "error"
+            ], JSON_UNESCAPED_UNICODE);
+        }
+    }
 }

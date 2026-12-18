@@ -67,7 +67,7 @@
             <div class="card dash-subcard mb-4 shadow-none w-100">
               <div class="card-header dash-subcard-header">
                 <h6 class="text-dark font-weight-bold mb-0">
-                  <i class="mdi mdi-certificate-outline text-warning mr-2"></i>Datos del Grado de Instrucción
+                  <i class="mdi mdi-certificate text-warning mr-2"></i>Datos del Grado de Instrucción
                 </h6>
               </div>
               <div class="card-body">

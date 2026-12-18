@@ -40,7 +40,7 @@ class planillaController extends planillaModel {
             }
 
             $pdo = self::conectar();
-            $checkEst = $pdo->prepare("SELECT cedula, nombres, apellidos, estado FROM estudiante WHERE cedula = :Cedula LIMIT 1");
+            $checkEst = $pdo->prepare("SELECT cedula, nombres, apellidos, estado, COALESCE(archivado, 0) AS archivado FROM estudiante WHERE cedula = :Cedula LIMIT 1");
             $checkEst->execute([":Cedula" => $estudiante]);
             $datosEst = $checkEst->fetch(PDO::FETCH_ASSOC);
 
@@ -50,6 +50,14 @@ class planillaController extends planillaModel {
                     "Titulo" => "Estudiante no registrado",
                     "Texto"  => "No existe ningún estudiante con la cédula '$estudiante'. Regístrelo primero en el módulo de Estudiantes.",
                     "Tipo"   => "error"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+            if ((int)($datosEst['archivado'] ?? 0) === 1) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Estudiante archivado",
+                    "Texto"  => "Este estudiante se encuentra en Estudiantes Archivados. Quítalo del archivo primero para habilitar su registro.",
+                    "Tipo"   => "warning"
                 ], JSON_UNESCAPED_UNICODE);
             }
             if (($datosEst['estado'] ?? 'Activo') !== 'Activo') {
@@ -461,6 +469,30 @@ class planillaController extends planillaModel {
                     "Texto"  => "No se pudo identificar la planilla.",
                     "Tipo"   => "error"
                 ], JSON_UNESCAPED_UNICODE);
+            }
+
+                        if ($nuevo === 'Activo') {
+                $pdo = self::conectar();
+                $chkEst = $pdo->prepare("
+                    SELECT e.cedula, e.nombres, e.apellidos, e.estado, COALESCE(e.archivado, 0) AS archivado
+                    FROM planilla p
+                    INNER JOIN estudiante e ON e.cedula = p.cod_estudiante
+                    WHERE p.cod_planilla = :ID
+                    LIMIT 1
+                ");
+                $chkEst->execute([":ID" => $id]);
+                $estInfo = $chkEst->fetch(PDO::FETCH_ASSOC);
+                if ($estInfo && ((int)$estInfo['archivado'] === 1 || ($estInfo['estado'] ?? 'Activo') !== 'Activo')) {
+                    $motivo = ((int)$estInfo['archivado'] === 1)
+                        ? 'está en Estudiantes Archivados. Quítalo del archivo primero.'
+                        : 'se encuentra Inactivo. Habilita primero al estudiante.';
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Estudiante no activo",
+                        "Texto"  => "No se puede activar esta planilla porque el estudiante " . trim(($estInfo['nombres'] ?? '') . ' ' . ($estInfo['apellidos'] ?? '')) . " (C.I: " . $estInfo['cedula'] . ") " . $motivo,
+                        "Tipo"   => "warning"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
             }
 
             $this->change_status_planilla_model($id, $nuevo);

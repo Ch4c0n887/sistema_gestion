@@ -42,7 +42,7 @@
             <div class="card dash-subcard mb-4 shadow-none">
               <div class="card-header dash-subcard-header">
                 <h6 class="text-dark font-weight-bold mb-0">
-                  <i class="mdi mdi-card-account-details text-warning mr-2" aria-hidden="true"></i>Información del Usuario
+                  <i class="mdi mdi-account-card-details text-warning mr-2" aria-hidden="true"></i>Información del Usuario
                 </h6>
               </div>
               <div class="card-body">
@@ -175,7 +175,7 @@
             <div class="card dash-subcard mb-4 shadow-none">
               <div class="card-header dash-subcard-header">
                 <h6 class="text-dark font-weight-bold mb-0">
-                  <i class="mdi mdi-shield-question text-warning mr-2" aria-hidden="true"></i>Preguntas de Seguridad
+                  <i class="mdi mdi-help-circle text-warning mr-2" aria-hidden="true"></i>Preguntas de Seguridad
                 </h6>
                 <small class="text-muted">Las tres preguntas deben ser diferentes; las que ya elijas se ocultarán de las siguientes listas.</small>
               </div>
@@ -238,7 +238,7 @@
                 </div>
               </div>
               <div class="d-flex align-items-start mb-3 pb-3 border-bottom dash-divider">
-                <i class="mdi mdi-shield-question text-warning mr-3" style="font-size: 1.3rem;" aria-hidden="true"></i>
+                <i class="mdi mdi-help-circle text-warning mr-3" style="font-size: 1.3rem;" aria-hidden="true"></i>
                 <div>
                   <p class="mb-1 font-weight-bold text-dark">Preguntas únicas</p>
                   <p class="text-muted small mb-0">Al recuperar acceso se solicitarán 2 de estas 3 preguntas al azar.</p>

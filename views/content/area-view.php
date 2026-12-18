@@ -56,7 +56,7 @@
     <div class="welcome-banner p-3 px-4 mb-4 shadow-sm">
       <div class="d-flex align-items-center">
         <span class="welcome-icon mr-3 shadow-sm">
-          <i class="mdi mdi-bookshelf"></i>
+          <i class="mdi mdi-book-open-variant"></i>
         </span>
         <div>
           <h4 class="mb-0 font-weight-bold text-dark">Gestión de Áreas de Formación</h4>
@@ -90,7 +90,7 @@
             <input type="hidden" name="guardarArea" value="1">
             <div class="card dash-subcard shadow-none w-100 mb-4">
               <div class="card-header dash-subcard-header">
-                <h6 class="text-dark font-weight-bold mb-0"><i class="mdi mdi-bookshelf text-warning mr-2"></i>Configurar Nueva Área de Formación</h6>
+                <h6 class="text-dark font-weight-bold mb-0"><i class="mdi mdi-book-open-variant text-warning mr-2"></i>Configurar Nueva Área de Formación</h6>
               </div>
               <div class="card-body">
                 <div class="row">

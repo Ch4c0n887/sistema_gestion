@@ -295,6 +295,15 @@
                              target="_blank" class="btn btn-accion-editar" title="Imprimir Planilla de <?php echo $nomCu; ?> (<?php echo $turPl; ?>)">
                             <i class="mdi mdi-printer"></i>
                           </a>
+                        <form class="FormularioAjax d-inline" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update">
+                          <input type="hidden" name="archivarInscrito" value="1">
+                          <input type="hidden" name="cedula_arch" value="<?php echo htmlspecialchars((string)($pl['cedula'] ?? $pl['cod_estudiante'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                          <input type="hidden" name="cod_planilla_arch" value="<?php echo (int)($pl['cod_planilla'] ?? 0); ?>">
+                          <input type="hidden" name="lapso_origen_arch" value="<?php echo (int)($pl['codigo_lapso'] ?? 0); ?>">
+                          <button type="submit" class="btn btn-accion-estado btn-accion-archivar" title="Archivar estudiante y planilla">
+                            <i class="mdi mdi-archive"></i>
+                          </button>
+                        </form>
                         </div>
                       </td>
                     </tr>

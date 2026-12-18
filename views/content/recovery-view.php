@@ -271,7 +271,7 @@ $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
                       style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
                   </div>
                   <button class="btn btn-primary w-100" type="submit">
-                    <i class="mdi mdi-email-send-outline mr-1" aria-hidden="true"></i> Enviar enlace de recuperación
+                    <i class="mdi mdi-email-outline mr-1" aria-hidden="true"></i> Enviar enlace de recuperación
                   </button>
                 </form>
               </details>
@@ -331,7 +331,7 @@ $selectedRecoveryMethod = $selectedRecoveryMethod === "questions"
                         style="background-color: #F9F3E3; border: 1px solid #DFD6BE;" required>
                     </div>
                     <button class="btn btn-outline-primary w-100" type="submit">
-                      <i class="mdi mdi-shield-question-outline mr-1" aria-hidden="true"></i> Mostrar 2 preguntas de seguridad
+                      <i class="mdi mdi-help-circle-outline mr-1" aria-hidden="true"></i> Mostrar 2 preguntas de seguridad
                     </button>
                   </form>
                 <?php endif; ?>

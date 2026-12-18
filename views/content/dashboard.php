@@ -72,7 +72,7 @@
             <div class="card text-white" style="background:linear-gradient(135deg,#ff5722,#ff8a65);border:none;border-radius:12px">
               <div class="card-body d-flex align-items-center">
                 <div style="background:rgba(255,255,255,.2);border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;margin-right:16px">
-                  <i class="mdi mdi-transfer" style="font-size:1.6rem;color:#fff"></i>
+                  <i class="mdi mdi-view-dashboard" style="font-size:1.6rem;color:#fff"></i>
                 </div>
                 <div>
                   <h3 class="mb-0 font-weight-bold" id="stat-egresos">0</h3>
@@ -90,7 +90,7 @@
             <div class="card h-100" style="border:none;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.07)">
               <div class="card-body">
                 <div class="d-flex align-items-center mb-3">
-                  <i class="mdi mdi-lightning-bolt text-warning mr-2" style="font-size:1.4rem"></i>
+                  <i class="mdi mdi-view-dashboard text-warning mr-2" style="font-size:1.4rem"></i>
                   <h5 class="mb-0 font-weight-bold" style="color:#2c3e50">Acciones Rápidas</h5>
                 </div>
                 <a href="estudiante.php" class="btn btn-outline-primary w-100 mb-2 text-left" style="border-radius:8px;font-weight:500">
@@ -103,7 +103,7 @@
                   <i class="mdi mdi-calendar-plus mr-2"></i> Crear Lapso
                 </a>
                 <a href="egreso.php" class="btn btn-outline-warning w-100 mb-2 text-left" style="border-radius:8px;font-weight:500">
-                  <i class="mdi mdi-transfer mr-2"></i> Registrar Egreso / Traslado
+                  <i class="mdi mdi-view-dashboard mr-2"></i> Registrar Egreso / Traslado
                 </a>
                 <a href="profesor.php" class="btn btn-outline-secondary w-100 text-left" style="border-radius:8px;font-weight:500">
                   <i class="mdi mdi-teach mr-2"></i> Registrar Profesor

@@ -246,16 +246,25 @@
             return $this->list_users_by_status_model(0);
         }
 
-        protected function list_history_model($limite = 500){
+                protected function list_history_model($limite = 0){
             $pdo = $this->conectar();
             self::asegurar_tabla_historial_model($pdo);
-            $sql = $pdo->prepare(
-                "SELECT id_movimiento, usuario_id, usuario_username, usuario_nombre, modulo, accion, registro_id, detalle, ip_origen, fecha_hora
-                FROM historial_movimientos
-                ORDER BY id_movimiento DESC
-                LIMIT :Limite"
-            );
-            $sql->bindValue(":Limite", max(1, (int)$limite), PDO::PARAM_INT);
+            $limiteInt = (int)$limite;
+            if($limiteInt > 0){
+                $sql = $pdo->prepare(
+                    "SELECT id_movimiento, usuario_id, usuario_username, usuario_nombre, modulo, accion, registro_id, detalle, ip_origen, fecha_hora
+                    FROM historial_movimientos
+                    ORDER BY id_movimiento DESC
+                    LIMIT :Limite"
+                );
+                $sql->bindValue(":Limite", $limiteInt, PDO::PARAM_INT);
+            }else{
+                $sql = $pdo->prepare(
+                    "SELECT id_movimiento, usuario_id, usuario_username, usuario_nombre, modulo, accion, registro_id, detalle, ip_origen, fecha_hora
+                    FROM historial_movimientos
+                    ORDER BY id_movimiento DESC"
+                );
+            }
             $sql->execute();
             return $sql;
         }

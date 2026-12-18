@@ -124,7 +124,7 @@
           <input type="hidden" name="usuario_id" id="up-usuario_id">
 
           <h6 class="text-dark font-weight-bold mb-3">
-            <i class="mdi mdi-card-account-details text-warning mr-1"></i> Datos Personales y Rol
+            <i class="mdi mdi-account-card-details text-warning mr-1"></i> Datos Personales y Rol
           </h6>
           <div class="row">
             <div class="col-md-6 form-group">
@@ -178,7 +178,7 @@
 
           <hr class="dash-divider">
           <h6 class="text-dark font-weight-bold mb-1">
-            <i class="mdi mdi-shield-question text-warning mr-1"></i> Preguntas de Seguridad
+            <i class="mdi mdi-help-circle text-warning mr-1"></i> Preguntas de Seguridad
           </h6>
           <p class="text-muted small">Opcional al editar. Completa las tres preguntas (sin repetir) para configurar o reemplazar las preguntas de recuperación.</p>
           <div class="row">
@@ -239,7 +239,7 @@
       </div>
       <div class="modal-body p-4">
         <h6 class="text-dark font-weight-bold mb-3 border-bottom dash-divider pb-2">
-          <i class="mdi mdi-card-account-details text-warning mr-1"></i> Información de la Cuenta
+          <i class="mdi mdi-account-card-details text-warning mr-1"></i> Información de la Cuenta
         </h6>
         <div class="row mb-3">
           <div class="col-12"><strong>Usuario:</strong> <br><span id="c-username" class="text-muted"></span></div>

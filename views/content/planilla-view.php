@@ -172,7 +172,7 @@
                   <div class="col-md-5 form-group mb-0">
                     <label class="font-weight-bold text-dark">
                       Lapso Académico <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>lapso/?return_to=planilla" class="ml-2 dash-link-sm" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-cog-outline"></i> Gestionar Lapsos</a>
+                      <a href="<?php echo APP_URL; ?>lapso/?return_to=planilla" class="ml-2 dash-link-sm" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar Lapsos</a>
                     </label>
                     <select class="form-control dash-input" id="p-lapso" name="codigo_lapso">
                       <option value="">— Seleccione Lapso —</option>
@@ -254,7 +254,7 @@
                 <div id="bloque-segundo-curso" class="dash-hidden pt-2">
                   <div class="alert dash-preview-box py-2 px-3 mb-3">
                     <small class="text-dark font-weight-bold">
-                      <i class="mdi mdi-filter-check-outline text-warning mr-1"></i>
+                      <i class="mdi mdi-check-circle text-warning mr-1"></i>
                       <span id="texto-filtro-curso-2">El segundo curso debe ser del turno opuesto al primero:</span>
                       <span id="lbl-turno-permitido-2" class="badge bg-warning text-dark px-2">Tarde</span>
                     </small>
@@ -356,7 +356,7 @@
                   </div>
                   <div class="modal-footer">
                     <button type="button" id="btn-confirmar-guardar-planilla" class="btn btn-dash-primary px-4" onclick="enviarPlanillaAjax()">
-                      <i class="mdi mdi-content-save-check mr-1"></i> 2° Confirmar y Guardar Planilla
+                      <i class="mdi mdi-check-circle mr-1"></i> 2° Confirmar y Guardar Planilla
                     </button>
                     <button type="button" class="btn btn-dash-light" data-dismiss="modal">Volver a Editar</button>
                   </div>

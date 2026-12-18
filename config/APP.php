@@ -32,3 +32,5 @@ Const APP_FIELD_OBLIGATORY='&nbs; &nbsp;';
 
 date_default_timezone_set("America/Caracas");
 
+
+if (is_file(__DIR__ . '/audit.php')) { require_once __DIR__ . '/audit.php'; }

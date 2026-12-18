@@ -91,7 +91,7 @@
             <!-- 1. Datos Personales -->
             <div class="card dash-subcard mb-4 shadow-none">
               <div class="card-header dash-subcard-header">
-                <h6 class="text-dark font-weight-bold mb-0"><i class="mdi mdi-card-account-details text-warning mr-2"></i>Datos Personales</h6>
+                <h6 class="text-dark font-weight-bold mb-0"><i class="mdi mdi-account-card-details text-warning mr-2"></i>Datos Personales</h6>
               </div>
               <div class="card-body">
                 <div class="row">
@@ -131,7 +131,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       1. Estado <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>estado/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>estado/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_estado" id="e-id_estado" onchange="filtrarMunicipiosEstudiante(this.value, 'e-id_municipio', 'e-id_parroquia', 'e-lugarNacimiento')" required>
                       <option value="">— Seleccione Estado —</option>
@@ -145,7 +145,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       2. Municipio <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>municipio/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>municipio/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_municipio" id="e-id_municipio" onchange="filtrarParroquiasEstudiante(this.value, 'e-id_parroquia', 'e-id_estado', 'e-lugarNacimiento')" disabled required>
                       <option value="">Seleccione primero el estado...</option>
@@ -154,7 +154,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       3. Parroquia <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>parroquia/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>parroquia/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="id_parroquia" id="e-id_parroquia" onchange="actualizarTextoLugarNacimiento('e-id_estado', 'e-id_municipio', 'e-id_parroquia', 'e-lugarNacimiento')" disabled required>
                       <option value="">Seleccione primero el municipio...</option>
@@ -178,7 +178,7 @@
                   </div>
 
                   <div class="col-12 mt-3 mb-2">
-                    <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-human-male-height text-warning mr-1"></i>Medidas y Tallas</h6>
+                    <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-view-dashboard text-warning mr-1"></i>Medidas y Tallas</h6>
                   </div>
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">Lateralidad</label>
@@ -229,7 +229,7 @@
                   <div class="col-md-6 form-group">
                     <label class="font-weight-bold text-dark">
                       Lugar de Trabajo
-                      <a href="<?php echo APP_URL; ?>lugar-trabajo/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>lugar-trabajo/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="lugar_trabajo" id="e-lugarTrabajo">
                       <option value="No aplica">— Seleccione Lugar de Trabajo —</option>
@@ -259,7 +259,7 @@
                   <div class="col-md-4 form-group">
                     <label class="font-weight-bold text-dark">
                       Institución Educativa
-                      <a href="<?php echo APP_URL; ?>institucion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>institucion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="institucion" id="e-institucion">
                       <option value="Ninguna">— Seleccione Institución Educativa —</option>
@@ -273,7 +273,7 @@
                   <div class="col-md-12 form-group mb-0">
                     <label class="font-weight-bold text-dark">
                       Grado de Instrucción <span class="text-gold">*</span>
-                      <a href="<?php echo APP_URL; ?>grado-instruccion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-cog-outline"></i> Gestionar</a>
+                      <a href="<?php echo APP_URL; ?>grado-instruccion/?return_to=estudiante" class="ml-2 dash-link-sm"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
                     </label>
                     <select class="form-control dash-input" name="grado_instruccion" id="e-gradoInstruccion" required>
                       <option value="">— Seleccione Grado de Instrucción —</option>
@@ -363,7 +363,7 @@
           <input type="hidden" name="actualizarEstudiante" value="1">
           <input type="hidden" name="cedula_up" id="up-cedula">
           
-          <h6 class="text-dark font-weight-bold mb-3"><i class="mdi mdi-card-account-details text-warning mr-1"></i> Datos Personales</h6>
+          <h6 class="text-dark font-weight-bold mb-3"><i class="mdi mdi-account-card-details text-warning mr-1"></i> Datos Personales</h6>
           <div class="row">
             <div class="col-md-6 form-group">
               <label class="font-weight-bold text-dark">Nombres <span class="text-gold">*</span></label>
@@ -431,7 +431,7 @@
               <input class="form-control dash-input" name="direccion_habitacion_up" id="up-direccion" type="text">
             </div>
             <div class="col-12 mt-2 mb-2">
-              <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-human-male-height text-warning mr-1"></i>Medidas y Tallas</h6>
+              <h6 class="text-dark font-weight-bold border-bottom pb-2"><i class="mdi mdi-view-dashboard text-warning mr-1"></i>Medidas y Tallas</h6>
             </div>
             <div class="col-md-4 form-group">
               <label class="font-weight-bold text-dark">Lateralidad</label>
@@ -544,7 +544,7 @@
         </button>
       </div>
       <div class="modal-body p-4">
-        <h6 class="text-dark font-weight-bold mb-3 border-bottom dash-divider pb-2"><i class="mdi mdi-card-account-details text-warning mr-1"></i> Datos Personales</h6>
+        <h6 class="text-dark font-weight-bold mb-3 border-bottom dash-divider pb-2"><i class="mdi mdi-account-card-details text-warning mr-1"></i> Datos Personales</h6>
         <div class="row mb-3">
           <div class="col-md-4"><strong>Cédula:</strong> <br><span id="c-cedula" class="text-muted"></span></div>
           <div class="col-md-4"><strong>Nombres:</strong> <br><span id="c-nombres" class="text-muted"></span></div>

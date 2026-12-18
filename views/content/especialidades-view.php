@@ -85,7 +85,7 @@
                     <label class="font-weight-bold text-dark">
                       Área de Conocimiento <span class="text-gold">*</span>
                       <a href="<?php echo APP_URL; ?>area-conocimiento/?return_to=especialidades" class="ml-2 dash-link-sm" data-save-form-draft="especialidades" data-draft-form="#form-especialidad">
-                        <i class="mdi mdi-cog-outline"></i> Gestionar
+                        <i class="mdi mdi-view-dashboard"></i> Gestionar
                       </a>
                     </label>
                     <select class="form-control dash-input" name="id_area_conocimiento" id="e-area" required>
@@ -289,3 +289,10 @@ function filtrarEspecialidadesDOM() {
   });
 }
 </script>
+
+<style id="especialidades-uppercase-fix">
+  .dash-card .item-esp-card,
+  .dash-card .item-esp-card *:not(.mdi) {
+    text-transform: uppercase !important;
+  }
+</style>

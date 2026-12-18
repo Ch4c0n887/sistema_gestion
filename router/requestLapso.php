@@ -15,7 +15,8 @@ if (
     isset($_POST['actualizarLapso']) ||
     isset($_POST['cambiarEstadoLapso']) ||
     isset($_POST['migrarEstudiantesLapso']) ||
-    isset($_POST['reactivarArchivado'])
+    isset($_POST['reactivarArchivado']) ||
+    isset($_POST['archivarInscrito'])
 ) {
     require_once "../controllers/lapsoController.php";
     $ins_lapso = new lapsoController();
@@ -29,17 +30,23 @@ if (
         $res = $ins_lapso->change_status_lapso_controller();
     } elseif (isset($_POST['migrarEstudiantesLapso'])) {
         $res = $ins_lapso->migrar_estudiantes_controller();
+    } elseif (isset($_POST['archivarInscrito'])) {
+        $res = $ins_lapso->archivar_inscrito_controller();
     } elseif (isset($_POST['reactivarArchivado'])) {
         $res = $ins_lapso->reactivar_archivado_controller();
     }
 
-    ob_clean();
+    if (ob_get_length()) {
+        ob_clean();
+    }
     header('Content-Type: application/json; charset=utf-8');
     echo $res;
     exit();
 }
 
-ob_clean();
+if (ob_get_length()) {
+    ob_clean();
+}
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode([
     "Alerta" => "simple",

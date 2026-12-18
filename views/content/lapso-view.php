@@ -55,7 +55,7 @@
 
     <?php if (!empty($sync_lapsos_info['desactivados']) || !empty($sync_lapsos_info['activado'])): ?>
       <div class="alert alert-warning d-flex align-items-center mb-3 shadow-sm">
-        <i class="mdi mdi-calendar-sync mr-3 icon-md"></i>
+        <i class="mdi mdi-calendar-clock mr-3 icon-md"></i>
         <div>
           <strong>Actualización automática por fecha límite:</strong>
           <?php if (!empty($sync_lapsos_info['desactivados'])): ?>
@@ -137,7 +137,7 @@
                 <h6 class="text-dark font-weight-bold mb-0">
                   <i class="mdi mdi-calendar-plus mr-2 text-warning"></i>Nuevo Lapso Académico
                 </h6>
-                <small class="text-muted">Fecha actual precargada (modificable) · Fin sugerido a 20 días o 1 mes</small>
+                <small class="text-muted"></small>
               </div>
               <div class="card-body">
                 <div class="row">

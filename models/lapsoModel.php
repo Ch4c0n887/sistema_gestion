@@ -483,4 +483,103 @@ class lapsoModel extends mainModel {
             throw $e;
         }
     }
+
+    public static function archivar_estudiante_planilla_model($cedula, $codPlanilla = 0, $lapsoOrigen = 0) {
+        $pdo = self::conectar();
+        self::asegurar_estructura_archivados($pdo);
+
+        $cedula      = trim((string)$cedula);
+        $codPlanilla = (int)$codPlanilla;
+        $lapsoOrigen = (int)$lapsoOrigen;
+
+        // Si no llegó la cédula pero sí la planilla, resolver la cédula desde planilla
+        if ($cedula === '' && $codPlanilla > 0) {
+            $stRes = $pdo->prepare("SELECT cod_estudiante, codigo_lapso FROM planilla WHERE cod_planilla = :CodPlanilla LIMIT 1");
+            $stRes->execute([":CodPlanilla" => $codPlanilla]);
+            $rowRes = $stRes->fetch(PDO::FETCH_ASSOC);
+            if ($rowRes) {
+                $cedula = trim((string)($rowRes['cod_estudiante'] ?? ''));
+                if ($lapsoOrigen <= 0) {
+                    $lapsoOrigen = (int)($rowRes['codigo_lapso'] ?? 0);
+                }
+            }
+        }
+
+        if ($cedula === '') {
+            throw new RuntimeException("No se pudo identificar el estudiante a archivar.");
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $stmtEstInfo = $pdo->prepare("SELECT cedula, nombres, apellidos FROM estudiante WHERE TRIM(cedula) = :Cedula LIMIT 1");
+            $stmtEstInfo->execute([":Cedula" => $cedula]);
+            $estRow = $stmtEstInfo->fetch(PDO::FETCH_ASSOC);
+            if (!$estRow) {
+                throw new RuntimeException("No se encontró el estudiante con cédula $cedula.");
+            }
+            $cedulaExacta = (string)$estRow['cedula'];
+
+            if ($lapsoOrigen <= 0 && $codPlanilla > 0) {
+                $stLap = $pdo->prepare("SELECT codigo_lapso FROM planilla WHERE cod_planilla = :CodPlanilla LIMIT 1");
+                $stLap->execute([":CodPlanilla" => $codPlanilla]);
+                $lapsoOrigen = (int)$stLap->fetchColumn();
+            }
+            if ($lapsoOrigen <= 0) {
+                $stLap2 = $pdo->prepare("SELECT codigo_lapso FROM planilla WHERE TRIM(cod_estudiante) = :Cedula AND COALESCE(archivado, 0) = 0 ORDER BY cod_planilla DESC LIMIT 1");
+                $stLap2->execute([":Cedula" => $cedula]);
+                $lapsoOrigen = (int)$stLap2->fetchColumn();
+            }
+
+            $lapsoParam = $lapsoOrigen > 0 ? $lapsoOrigen : null;
+
+            $stmtPl = $pdo->prepare("
+                UPDATE planilla
+                SET archivado = 1,
+                    estado = 'Inactivo',
+                    fecha_archivado = NOW(),
+                    lapso_origen_archivo = COALESCE(codigo_lapso, :LapsoOrigen)
+                WHERE (TRIM(cod_estudiante) = :Cedula OR (:CodPlanilla > 0 AND cod_planilla = :CodPlanilla2))
+                  AND COALESCE(archivado, 0) = 0
+            ");
+            if ($lapsoParam !== null) {
+                $stmtPl->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
+            } else {
+                $stmtPl->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+            }
+            $stmtPl->bindValue(":Cedula", $cedula, PDO::PARAM_STR);
+            $stmtPl->bindValue(":CodPlanilla", $codPlanilla, PDO::PARAM_INT);
+            $stmtPl->bindValue(":CodPlanilla2", $codPlanilla, PDO::PARAM_INT);
+            $stmtPl->execute();
+            $planillasArchivadas = $stmtPl->rowCount();
+
+            $stmtEst = $pdo->prepare("
+                UPDATE estudiante
+                SET archivado = 1,
+                    estado = 'Inactivo',
+                    fecha_archivado = NOW(),
+                    lapso_archivado = :LapsoOrigen
+                WHERE cedula = :CedulaExacta
+            ");
+            if ($lapsoParam !== null) {
+                $stmtEst->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
+            } else {
+                $stmtEst->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+            }
+            $stmtEst->bindValue(":CedulaExacta", $cedulaExacta, PDO::PARAM_STR);
+            $stmtEst->execute();
+
+            $pdo->commit();
+            return [
+                "cedula"               => $cedulaExacta,
+                "estudiante"           => trim(($estRow['nombres'] ?? '') . ' ' . ($estRow['apellidos'] ?? '')),
+                "planillas_archivadas" => $planillasArchivadas,
+                "lapso_origen"         => $lapsoParam
+            ];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

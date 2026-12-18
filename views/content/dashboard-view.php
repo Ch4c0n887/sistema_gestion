@@ -38,8 +38,8 @@
   if (class_exists('dashboardHelperModel')) {
       $ins_dash = new dashboardHelperModel();
 
-      try { $db_stats['estudiantes']       = (int)$ins_dash->consultar("SELECT COUNT(*) FROM estudiante")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['planillas']         = (int)$ins_dash->consultar("SELECT COUNT(*) FROM planilla")->fetchColumn(); } catch (Throwable $e) {}
+      try { $db_stats['estudiantes']       = (int)$ins_dash->consultar("SELECT COUNT(*) FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
+      try { $db_stats['planillas']         = (int)$ins_dash->consultar("SELECT COUNT(*) FROM planilla WHERE COALESCE(planilla.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
       try { $db_stats['lapsos']            = (int)$ins_dash->consultar("SELECT COUNT(*) FROM lapso")->fetchColumn(); } catch (Throwable $e) {}
       try { $db_stats['programas_activos'] = (int)$ins_dash->consultar("SELECT COUNT(*) FROM programa WHERE estado='Activo'")->fetchColumn(); } catch (Throwable $e) {}
       try { $db_stats['programas_total']   = (int)$ins_dash->consultar("SELECT COUNT(*) FROM programa")->fetchColumn(); } catch (Throwable $e) {}
@@ -64,14 +64,14 @@
               LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
               LEFT JOIN cursos c ON pl.cod_curso = c.codigo_curso
               LEFT JOIN programa pr ON c.codigo_programa = pr.codigo_programa
-              ORDER BY pl.cod_planilla DESC LIMIT 5
+              WHERE COALESCE(e.archivado, 0) = 0 AND COALESCE(pl.archivado, 0) = 0 ORDER BY pl.cod_planilla DESC LIMIT 5
           ");
           $ultimas_inscripciones_db = $q_ins->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
 
       // Últimos estudiantes registrados
       try {
-          $q_est = $ins_dash->consultar("SELECT cedula, nombres, apellidos, telefono, correo, profesion_oficio FROM estudiante ORDER BY cedula DESC LIMIT 5");
+          $q_est = $ins_dash->consultar("SELECT cedula, nombres, apellidos, telefono, correo, profesion_oficio FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0 ORDER BY cedula DESC LIMIT 5");
           $ultimos_estudiantes_db = $q_est->fetchAll(PDO::FETCH_ASSOC);
       } catch (Throwable $e) {}
 
@@ -330,7 +330,7 @@
               </h3>
             </div>
             <div class="stat-icon-circle" style="background: #EFECE6; color: #495057;">
-              <i class="mdi mdi-cog-transfer-outline"></i>
+              <i class="mdi mdi-view-dashboard"></i>
             </div>
           </div>
           <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center" style="font-size: 0.8rem;">
@@ -426,7 +426,7 @@
             <!-- Barra Motores -->
             <div class="mb-3">
               <div class="d-flex justify-content-between mb-1" style="font-size: 0.85rem;">
-                <span class="font-weight-bold text-dark"><i class="mdi mdi-cog text-warning mr-1"></i>Motores Productivos Activos</span>
+                <span class="font-weight-bold text-dark"><i class="mdi mdi-view-dashboard text-warning mr-1"></i>Motores Productivos Activos</span>
                 <span class="text-muted font-weight-bold"><?php echo $db_stats['motores_activos']; ?> de <?php echo $db_stats['motores_total']; ?> (<?php echo $pct_motores; ?>%)</span>
               </div>
               <div class="progress progress-thin">
@@ -486,7 +486,7 @@
           </li>
           <li class="nav-item">
             <a class="nav-link" data-toggle="tab" href="#tab-dash-motores" role="tab">
-              <i class="mdi mdi-cog-outline mr-1"></i> Motores y Lapsos
+              <i class="mdi mdi-view-dashboard mr-1"></i> Motores y Lapsos
             </a>
           </li>
         </ul>
@@ -525,7 +525,7 @@
                           <strong>Programa:</strong> <?php echo htmlspecialchars($cur['nombre_programa'] ?? 'Sin programa', ENT_QUOTES, 'UTF-8'); ?>
                         </div>
                         <div>
-                          <i class="mdi mdi-cog-outline text-secondary mr-1"></i>
+                          <i class="mdi mdi-view-dashboard text-secondary mr-1"></i>
                           <strong>Motor:</strong> <?php echo htmlspecialchars($cur['nombre_motor'] ?? 'Sin motor', ENT_QUOTES, 'UTF-8'); ?>
                         </div>
                       </div>
@@ -535,7 +535,7 @@
               </div>
             <?php else: ?>
               <div class="text-center text-muted py-4">
-                <i class="mdi mdi-school-outline d-block mb-2" style="font-size: 2rem; color: #d19a22;"></i>
+                <i class="mdi mdi-school d-block mb-2" style="font-size: 2rem; color: #d19a22;"></i>
                 No hay cursos registrados todavía. <a href="<?php echo $base_url; ?>curso" class="font-weight-bold" style="color:#d19a22;">Registrar el primero aquí</a>.
               </div>
             <?php endif; ?>
@@ -626,7 +626,7 @@
             <div class="row">
               <!-- Lista de Motores y su cantidad de Programas -->
               <div class="col-md-7 mb-3 mb-md-0">
-                <h6 class="font-weight-bold text-dark mb-3"><i class="mdi mdi-cog text-warning mr-1"></i>Motores Productivos Registrados</h6>
+                <h6 class="font-weight-bold text-dark mb-3"><i class="mdi mdi-view-dashboard text-warning mr-1"></i>Motores Productivos Registrados</h6>
                 <?php if (!empty($motores_distribucion_db)): ?>
                   <div class="list-group">
                     <?php foreach ($motores_distribucion_db as $mot): 

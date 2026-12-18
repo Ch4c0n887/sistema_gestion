@@ -13,10 +13,11 @@
       require_once "./controllers/userController.php";
   }
   $ins_usuario = new userController();
-  $movimientos = $ins_usuario->obtener_historial_movimientos_controller(1000);
+  $movimientos = $ins_usuario->obtener_historial_movimientos_controller(0);
 
   $usuarios_unicos = [];
   $modulos_unicos  = [];
+  $acciones_unicas = [];
   $hoy_fecha       = date('Y-m-d');
   $movimientos_hoy = 0;
 
@@ -29,12 +30,17 @@
       if ($mKey !== '' && !in_array($mKey, $modulos_unicos, true)) {
           $modulos_unicos[] = $mKey;
       }
+      $aKey = trim((string)($mov['accion'] ?? 'Operación'));
+      if ($aKey !== '' && !in_array($aKey, $acciones_unicas, true)) {
+          $acciones_unicas[] = $aKey;
+      }
       if (substr((string)($mov['fecha_hora'] ?? ''), 0, 10) === $hoy_fecha) {
           $movimientos_hoy++;
       }
   }
   sort($usuarios_unicos);
   sort($modulos_unicos);
+  sort($acciones_unicas);
 ?>
 
 <div class="main-panel w-100">
@@ -48,8 +54,8 @@
             <i class="mdi mdi-history"></i>
           </span>
           <div>
-            <h4 class="font-weight-bold text-dark mb-0">Historial de Movimientos de Usuarios</h4>
-            <p class="text-muted mb-0 welcome-subtitle">Auditoría completa de acciones realizadas por cualquier usuario en el sistema.</p>
+            <h4 class="font-weight-bold text-dark mb-0">Historial Completo de Movimientos</h4>
+            <p class="text-muted mb-0 welcome-subtitle">Auditoría total de absolutamente todas las acciones realizadas en todos los módulos del sistema.</p>
           </div>
         </div>
         <div class="mt-2 mt-md-0">
@@ -75,10 +81,10 @@
         </div>
         <div class="card-body dash-form">
           <div class="row">
-            <div class="col-md-3 form-group">
+            <div class="col-md-2 form-group">
               <label class="font-weight-bold text-dark">Usuario</label>
               <select class="form-control dash-input" id="fh-usuario" onchange="filtrarHistorialMovimientos()">
-                <option value="">— Todos los usuarios —</option>
+                <option value="">— Todos —</option>
                 <?php foreach ($usuarios_unicos as $u): ?>
                   <option value="<?php echo htmlspecialchars($u, ENT_QUOTES, 'UTF-8'); ?>">
                     <?php echo htmlspecialchars($u, ENT_QUOTES, 'UTF-8'); ?>
@@ -86,13 +92,24 @@
                 <?php endforeach; ?>
               </select>
             </div>
-            <div class="col-md-3 form-group">
+            <div class="col-md-2 form-group">
               <label class="font-weight-bold text-dark">Módulo</label>
               <select class="form-control dash-input" id="fh-modulo" onchange="filtrarHistorialMovimientos()">
-                <option value="">— Todos los módulos —</option>
+                <option value="">— Todos —</option>
                 <?php foreach ($modulos_unicos as $m): ?>
                   <option value="<?php echo htmlspecialchars($m, ENT_QUOTES, 'UTF-8'); ?>">
                     <?php echo htmlspecialchars($m, ENT_QUOTES, 'UTF-8'); ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-2 form-group">
+              <label class="font-weight-bold text-dark">Acción</label>
+              <select class="form-control dash-input" id="fh-accion" onchange="filtrarHistorialMovimientos()">
+                <option value="">— Todas —</option>
+                <?php foreach ($acciones_unicas as $a): ?>
+                  <option value="<?php echo htmlspecialchars($a, ENT_QUOTES, 'UTF-8'); ?>">
+                    <?php echo htmlspecialchars($a, ENT_QUOTES, 'UTF-8'); ?>
                   </option>
                 <?php endforeach; ?>
               </select>
@@ -116,7 +133,7 @@
 
       <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
         <h5 class="font-weight-bold mb-2 mb-md-0 text-dark">
-          <i class="mdi mdi-clipboard-text-clock-outline text-warning mr-1"></i> Registro de Actividad
+          <i class="mdi mdi-clipboard-text text-warning mr-1"></i> Registro Total de Actividad
         </h5>
         <span id="total-movimientos" class="badge dash-badge-pill"><?php echo count($movimientos); ?> movimientos</span>
       </div>
@@ -125,7 +142,7 @@
         <div class="search-box-dash">
           <i class="mdi mdi-magnify" aria-hidden="true"></i>
           <input type="search" class="form-control" id="buscar-movimiento"
-            placeholder="Buscar por usuario, acción, módulo o detalle..." oninput="filtrarHistorialMovimientos()">
+            placeholder="Buscar por usuario, acción, módulo, registro o detalle..." oninput="filtrarHistorialMovimientos()">
         </div>
       </div>
 
@@ -149,17 +166,17 @@
                 $userEsc    = htmlspecialchars($mov['usuario_username'] ?? 'Sistema', ENT_QUOTES, 'UTF-8');
                 $nomEsc     = htmlspecialchars($mov['usuario_nombre'] ?? 'Sistema', ENT_QUOTES, 'UTF-8');
                 $modEsc     = htmlspecialchars($mov['modulo'] ?? 'General', ENT_QUOTES, 'UTF-8');
-                $accRaw     = (string)($mov['accion'] ?? '');
+                $accRaw     = (string)($mov['accion'] ?? 'Operación');
                 $accEsc     = htmlspecialchars($accRaw, ENT_QUOTES, 'UTF-8');
                 $detEsc     = htmlspecialchars($mov['detalle'] ?? '', ENT_QUOTES, 'UTF-8');
                 $ipEsc      = htmlspecialchars($mov['ip_origen'] ?? '—', ENT_QUOTES, 'UTF-8');
 
                 $accLower = mb_strtolower($accRaw, 'UTF-8');
-                if (strpos($accLower, 'deshabilit') !== false || strpos($accLower, 'bloque') !== false || strpos($accLower, 'archiv') !== false) {
+                if (strpos($accLower, 'deshabilit') !== false || strpos($accLower, 'desactiv') !== false || strpos($accLower, 'elimin') !== false || strpos($accLower, 'bloque') !== false || strpos($accLower, 'archiv') !== false) {
                     $accBadge = 'bg-danger text-white';
-                } elseif (strpos($accLower, 'registr') !== false || strpos($accLower, 'habilit') !== false || strpos($accLower, 'reactiv') !== false || strpos($accLower, 'inicio') !== false) {
+                } elseif (strpos($accLower, 'registr') !== false || strpos($accLower, 'habilit') !== false || strpos($accLower, 'activ') !== false || strpos($accLower, 'asign') !== false || strpos($accLower, 'inicio') !== false) {
                     $accBadge = 'bg-success text-white';
-                } elseif (strpos($accLower, 'modific') !== false || strpos($accLower, 'actualiz') !== false || strpos($accLower, 'migr') !== false) {
+                } elseif (strpos($accLower, 'modific') !== false || strpos($accLower, 'actualiz') !== false || strpos($accLower, 'cambi') !== false || strpos($accLower, 'migr') !== false) {
                     $accBadge = 'bg-warning text-dark';
                 } else {
                     $accBadge = 'bg-secondary text-white';
@@ -168,6 +185,7 @@
                 <tr class="fila-historial"
                     data-usuario="<?php echo $userEsc; ?>"
                     data-modulo="<?php echo $modEsc; ?>"
+                    data-accion="<?php echo $accEsc; ?>"
                     data-fecha="<?php echo htmlspecialchars($fechaSolo, ENT_QUOTES, 'UTF-8'); ?>">
                   <td style="white-space: nowrap;">
                     <span class="font-weight-bold text-dark"><?php echo htmlspecialchars($fechaRaw, ENT_QUOTES, 'UTF-8'); ?></span>
@@ -204,6 +222,7 @@
 function filtrarHistorialMovimientos() {
     const fUsuario = document.getElementById('fh-usuario')?.value || '';
     const fModulo  = document.getElementById('fh-modulo')?.value || '';
+    const fAccion  = document.getElementById('fh-accion')?.value || '';
     const fDesde   = document.getElementById('fh-desde')?.value || '';
     const fHasta   = document.getElementById('fh-hasta')?.value || '';
     const termino  = (document.getElementById('buscar-movimiento')?.value || '').toLowerCase().trim();
@@ -214,15 +233,17 @@ function filtrarHistorialMovimientos() {
     filas.forEach(tr => {
         const u = tr.getAttribute('data-usuario') || '';
         const m = tr.getAttribute('data-modulo') || '';
+        const a = tr.getAttribute('data-accion') || '';
         const f = tr.getAttribute('data-fecha') || '';
 
         const okUsuario = !fUsuario || u === fUsuario;
         const okModulo  = !fModulo || m === fModulo;
+        const okAccion  = !fAccion || a === fAccion;
         const okDesde   = !fDesde || (f !== '' && f >= fDesde);
         const okHasta   = !fHasta || (f !== '' && f <= fHasta);
         const okTexto   = !termino || tr.textContent.toLowerCase().includes(termino);
 
-        if (okUsuario && okModulo && okDesde && okHasta && okTexto) {
+        if (okUsuario && okModulo && okAccion && okDesde && okHasta && okTexto) {
             tr.style.display = '';
             visibles++;
         } else {
@@ -239,6 +260,7 @@ function filtrarHistorialMovimientos() {
 function limpiarFiltrosHistorial() {
     document.getElementById('fh-usuario').value = '';
     document.getElementById('fh-modulo').value = '';
+    document.getElementById('fh-accion').value = '';
     document.getElementById('fh-desde').value = '';
     document.getElementById('fh-hasta').value = '';
     document.getElementById('buscar-movimiento').value = '';

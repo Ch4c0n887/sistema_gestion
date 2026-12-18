@@ -44,7 +44,7 @@
       <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap">
         <div>
           <h5 class="font-weight-bold mb-1 text-dark">
-            <i class="mdi mdi-account-cancel-outline text-warning mr-1"></i> Cuentas Deshabilitadas
+            <i class="mdi mdi-account-remove text-warning mr-1"></i> Cuentas Deshabilitadas
           </h5>
           <p class="text-muted small mb-0">Presiona el interruptor en la columna Acciones para habilitar nuevamente el acceso de un usuario.</p>
         </div>

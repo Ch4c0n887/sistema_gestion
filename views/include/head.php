@@ -250,4 +250,34 @@
       font-style: italic;
     }
   </style>
+<style id="ui-uppercase-polish">
+  .search-box-dash {
+    max-width: 520px;
+    width: 100%;
+  }
+  .search-box-dash input,
+  .search-box-dash input::placeholder,
+  input[type="search"],
+  input[type="search"]::placeholder,
+  [id^="buscar-"],
+  [id^="buscar-"]::placeholder,
+  [id^="filtro-"],
+  [id^="fh-"],
+  .select2-search__field,
+  .select2-search__field::placeholder,
+  .searchable-select-input,
+  .searchable-select-input::placeholder {
+    text-transform: uppercase !important;
+  }
+  .btn-accion-archivar {
+    background-color: #8c6222 !important;
+    border-color: #7a541b !important;
+    color: #ffffff !important;
+  }
+  .btn-accion-archivar:hover {
+    background-color: #704d18 !important;
+    border-color: #5e4013 !important;
+    color: #ffffff !important;
+  }
+</style>
 </head>

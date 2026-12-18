@@ -41,7 +41,7 @@
             <div class="card dash-subcard mb-4 shadow-none w-100">
               <div class="card-header dash-subcard-header">
                 <h6 class="text-dark font-weight-bold mb-0">
-                  <i class="mdi mdi-school-outline text-warning mr-2"></i>Datos de la Institución Educativa
+                  <i class="mdi mdi-school text-warning mr-2"></i>Datos de la Institución Educativa
                 </h6>
               </div>
               <div class="card-body">

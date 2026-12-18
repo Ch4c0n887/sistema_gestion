@@ -102,7 +102,7 @@
           <div class="card dash-subcard mb-0 shadow-none h-100">
             <div class="card-header dash-subcard-header">
               <h6 class="text-dark font-weight-bold mb-0">
-                <i class="mdi mdi-card-account-details text-warning mr-2"></i>Datos Personales
+                <i class="mdi mdi-account-card-details text-warning mr-2"></i>Datos Personales
               </h6>
             </div>
             <div class="card-body dash-form">

@@ -24,6 +24,17 @@ class estudianteModel extends mainModel {
             if (!in_array('lapso_archivado', $cols, true)) {
                 $pdo->exec("ALTER TABLE estudiante ADD COLUMN lapso_archivado INT DEFAULT NULL AFTER fecha_archivado");
             }
+
+            $colsPl = $pdo->query("SHOW COLUMNS FROM planilla")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('archivado', $colsPl, true)) {
+                $pdo->exec("ALTER TABLE planilla ADD COLUMN archivado TINYINT(1) NOT NULL DEFAULT 0 AFTER estado");
+            }
+            if (!in_array('fecha_archivado', $colsPl, true)) {
+                $pdo->exec("ALTER TABLE planilla ADD COLUMN fecha_archivado DATETIME DEFAULT NULL AFTER archivado");
+            }
+            if (!in_array('lapso_origen_archivo', $colsPl, true)) {
+                $pdo->exec("ALTER TABLE planilla ADD COLUMN lapso_origen_archivo INT DEFAULT NULL AFTER fecha_archivado");
+            }
         } catch (Throwable $e) {}
     }
 
@@ -81,6 +92,9 @@ class estudianteModel extends mainModel {
         if ($tipo == "Unique") {
             $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE cedula = :Cedula");
             $sql->bindParam(":Cedula", $cedula);
+        } elseif ($tipo == "UniqueVisible") {
+            $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE cedula = :Cedula AND COALESCE(archivado, 0) = 0");
+            $sql->bindParam(":Cedula", $cedula);
         } elseif ($tipo == "Active") {
             $sql = self::conectar()->prepare("SELECT * FROM estudiante WHERE estado = 'Activo' AND COALESCE(archivado, 0) = 0 ORDER BY apellidos ASC, nombres ASC");
         } else {
@@ -120,6 +134,7 @@ class estudianteModel extends mainModel {
                 id_municipio = :IdMunicipio,
                 id_parroquia = :IdParroquia
             WHERE cedula = :Cedula
+              AND COALESCE(archivado, 0) = 0
         ");
         $sql->bindParam(":Nombres", $datos['Nombres']);
         $sql->bindParam(":Apellidos", $datos['Apellidos']);
@@ -153,11 +168,42 @@ class estudianteModel extends mainModel {
     }
 
     public function change_status_estudiante_model($cedula, $nuevo_estado) {
-        $sql = self::conectar()->prepare("UPDATE estudiante SET estado = :Estado WHERE cedula = :Cedula");
-        $sql->bindParam(":Estado", $nuevo_estado);
-        $sql->bindParam(":Cedula", $cedula);
-        $sql->execute();
-        return $sql;
+        $pdo = self::conectar();
+        self::asegurar_columnas_archivo_estudiante($pdo);
+
+        $pdo->beginTransaction();
+        try {
+            $sql = $pdo->prepare("
+                UPDATE estudiante
+                SET estado = :Estado
+                WHERE cedula = :Cedula
+                  AND COALESCE(archivado, 0) = 0
+            ");
+            $sql->bindParam(":Estado", $nuevo_estado);
+            $sql->bindParam(":Cedula", $cedula);
+            $sql->execute();
+
+            // Si el estudiante es desactivado, sus planillas activas también se desactivan
+            if ($nuevo_estado !== 'Activo') {
+                $stmtPl = $pdo->prepare("
+                    UPDATE planilla
+                    SET estado = 'Inactivo'
+                    WHERE cod_estudiante = :Cedula
+                      AND COALESCE(archivado, 0) = 0
+                      AND estado = 'Activo'
+                ");
+                $stmtPl->bindParam(":Cedula", $cedula);
+                $stmtPl->execute();
+            }
+
+            $pdo->commit();
+            return $sql;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function obtener_catalogo_activo($sql_query) {

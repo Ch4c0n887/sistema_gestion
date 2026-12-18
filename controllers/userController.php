@@ -38,7 +38,7 @@
             return self::security_question_catalog();
         }
 
-        public function obtener_historial_movimientos_controller($limite = 500){
+        public function obtener_historial_movimientos_controller($limite = 0){
             if(function_exists('app_require_history_access')){
                 app_require_history_access(false);
             }

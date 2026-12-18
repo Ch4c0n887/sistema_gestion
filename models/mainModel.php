@@ -1,8 +1,10 @@
 <?php
 
 require_once __DIR__ . '/../config/SERVER.php';
+if (is_file(__DIR__ . '/../config/audit.php')) { require_once __DIR__ . '/../config/audit.php'; }
 
 class mainModel{
+    public static $movimientoRegistradoEnPeticion = false;
     /*----------Funcion para conectar a la base de datos----------*/
     protected static function conectar(){
         $conexion = new PDO("mysql:host=" . SERVER . ";dbname=" . DB . ";charset=utf8mb4", USER, PASS, [
@@ -40,6 +42,14 @@ class mainModel{
 
     public static function registrar_movimiento_model($modulo, $accion, $detalle, $registro_id = null, $usuario_override = null){
         try {
+            $moduloNorm = function_exists('mb_strtolower')
+                ? mb_strtolower(trim((string)$modulo), 'UTF-8')
+                : strtolower(trim((string)$modulo));
+            $modulosExcluidosHistorial = ['estado', 'estados', 'municipio', 'municipios', 'parroquia', 'parroquias'];
+            if (in_array($moduloNorm, $modulosExcluidosHistorial, true)) {
+                self::$movimientoRegistradoEnPeticion = true;
+                return false;
+            }
             if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
                 if (function_exists('app_start_session')) {
                     app_start_session();
@@ -79,6 +89,7 @@ class mainModel{
             $sql->bindValue(':Detalle', (string)$detalle, PDO::PARAM_STR);
             $sql->bindValue(':IP', substr((string)$ip, 0, 45), PDO::PARAM_STR);
             $sql->execute();
+            self::$movimientoRegistradoEnPeticion = true;
             return true;
         } catch (Throwable $e) {
             error_log('Error al registrar movimiento: ' . $e->getMessage());
