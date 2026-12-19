@@ -182,8 +182,6 @@ class cursoController extends cursoModel {
     public function lista_curso_controller() {
         $tabla = "";
         try {
-            mainModel::ejecutar_consulta_simple("UPDATE cursos SET estado='Inactivo' WHERE codigo_programa IN (SELECT codigo_programa FROM programa WHERE estado != 'Activo')");
-            mainModel::ejecutar_consulta_simple("UPDATE cursos SET estado='Inactivo' WHERE codigo_programa IN (SELECT p.codigo_programa FROM programa p INNER JOIN motor_asociado m ON p.codigo_motor_asociado = m.codigo_motor WHERE m.estado != 'Activo')");
 
             $consulta = $this->data_curso_model("All", 0);
             $datos = $consulta->fetchAll();

@@ -360,6 +360,88 @@ class profesorModel extends mainModel {
         return $sql;
     }
 
+    public static function listar_datos_vista_profesor_model() {
+        self::asegurar_estructura_profesor();
+        $pdo = self::conectar();
+        $datos = [
+            'director_activo' => null,
+            'estados'         => [],
+            'municipios'      => [],
+            'parroquias'      => [],
+            'especialidades'  => [],
+            'profesores'      => []
+        ];
+
+        try { $datos['director_activo'] = self::existe_director_activo_model(); } catch (Throwable $e) {}
+        try {
+            $datos['estados'] = $pdo->query("SELECT id_estado, codigo_estado, nombre_estado FROM estado WHERE estado = 'Activo' ORDER BY nombre_estado ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['municipios'] = $pdo->query("SELECT id_municipio, codigo_municipio, nombre_municipio, id_estado FROM municipio WHERE estado = 'Activo' ORDER BY nombre_municipio ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['parroquias'] = $pdo->query("SELECT id_parroquia, codigo_parroquia, nombre_parroquia, id_municipio FROM parroquia WHERE estado = 'Activo' ORDER BY nombre_parroquia ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['especialidades'] = $pdo->query("
+                SELECT e.*, ac.nombre_area_conocimiento
+                FROM especialidad e
+                LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
+                WHERE e.estado = 'Activo'
+                ORDER BY e.descripcion ASC
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['profesores'] = $pdo->query("
+                SELECT p.*,
+                       est.nombre_estado,
+                       mun.nombre_municipio,
+                       par.nombre_parroquia,
+                       e.codigo AS cod_esp_txt, e.descripcion AS nombre_especialidad,
+                       ac.nombre_area_conocimiento
+                FROM profesor p
+                LEFT JOIN estado est ON p.id_estado = est.id_estado
+                LEFT JOIN municipio mun ON p.id_municipio = mun.id_municipio
+                LEFT JOIN parroquia par ON p.id_parroquia = par.id_parroquia
+                LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
+                LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
+                ORDER BY FIELD(p.cargo, 'Director', 'Administrativo', 'Docente'), p.apellidos ASC
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        return $datos;
+    }
+
+    public static function listar_profesores_activos_directorio_model() {
+        self::asegurar_estructura_profesor();
+        $sql = self::conectar()->prepare("
+            SELECT p.cedula, p.nombre_profesor, p.apellidos, p.lugar_nacimiento,
+                   p.direccion_habitacion, p.telefono, p.correo_electronico,
+                   e.descripcion AS nombre_especialidad,
+                   asignaciones.cursos_asignados
+            FROM profesor p
+            LEFT JOIN especialidad e ON e.codigo_especialidad = p.codigo_especialidad
+            LEFT JOIN (
+                SELECT pc.cedula_profesor,
+                       GROUP_CONCAT(
+                           DISTINCT CONCAT(m.nombre, ' / ', pr.nombre_programa, ' / ', c.nombre_curso, ' (Sección ', c.seccion, ')')
+                           ORDER BY m.nombre, pr.nombre_programa, c.nombre_curso, c.seccion
+                           SEPARATOR ' | '
+                       ) AS cursos_asignados
+                FROM profesor_curso pc
+                INNER JOIN cursos c ON c.codigo_curso = pc.codigo_curso
+                INNER JOIN programa pr ON pr.codigo_programa = c.codigo_programa
+                INNER JOIN motor_asociado m ON m.codigo_motor = pr.codigo_motor_asociado
+                WHERE pc.estado = 'Activo'
+                GROUP BY pc.cedula_profesor
+            ) asignaciones ON asignaciones.cedula_profesor = p.cedula
+            WHERE p.estado = 'Activo'
+            ORDER BY p.apellidos ASC, p.nombre_profesor ASC
+        ");
+        $sql->execute();
+        return $sql->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public static function change_status_asignacion_curso_model($id, $nuevo) {
         $sql = self::conectar()->prepare("
             UPDATE profesor_curso

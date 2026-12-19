@@ -1,18 +1,8 @@
 <?php
-  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) { require_once __DIR__ . '/../../models/lapsoModel.php'; lapsoModel::sincronizar_lapsos_por_fecha_model(); }
-  // Clase puente que hereda de mainModel para acceder legalmente a ejecutar_consulta_simple()
-  if (file_exists("./models/mainModel.php")) {
-      require_once "./models/mainModel.php";
-  } elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) {
-      require_once __DIR__ . "/../../models/mainModel.php";
-  }
-
-  if (!class_exists('dashboardHelperModel') && class_exists('mainModel')) {
-      class dashboardHelperModel extends mainModel {
-          public function consultar($sql) {
-              return self::ejecutar_consulta_simple($sql);
-          }
-      }
+  require_once __DIR__ . '/../../models/mainModel.php';
+  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) {
+      require_once __DIR__ . '/../../models/lapsoModel.php';
+      lapsoModel::sincronizar_lapsos_por_fecha_model();
   }
 
   $db_stats = [
@@ -35,83 +25,16 @@
   $profesores_db            = [];
   $lapsos_db                = [];
 
-  if (class_exists('dashboardHelperModel')) {
-      $ins_dash = new dashboardHelperModel();
-
-      try { $db_stats['estudiantes']       = (int)$ins_dash->consultar("SELECT COUNT(*) FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['planillas']         = (int)$ins_dash->consultar("SELECT COUNT(*) FROM planilla WHERE COALESCE(planilla.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['lapsos']            = (int)$ins_dash->consultar("SELECT COUNT(*) FROM lapso")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['programas_activos'] = (int)$ins_dash->consultar("SELECT COUNT(*) FROM programa WHERE estado='Activo'")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['programas_total']   = (int)$ins_dash->consultar("SELECT COUNT(*) FROM programa")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['motores_activos']   = (int)$ins_dash->consultar("SELECT COUNT(*) FROM motor_asociado WHERE estado='Activo'")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['motores_total']     = (int)$ins_dash->consultar("SELECT COUNT(*) FROM motor_asociado")->fetchColumn(); } catch (Throwable $e) {}
-      try { $db_stats['profesores']        = (int)$ins_dash->consultar("SELECT COUNT(*) FROM profesor")->fetchColumn(); } catch (Throwable $e) {}
-
-      try {
-          $db_stats['cursos_total']   = (int)$ins_dash->consultar("SELECT COUNT(*) FROM cursos")->fetchColumn();
-          $db_stats['cursos_activos'] = (int)$ins_dash->consultar("SELECT COUNT(*) FROM cursos WHERE estado='Activo'")->fetchColumn();
-      } catch (Throwable $e) {
-          $db_stats['cursos_activos'] = $db_stats['cursos_total'];
-      }
-
-      // Últimas inscripciones
-      try {
-          $q_ins = $ins_dash->consultar("
-              SELECT pl.cod_planilla, pl.fecha_inscripcion, pl.turno,
-                     e.cedula, e.nombres, e.apellidos,
-                     c.nombre_curso, pr.nombre_programa
-              FROM planilla pl
-              LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
-              LEFT JOIN cursos c ON pl.cod_curso = c.codigo_curso
-              LEFT JOIN programa pr ON c.codigo_programa = pr.codigo_programa
-              WHERE COALESCE(e.archivado, 0) = 0 AND COALESCE(pl.archivado, 0) = 0 ORDER BY pl.cod_planilla DESC LIMIT 5
-          ");
-          $ultimas_inscripciones_db = $q_ins->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      // Últimos estudiantes registrados
-      try {
-          $q_est = $ins_dash->consultar("SELECT cedula, nombres, apellidos, telefono, correo, profesion_oficio FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0 ORDER BY cedula DESC LIMIT 5");
-          $ultimos_estudiantes_db = $q_est->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      // Distribución de Motores y cuántos programas tienen
-      try {
-          $q_mot = $ins_dash->consultar("
-              SELECT m.codigo_motor, m.nombre, m.estado,
-                     COUNT(p.codigo_programa) as total_programas
-              FROM motor_asociado m
-              LEFT JOIN programa p ON m.codigo_motor = p.codigo_motor_asociado
-              GROUP BY m.codigo_motor, m.nombre, m.estado
-              ORDER BY total_programas DESC, m.nombre ASC LIMIT 5
-          ");
-          $motores_distribucion_db = $q_mot->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      // Resumen de Cursos con su Programa y Motor
-      try {
-          $q_cur = $ins_dash->consultar("
-              SELECT c.*, p.nombre_programa, m.nombre as nombre_motor
-              FROM cursos c
-              LEFT JOIN programa p ON c.codigo_programa = p.codigo_programa
-              LEFT JOIN motor_asociado m ON p.codigo_motor_asociado = m.codigo_motor
-              ORDER BY c.codigo_curso DESC LIMIT 6
-          ");
-          $cursos_resumen_db = $q_cur->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      // Profesores registrados
-      try {
-          $q_prof = $ins_dash->consultar("SELECT cedula, nombre_profesor, apellidos, telefono, correo_electronico FROM profesor LIMIT 6");
-          $profesores_db = $q_prof->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      // Lapsos registrados
-      try {
-          $q_lap = $ins_dash->consultar("SELECT codigo_lapso, descripcion_lapso, fecha_lapso FROM lapso ORDER BY codigo_lapso DESC LIMIT 6");
-          $lapsos_db = $q_lap->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
+  try {
+      $resumen_dash             = mainModel::obtener_resumen_dashboard_model();
+      $db_stats                 = $resumen_dash['stats'];
+      $ultimas_inscripciones_db = $resumen_dash['ultimas_inscripciones'];
+      $ultimos_estudiantes_db   = $resumen_dash['ultimos_estudiantes'];
+      $cursos_resumen_db        = $resumen_dash['cursos_resumen'];
+      $motores_distribucion_db  = $resumen_dash['motores_distribucion'];
+      $profesores_db            = $resumen_dash['profesores'];
+      $lapsos_db                = $resumen_dash['lapsos'];
+  } catch (Throwable $e) {}
 
   // Cálculo de porcentajes para las barras de estado
   $pct_motores   = ($db_stats['motores_total'] > 0)   ? round(($db_stats['motores_activos'] / $db_stats['motores_total']) * 100) : 0;

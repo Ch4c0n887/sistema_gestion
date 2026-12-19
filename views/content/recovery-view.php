@@ -7,6 +7,7 @@ $clearSecurityRecoverySession = function () {
         $_SESSION["recovery_security_user"],
         $_SESSION["recovery_security_identity"],
         $_SESSION["recovery_security_questions"],
+        $_SESSION["recovery_security_attempts"],
         $_SESSION["recovery_security_verified_user"],
         $_SESSION["recovery_security_verified_at"]
     );
@@ -72,6 +73,7 @@ if($requestMethod === "POST"){
             $_SESSION["recovery_security_user"] = $recoveryData["user_id"];
             $_SESSION["recovery_security_identity"] = $identity;
             $_SESSION["recovery_security_questions"] = $recoveryData["questions"];
+            $_SESSION["recovery_security_attempts"] = 0;
             $securityQuestions = $recoveryData["questions"];
         }else{
             $feedback = [
@@ -85,22 +87,47 @@ if($requestMethod === "POST"){
         $storedQuestions = is_array($_SESSION["recovery_security_questions"] ?? null)
             ? $_SESSION["recovery_security_questions"]
             : [];
-        $expectedSlots = array_map(function ($q) {
-            return (int)($q["slot"] ?? 0);
-        }, $storedQuestions);
+        $intentosPrevios = (int)($_SESSION["recovery_security_attempts"] ?? 0);
 
-        $answers = [];
-        for($index = 1; $index <= 2; $index++){
-            $answerInput = $_POST["security_answer_{$index}"] ?? "";
-            $answers[$index] = is_string($answerInput) ? $answerInput : "";
-        }
-
-        $feedback = $recovery->verify_security_answers_controller($userId, $answers, $expectedSlots);
-        if(($feedback["status"] ?? "") === "success"){
-            $_SESSION["recovery_security_verified_user"] = $userId;
-            $_SESSION["recovery_security_verified_at"] = time();
+        if($userId < 1 || count($storedQuestions) !== 2 || $intentosPrevios >= 4){
+            $clearSecurityRecoverySession();
+            $securityQuestions = [];
+            $feedback = [
+                "status" => "danger",
+                "message" => "Superaste el límite de 4 intentos fallidos o la sesión expiró. Vuelve a buscar tu cuenta para generar nuevas preguntas."
+            ];
         }else{
-            $securityQuestions = $storedQuestions;
+            $expectedSlots = array_map(function ($q) {
+                return (int)($q["slot"] ?? 0);
+            }, $storedQuestions);
+
+            $answers = [];
+            for($index = 1; $index <= 2; $index++){
+                $answerInput = $_POST["security_answer_{$index}"] ?? "";
+                $answers[$index] = is_string($answerInput) ? $answerInput : "";
+            }
+
+            $feedback = $recovery->verify_security_answers_controller($userId, $answers, $expectedSlots);
+            if(($feedback["status"] ?? "") === "success"){
+                $_SESSION["recovery_security_attempts"] = 0;
+                $_SESSION["recovery_security_verified_user"] = $userId;
+                $_SESSION["recovery_security_verified_at"] = time();
+            }else{
+                $intentosActuales = $intentosPrevios + 1;
+                $_SESSION["recovery_security_attempts"] = $intentosActuales;
+                if($intentosActuales >= 4){
+                    $clearSecurityRecoverySession();
+                    $securityQuestions = [];
+                    $feedback = [
+                        "status" => "danger",
+                        "message" => "Alcanzaste el máximo de 4 intentos fallidos. Por seguridad, vuelve a solicitar nuevas preguntas."
+                    ];
+                }else{
+                    $restantes = 4 - $intentosActuales;
+                    $feedback["message"] = rtrim((string)$feedback["message"], ".") . ". Te quedan {$restantes} intento(s).";
+                    $securityQuestions = $storedQuestions;
+                }
+            }
         }
     }elseif($action === "security_reset"){
         $selectedRecoveryMethod = "questions";

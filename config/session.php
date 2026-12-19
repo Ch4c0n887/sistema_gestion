@@ -12,7 +12,9 @@ if (!function_exists('app_start_session')) {
         ini_set('session.use_trans_sid', '0');
         session_name('EA');
 
-        $isHttps = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower($_SERVER['HTTPS']) !== 'off';
+        $forwardedProto = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+        $isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower($_SERVER['HTTPS']) !== 'off')
+            || $forwardedProto === 'https';
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
@@ -61,19 +63,23 @@ if (!function_exists('app_start_session')) {
             && $_SESSION['usuario_ea'] !== ''
             && $_SESSION['token_ea'] !== '';
 
-        if ($isAuthenticated) {
+        if ($isAuthenticated && app_refresh_current_role()) {
             return;
         }
 
         app_end_session();
         if ($jsonResponse) {
+            if (ob_get_length()) {
+                ob_clean();
+            }
             http_response_code(401);
             header('Content-Type: application/json; charset=UTF-8');
             echo json_encode([
-                'Alerta' => 'simple',
+                'Alerta' => 'redireccionar',
                 'Titulo' => 'Sesión cerrada',
-                'Texto' => 'Inicia sesión nuevamente para continuar.',
-                'Tipo' => 'warning'
+                'Texto' => 'Tu sesión expiró o la cuenta fue desactivada. Inicia sesión nuevamente.',
+                'Tipo' => 'warning',
+                'URL' => defined('APP_URL') ? APP_URL . 'login/' : '../'
             ], JSON_UNESCAPED_UNICODE);
             exit();
         }
@@ -121,15 +127,22 @@ if (!function_exists('app_start_session')) {
         return in_array((int)($_SESSION['rol_ea'] ?? 0), [1, 5, 6], true);
     }
 
-    function app_refresh_current_role()
+    function app_refresh_current_role($force = false)
     {
+        static $cachedUserId = null;
+
         if (empty($_SESSION['id_ea'])) {
+            $cachedUserId = null;
             return false;
         }
 
+        $currentId = (int)$_SESSION['id_ea'];
+        if (!$force && $cachedUserId === $currentId) {
+            return true;
+        }
+
         require_once __DIR__ . '/SERVER.php';
-        $connection = new PDO('mysql:host=' . SERVER . ';dbname=' . DB, USER, PASS);
-        $connection->exec('SET CHARACTER SET utf8');
+        $connection = new PDO('mysql:host=' . SERVER . ';dbname=' . DB . ';charset=utf8mb4', USER, PASS);
         $query = $connection->prepare(
             "SELECT u.usuario_rol, u.usuario_estatus, u.usuario_username, r.rol_descripcion
             FROM usuario u
@@ -137,11 +150,12 @@ if (!function_exists('app_start_session')) {
             WHERE u.usuario_id=:ID AND r.rol_estatus=1
             LIMIT 1"
         );
-        $query->bindValue(':ID', (int)$_SESSION['id_ea'], PDO::PARAM_INT);
+        $query->bindValue(':ID', $currentId, PDO::PARAM_INT);
         $query->execute();
         $user = $query->fetch(PDO::FETCH_ASSOC);
 
         if (!$user || (int)$user['usuario_estatus'] !== 1) {
+            $cachedUserId = null;
             app_end_session();
             return false;
         }
@@ -149,6 +163,7 @@ if (!function_exists('app_start_session')) {
         $_SESSION['rol_ea'] = (int)$user['usuario_rol'];
         $_SESSION['rol_nombre_ea'] = (string)$user['rol_descripcion'];
         $_SESSION['usuario_ea'] = (string)$user['usuario_username'];
+        $cachedUserId = $currentId;
         return true;
     }
 

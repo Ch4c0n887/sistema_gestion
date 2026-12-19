@@ -209,6 +209,20 @@ class lapsoModel extends mainModel {
         return $sql->fetch(PDO::FETCH_ASSOC);
     }
 
+    public static function listar_lapsos_con_inscritos_model() {
+        $pdo = self::conectar();
+        self::asegurar_estructura_lapso($pdo);
+        self::asegurar_estructura_archivados($pdo);
+        $sql = $pdo->prepare("
+            SELECT l.*,
+                   (SELECT COUNT(*) FROM planilla pl WHERE pl.codigo_lapso = l.codigo_lapso AND COALESCE(pl.archivado, 0) = 0) AS total_inscritos
+            FROM lapso l
+            ORDER BY l.codigo_lapso DESC
+        ");
+        $sql->execute();
+        return $sql->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public static function listar_lapsos_activos_model() {
         self::sincronizar_lapsos_por_fecha_model();
         $sql = self::conectar()->prepare("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC");

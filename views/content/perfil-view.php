@@ -4,11 +4,7 @@
   app_require_authenticated_session();
 
   $peticionAjax = false;
-  if(file_exists("./controller/userController.php")){
-      require_once "./controller/userController.php";
-  }else{
-      require_once "./controllers/userController.php";
-  }
+  require_once "./controllers/userController.php";
   $ins_usuario = new userController();
   $perfil = $ins_usuario->get_profile_controller() ?: [];
 

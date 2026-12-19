@@ -1,40 +1,21 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
-      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
-  }
   require_once __DIR__ . "/../../models/lapsoModel.php";
 
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
+  $sync_lapsos_info = lapsoModel::sincronizar_lapsos_por_fecha_model();
+  $hoy_fecha_iso    = date('Y-m-d');
+  $fin_default_iso  = date('Y-m-d', strtotime('+1 month'));
+  $lista_lapsos_bd  = [];
+  $lapso_activo_hoy = null;
 
-  $sync_lapsos_info   = lapsoModel::sincronizar_lapsos_por_fecha_model();
-  $hoy_fecha_iso      = date('Y-m-d');
-  $fin_default_iso    = date('Y-m-d', strtotime('+1 month'));
-  $lista_lapsos_bd    = [];
-  $lapso_activo_hoy   = null;
-
-  if (class_exists('puenteSqlHelper')) {
-      $ins_hl = new puenteSqlHelper();
-      try {
-          $lista_lapsos_bd = $ins_hl->consultar("
-              SELECT l.*,
-                     (SELECT COUNT(*) FROM planilla pl WHERE pl.codigo_lapso = l.codigo_lapso AND COALESCE(pl.archivado, 0) = 0) AS total_inscritos
-              FROM lapso l
-              ORDER BY l.codigo_lapso DESC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-
-          foreach ($lista_lapsos_bd as $lp) {
-              if (($lp['estado'] ?? 'Activo') === 'Activo') {
-                  $lapso_activo_hoy = $lp;
-                  break;
-              }
+  try {
+      $lista_lapsos_bd = lapsoModel::listar_lapsos_con_inscritos_model();
+      foreach ($lista_lapsos_bd as $lp) {
+          if (($lp['estado'] ?? 'Activo') === 'Activo') {
+              $lapso_activo_hoy = $lp;
+              break;
           }
-      } catch (Throwable $e) {}
-  }
+      }
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

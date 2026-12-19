@@ -29,7 +29,8 @@ class viewmodel{
             "user-add",
             "user-inactive",
             "user-history",
-            "perfil"
+            "perfil",
+            "configuracion"
         ];
         if(in_array($view, $whiteList)){
             if(is_file("./views/content/".$view."-view.php")){

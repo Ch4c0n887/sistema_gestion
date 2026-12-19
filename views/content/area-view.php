@@ -1,52 +1,18 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
-      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
-  }
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
+  require_once __DIR__ . '/../../models/areaModel.php';
 
-  $motores_activos_area = [];
+  $motores_activos_area   = [];
   $programas_activos_area = [];
-  $cursos_activos_area = [];
-  $areas_formacion_bd  = [];
+  $cursos_activos_area    = [];
+  $areas_formacion_bd     = [];
 
-  if (class_exists('puenteSqlHelper')) {
-      $ins_ha = new puenteSqlHelper();
-      $motores_activos_area = $ins_ha->consultar("
-          SELECT codigo_motor, codigo, nombre
-          FROM motor_asociado
-          WHERE estado = 'Activo'
-          ORDER BY nombre ASC
-      ")->fetchAll(PDO::FETCH_ASSOC);
-      $programas_activos_area = $ins_ha->consultar("
-          SELECT codigo_programa, nombre_programa, codigo_motor_asociado
-          FROM programa
-          WHERE estado = 'Activo'
-          ORDER BY nombre_programa ASC
-      ")->fetchAll(PDO::FETCH_ASSOC);
-      $cursos_activos_area = $ins_ha->consultar("
-          SELECT c.codigo_curso, c.codigo, c.nombre_curso, c.seccion, c.codigo_programa,
-                 p.codigo_motor_asociado
-          FROM cursos c
-          INNER JOIN programa p ON p.codigo_programa = c.codigo_programa
-          INNER JOIN motor_asociado m ON m.codigo_motor = p.codigo_motor_asociado
-          WHERE c.estado = 'Activo' AND p.estado = 'Activo' AND m.estado = 'Activo'
-          ORDER BY c.nombre_curso ASC
-      ")->fetchAll(PDO::FETCH_ASSOC);
-      $areas_formacion_bd = $ins_ha->consultar("
-          SELECT a.*, c.nombre_curso, c.seccion AS seccion_curso, c.codigo_curso, p.nombre_programa,
-                 p.codigo_programa, m.nombre AS nombre_motor, m.codigo_motor
-          FROM area_de_formacion a
-          LEFT JOIN cursos c ON a.codigo_curso = c.codigo_curso
-          LEFT JOIN programa p ON c.codigo_programa = p.codigo_programa
-          LEFT JOIN motor_asociado m ON p.codigo_motor_asociado = m.codigo_motor
-          ORDER BY a.codigo_area_formacion DESC
-      ")->fetchAll(PDO::FETCH_ASSOC);
-  }
+  try {
+      $datos_vista_area       = areaModel::listar_datos_vista_area_model();
+      $motores_activos_area   = $datos_vista_area['motores'];
+      $programas_activos_area = $datos_vista_area['programas'];
+      $cursos_activos_area    = $datos_vista_area['cursos'];
+      $areas_formacion_bd     = $datos_vista_area['areas'];
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

@@ -150,6 +150,131 @@ class planillaModel extends mainModel {
         return $sql;
     }
 
+    public static function listar_datos_vista_inscritos_model() {
+        $pdo = self::conectar();
+        $datos = [
+            'lapsos'          => [],
+            'motores'         => [],
+            'programas'       => [],
+            'cursos'          => [],
+            'planillas_lista' => []
+        ];
+
+        $datos['lapsos']    = $pdo->query("SELECT * FROM lapso ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $datos['motores']   = $pdo->query("SELECT * FROM motor_asociado WHERE estado = 'Activo' ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $datos['programas'] = $pdo->query("SELECT * FROM programa WHERE estado = 'Activo' ORDER BY nombre_programa ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $datos['cursos']    = $pdo->query("SELECT * FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC")->fetchAll(PDO::FETCH_ASSOC);
+
+        $planillas_raw = $pdo->query("
+            SELECT p.*,
+                   e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
+                   e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
+                   e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
+                   e.religion, e.estudia, e.institucion, e.grado_instruccion,
+                   c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1, c1.modalidad AS modalidad_1,
+                   pr1.codigo_programa AS cod_programa_1, pr1.nombre_programa AS nombre_programa_1,
+                   m1.codigo_motor AS cod_motor_1, m1.nombre AS nombre_motor_1,
+                   c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2, c2.modalidad AS modalidad_2,
+                   pr2.codigo_programa AS cod_programa_2, pr2.nombre_programa AS nombre_programa_2,
+                   m2.codigo_motor AS cod_motor_2, m2.nombre AS nombre_motor_2,
+                   l.codigo AS codigo_lapso_str, l.descripcion_lapso
+            FROM planilla p
+            INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
+            INNER JOIN cursos c1 ON p.cod_curso = c1.codigo_curso
+            LEFT JOIN programa pr1 ON c1.codigo_programa = pr1.codigo_programa
+            LEFT JOIN motor_asociado m1 ON pr1.codigo_motor_asociado = m1.codigo_motor
+            LEFT JOIN cursos c2 ON p.cod_curso_2 = c2.codigo_curso
+            LEFT JOIN programa pr2 ON c2.codigo_programa = pr2.codigo_programa
+            LEFT JOIN motor_asociado m2 ON pr2.codigo_motor_asociado = m2.codigo_motor
+            LEFT JOIN lapso l ON p.codigo_lapso = l.codigo_lapso
+            WHERE COALESCE(p.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
+            ORDER BY p.cod_planilla DESC
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($planillas_raw as $row) {
+            $item1 = $row;
+            $item1['num_curso']       = 1;
+            $item1['codigo_curso']    = $row['cod_curso_1'];
+            $item1['nombre_curso']    = $row['nombre_curso_1'];
+            $item1['seccion_curso']   = $row['seccion_curso_1'];
+            $item1['turno_actual']    = $row['turno'] ?: 'Mañana';
+            $item1['codigo_programa'] = $row['cod_programa_1'];
+            $item1['nombre_programa'] = $row['nombre_programa_1'];
+            $item1['codigo_motor']    = $row['cod_motor_1'];
+            $item1['nombre_motor']    = $row['nombre_motor_1'];
+            $datos['planillas_lista'][] = $item1;
+
+            if (!empty($row['cod_curso_2']) && !empty($row['cod_curso_2_id'])) {
+                $item2 = $row;
+                $item2['num_curso']       = 2;
+                $item2['codigo_curso']    = $row['cod_curso_2_id'];
+                $item2['nombre_curso']    = $row['nombre_curso_2'];
+                $item2['seccion_curso']   = $row['seccion_curso_2'];
+                $item2['turno_actual']    = $row['turno_2'] ?: 'Tarde';
+                $item2['codigo_programa'] = $row['cod_programa_2'];
+                $item2['nombre_programa'] = $row['nombre_programa_2'];
+                $item2['codigo_motor']    = $row['cod_motor_2'];
+                $item2['nombre_motor']    = $row['nombre_motor_2'];
+                $datos['planillas_lista'][] = $item2;
+            }
+        }
+
+        return $datos;
+    }
+
+    public static function listar_datos_vista_planilla_model() {
+        $inst = new self();
+        $inst->asegurar_estructura_planilla();
+        $pdo = self::conectar();
+
+        $datos = [
+            'estudiantes' => [],
+            'motores'     => [],
+            'programas'   => [],
+            'cursos'      => [],
+            'lapsos'      => [],
+            'planillas'   => []
+        ];
+
+        try {
+            $datos['estudiantes'] = $pdo->query("SELECT cedula, nombres, apellidos, telefono FROM estudiante WHERE estado = 'Activo' AND COALESCE(archivado, 0) = 0")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['motores'] = $pdo->query("SELECT codigo_motor, codigo, nombre, descripcion FROM motor_asociado WHERE estado = 'Activo' ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['programas'] = $pdo->query("SELECT codigo_programa, nombre_programa, codigo_motor_asociado FROM programa WHERE estado = 'Activo' ORDER BY nombre_programa ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['cursos'] = $pdo->query("SELECT codigo_curso, codigo, nombre_curso, seccion, codigo_programa, duracion, turno, modalidad, cupo_maximo FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC, seccion ASC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+        try {
+            $datos['lapsos'] = $pdo->query("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            try {
+                $datos['lapsos'] = $pdo->query("SELECT * FROM lapso ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Throwable $e2) {}
+        }
+        try {
+            $datos['planillas'] = $pdo->query("
+                SELECT pl.*,
+                       e.nombres, e.apellidos,
+                       c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1,
+                       c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2,
+                       l.codigo AS cod_lapso_txt, l.descripcion_lapso
+                FROM planilla pl
+                LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
+                LEFT JOIN cursos c1 ON pl.cod_curso = c1.codigo_curso
+                LEFT JOIN cursos c2 ON pl.cod_curso_2 = c2.codigo_curso
+                LEFT JOIN lapso l ON pl.codigo_lapso = l.codigo_lapso
+                WHERE COALESCE(pl.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
+                ORDER BY pl.cod_planilla DESC
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        return $datos;
+    }
+
     public function change_status_planilla_model($id, $nuevo) {
         $this->asegurar_estructura_planilla();
         $sql = self::conectar()->prepare("UPDATE planilla SET estado = :Estado WHERE cod_planilla = :ID");

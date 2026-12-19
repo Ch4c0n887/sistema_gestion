@@ -9,10 +9,10 @@ class parroquiaController extends parroquiaModel {
 
     public function add_parroquia_controller() {
         try {
-            $codigo       = self::clean_String($_POST['codigo_parroquia'] ?? '');
-            $nombre       = self::clean_String($_POST['nombre_parroquia'] ?? '');
-            $id_municipio = self::clean_String($_POST['id_municipio'] ?? '');
-            $estado       = self::clean_String($_POST['estado'] ?? 'Activo');
+            $codigo       = self::clean_string($_POST['codigo_parroquia'] ?? '');
+            $nombre       = self::clean_string($_POST['nombre_parroquia'] ?? '');
+            $id_municipio = self::clean_string($_POST['id_municipio'] ?? '');
+            $estado       = self::clean_string($_POST['estado'] ?? 'Activo');
 
             if ($nombre === "" || $id_municipio === "") {
                 return json_encode([
@@ -21,6 +21,17 @@ class parroquiaController extends parroquiaModel {
                     "Texto"  => "Por favor, seleccione el Estado, el Municipio y complete todos los campos obligatorios.",
                     "Tipo"   => "warning"
                 ]);
+            }
+
+            $chkPar = self::conectar()->prepare("SELECT id_parroquia FROM parroquia WHERE LOWER(TRIM(nombre_parroquia)) = LOWER(TRIM(:Nombre)) AND id_municipio = :IdMun LIMIT 1");
+            $chkPar->execute([":Nombre" => $nombre, ":IdMun" => (int)$id_municipio]);
+            if ($chkPar->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Parroquia duplicada",
+                    "Texto"  => "Ya existe una parroquia con ese nombre en el Municipio seleccionado.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             $guardar = $this->add_parroquia_model([
@@ -57,11 +68,11 @@ class parroquiaController extends parroquiaModel {
 
     public function update_parroquia_controller() {
         try {
-            $id           = self::clean_String($_POST['id_parroquia_up'] ?? '');
+            $id           = self::clean_string($_POST['id_parroquia_up'] ?? '');
             $codigo       = '';
-            $nombre       = self::clean_String($_POST['nombre_parroquia_up'] ?? '');
-            $id_municipio = self::clean_String($_POST['id_municipio_up'] ?? '');
-            $estado       = self::clean_String($_POST['estado_up'] ?? 'Activo');
+            $nombre       = self::clean_string($_POST['nombre_parroquia_up'] ?? '');
+            $id_municipio = self::clean_string($_POST['id_municipio_up'] ?? '');
+            $estado       = self::clean_string($_POST['estado_up'] ?? 'Activo');
 
             if ($id === "" || $nombre === "" || $id_municipio === "") {
                 return json_encode([
@@ -70,6 +81,17 @@ class parroquiaController extends parroquiaModel {
                     "Texto"  => "Complete todos los campos requeridos para actualizar.",
                     "Tipo"   => "warning"
                 ]);
+            }
+
+            $chkParUp = self::conectar()->prepare("SELECT id_parroquia FROM parroquia WHERE LOWER(TRIM(nombre_parroquia)) = LOWER(TRIM(:Nombre)) AND id_municipio = :IdMun AND id_parroquia <> :ID LIMIT 1");
+            $chkParUp->execute([":Nombre" => $nombre, ":IdMun" => (int)$id_municipio, ":ID" => (int)$id]);
+            if ($chkParUp->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Parroquia duplicada",
+                    "Texto"  => "Ya existe otra parroquia con ese nombre en el Municipio seleccionado.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             $this->update_parroquia_model([
@@ -98,8 +120,8 @@ class parroquiaController extends parroquiaModel {
 
     public function change_status_parroquia_controller() {
         try {
-            $id     = self::clean_String($_POST['id_parroquia_status'] ?? '');
-            $actual = self::clean_String($_POST['estado_actual'] ?? 'Activo');
+            $id     = self::clean_string($_POST['id_parroquia_status'] ?? '');
+            $actual = self::clean_string($_POST['estado_actual'] ?? 'Activo');
             $nuevo  = ($actual === 'Activo') ? 'Inactivo' : 'Activo';
 
             $this->change_status_parroquia_model((int)$id, $nuevo);

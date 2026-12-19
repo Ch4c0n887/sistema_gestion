@@ -166,6 +166,102 @@ class mainModel{
     }
 
     /*----------Funcion para ejecutar consultas simples----------*/
+    public static function obtener_resumen_dashboard_model(){
+        $pdo = self::conectar();
+        $db_stats = [
+            'estudiantes'       => 0,
+            'planillas'         => 0,
+            'lapsos'            => 0,
+            'cursos_activos'    => 0,
+            'cursos_total'      => 0,
+            'programas_activos' => 0,
+            'programas_total'   => 0,
+            'motores_activos'   => 0,
+            'motores_total'     => 0,
+            'profesores'        => 0
+        ];
+
+        $ultimas_inscripciones_db = [];
+        $ultimos_estudiantes_db   = [];
+        $cursos_resumen_db        = [];
+        $motores_distribucion_db  = [];
+        $profesores_db            = [];
+        $lapsos_db                = [];
+
+        try { $db_stats['estudiantes']       = (int)$pdo->query("SELECT COUNT(*) FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['planillas']         = (int)$pdo->query("SELECT COUNT(*) FROM planilla WHERE COALESCE(planilla.archivado, 0) = 0")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['lapsos']            = (int)$pdo->query("SELECT COUNT(*) FROM lapso")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['programas_activos'] = (int)$pdo->query("SELECT COUNT(*) FROM programa WHERE estado='Activo'")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['programas_total']   = (int)$pdo->query("SELECT COUNT(*) FROM programa")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['motores_activos']   = (int)$pdo->query("SELECT COUNT(*) FROM motor_asociado WHERE estado='Activo'")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['motores_total']     = (int)$pdo->query("SELECT COUNT(*) FROM motor_asociado")->fetchColumn(); } catch (Throwable $e) {}
+        try { $db_stats['profesores']        = (int)$pdo->query("SELECT COUNT(*) FROM profesor")->fetchColumn(); } catch (Throwable $e) {}
+
+        try {
+            $db_stats['cursos_total']   = (int)$pdo->query("SELECT COUNT(*) FROM cursos")->fetchColumn();
+            $db_stats['cursos_activos'] = (int)$pdo->query("SELECT COUNT(*) FROM cursos WHERE estado='Activo'")->fetchColumn();
+        } catch (Throwable $e) {
+            $db_stats['cursos_activos'] = $db_stats['cursos_total'];
+        }
+
+        try {
+            $ultimas_inscripciones_db = $pdo->query("
+                SELECT pl.cod_planilla, pl.fecha_inscripcion, pl.turno,
+                       e.cedula, e.nombres, e.apellidos,
+                       c.nombre_curso, pr.nombre_programa
+                FROM planilla pl
+                LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
+                LEFT JOIN cursos c ON pl.cod_curso = c.codigo_curso
+                LEFT JOIN programa pr ON c.codigo_programa = pr.codigo_programa
+                WHERE COALESCE(e.archivado, 0) = 0 AND COALESCE(pl.archivado, 0) = 0
+                ORDER BY pl.cod_planilla DESC LIMIT 5
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        try {
+            $ultimos_estudiantes_db = $pdo->query("SELECT cedula, nombres, apellidos, telefono, correo, profesion_oficio FROM estudiante WHERE COALESCE(estudiante.archivado, 0) = 0 ORDER BY cedula DESC LIMIT 5")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        try {
+            $motores_distribucion_db = $pdo->query("
+                SELECT m.codigo_motor, m.nombre, m.estado,
+                       COUNT(p.codigo_programa) as total_programas
+                FROM motor_asociado m
+                LEFT JOIN programa p ON m.codigo_motor = p.codigo_motor_asociado
+                GROUP BY m.codigo_motor, m.nombre, m.estado
+                ORDER BY total_programas DESC, m.nombre ASC LIMIT 5
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        try {
+            $cursos_resumen_db = $pdo->query("
+                SELECT c.*, p.nombre_programa, m.nombre as nombre_motor
+                FROM cursos c
+                LEFT JOIN programa p ON c.codigo_programa = p.codigo_programa
+                LEFT JOIN motor_asociado m ON p.codigo_motor_asociado = m.codigo_motor
+                ORDER BY c.codigo_curso DESC LIMIT 6
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        try {
+            $profesores_db = $pdo->query("SELECT cedula, nombre_profesor, apellidos, telefono, correo_electronico FROM profesor LIMIT 6")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        try {
+            $lapsos_db = $pdo->query("SELECT codigo_lapso, descripcion_lapso, fecha_lapso FROM lapso ORDER BY codigo_lapso DESC LIMIT 6")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {}
+
+        return [
+            'stats'                 => $db_stats,
+            'ultimas_inscripciones' => $ultimas_inscripciones_db,
+            'ultimos_estudiantes'   => $ultimos_estudiantes_db,
+            'cursos_resumen'        => $cursos_resumen_db,
+            'motores_distribucion'  => $motores_distribucion_db,
+            'profesores'            => $profesores_db,
+            'lapsos'                => $lapsos_db
+        ];
+    }
+
     protected static function ejecutar_consulta_simple($consulta){
         $sql = self::conectar()->prepare($consulta);
         $sql->execute();
@@ -286,21 +382,25 @@ class mainModel{
 
     /*---------- Funcion buscar datos ----------*/
     protected static function buscar_datos($tabla,$campo,$busqueda){
-        $consulta="SELECT SQL_CALC_FOUND_ROWS * FROM $tabla WHERE $campo LIKE '%$busqueda%' ORDER BY $campo ASC";
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$tabla) || !preg_match('/^[a-zA-Z0-9_]+$/', (string)$campo)){
+            throw new InvalidArgumentException("Identificador SQL no permitido.");
+        }
         $conexion = mainModel::conectar();
-        $datos = $conexion->query($consulta);
-        $datos = $datos->fetchAll();
-        return $datos;
+        $stmt = $conexion->prepare("SELECT SQL_CALC_FOUND_ROWS * FROM `$tabla` WHERE `$campo` LIKE :Busqueda ORDER BY `$campo` ASC");
+        $stmt->execute([":Busqueda" => "%" . (string)$busqueda . "%"]);
+        return $stmt->fetchAll();
     }
 
     /*---------- Funcion buscar valor ----------*/
     protected static function buscar_valor($tabla,$campo,$busqueda,$valor){
-        $consulta="SELECT SQL_CALC_FOUND_ROWS * FROM $tabla WHERE $campo='$busqueda' ORDER BY $campo ASC";
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$tabla) || !preg_match('/^[a-zA-Z0-9_]+$/', (string)$campo)){
+            throw new InvalidArgumentException("Identificador SQL no permitido.");
+        }
         $conexion = mainModel::conectar();
-        $datos = $conexion->query($consulta);
-        $dato = $datos->fetch();
-        $respuesta = $dato[$valor];
-        return $respuesta;
+        $stmt = $conexion->prepare("SELECT SQL_CALC_FOUND_ROWS * FROM `$tabla` WHERE `$campo` = :Busqueda ORDER BY `$campo` ASC LIMIT 1");
+        $stmt->execute([":Busqueda" => (string)$busqueda]);
+        $dato = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $dato[$valor] ?? null;
     }
 
     /*---------- Funcion obtener nombre de mes ----------*/
@@ -344,22 +444,27 @@ class mainModel{
 
     /*----------  Funcion generar select ----------*/
     public function generar_select_db($tabla, $campo_id, $campo_mostrar, $selected = null){
-        $consulta="SELECT SQL_CALC_FOUND_ROWS * FROM $tabla ORDER BY 1 ASC";
+        if(!preg_match('/^[a-zA-Z0-9_]+$/', (string)$tabla)){
+            throw new InvalidArgumentException("Tabla SQL no permitida.");
+        }
         $conexion = mainModel::conectar();
-        $datos = $conexion->query($consulta);
-        $datos = $datos->fetchAll();
-        $select='';
+        $stmt = $conexion->prepare("SELECT SQL_CALC_FOUND_ROWS * FROM `$tabla` ORDER BY 1 ASC");
+        $stmt->execute();
+        $datos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $select = '';
         foreach($datos as $rows){
             $campo = '';
-            $seleccionado = (($selected == $rows[$campo_id])?"selected":"");
+            $seleccionado = (($selected == $rows[$campo_id]) ? "selected" : "");
             if(is_array($campo_mostrar)){
                 foreach($campo_mostrar as $data){
-                    $campo .= $rows[$data].' ';
+                    $campo .= ($rows[$data] ?? '') . ' ';
                 }
             }else{
-                $campo = $rows[$campo_mostrar];
+                $campo = $rows[$campo_mostrar] ?? '';
             }
-            $select.='<option value="'.$rows[$campo_id].'" '.$seleccionado.'>'.strtoupper($campo).'</option>';
+            $valEsc = htmlspecialchars((string)($rows[$campo_id] ?? ''), ENT_QUOTES, 'UTF-8');
+            $txtEsc = htmlspecialchars(strtoupper(trim((string)$campo)), ENT_QUOTES, 'UTF-8');
+            $select .= '<option value="' . $valEsc . '" ' . $seleccionado . '>' . $txtEsc . '</option>';
         }
         return $select;
     }

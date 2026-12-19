@@ -1,44 +1,10 @@
-
 <?php
-if (!class_exists('mainModel')) {
-    require_once __DIR__ . '/../../models/mainModel.php';
-}
 require_once __DIR__ . '/../../models/profesorModel.php';
-profesorModel::asegurar_estructura_profesor();
 
-if (!class_exists('puenteSqlHelper')) {
-    class puenteSqlHelper extends mainModel {
-        public function consultar($sql) {
-            return self::ejecutar_consulta_simple($sql);
-        }
-    }
-}
-
-$consultaProfesores = new puenteSqlHelper();
-$profesoresActivos = $consultaProfesores->consultar("
-    SELECT p.cedula, p.nombre_profesor, p.apellidos, p.lugar_nacimiento,
-           p.direccion_habitacion, p.telefono, p.correo_electronico,
-           e.descripcion AS nombre_especialidad,
-           asignaciones.cursos_asignados
-    FROM profesor p
-    LEFT JOIN especialidad e ON e.codigo_especialidad = p.codigo_especialidad
-    LEFT JOIN (
-        SELECT pc.cedula_profesor,
-               GROUP_CONCAT(
-                   DISTINCT CONCAT(m.nombre, ' / ', pr.nombre_programa, ' / ', c.nombre_curso, ' (Sección ', c.seccion, ')')
-                   ORDER BY m.nombre, pr.nombre_programa, c.nombre_curso, c.seccion
-                   SEPARATOR ' | '
-               ) AS cursos_asignados
-        FROM profesor_curso pc
-        INNER JOIN cursos c ON c.codigo_curso = pc.codigo_curso
-        INNER JOIN programa pr ON pr.codigo_programa = c.codigo_programa
-        INNER JOIN motor_asociado m ON m.codigo_motor = pr.codigo_motor_asociado
-        WHERE pc.estado = 'Activo'
-        GROUP BY pc.cedula_profesor
-    ) asignaciones ON asignaciones.cedula_profesor = p.cedula
-    WHERE p.estado = 'Activo'
-    ORDER BY p.apellidos ASC, p.nombre_profesor ASC
-")->fetchAll(PDO::FETCH_ASSOC);
+$profesoresActivos = [];
+try {
+    $profesoresActivos = profesorModel::listar_profesores_activos_directorio_model();
+} catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

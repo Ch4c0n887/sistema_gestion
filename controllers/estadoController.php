@@ -1,5 +1,5 @@
 <?php
-if ($peticionAjax) {
+if (isset($peticionAjax) && $peticionAjax) {
     require_once "../models/estadoModel.php";
 } else {
     require_once "./models/estadoModel.php";
@@ -8,52 +8,89 @@ if ($peticionAjax) {
 class estadoController extends estadoModel {
 
     public function add_estado_controller() {
-        $codigo = mainModel::clean_string($_POST['codigo_estado'] ?? '');
-        $nombre = mainModel::clean_string($_POST['nombre_estado'] ?? '');
-        $estado = mainModel::clean_string($_POST['estado'] ?? 'Activo');
+        try {
+            $codigo = mainModel::clean_string($_POST['codigo_estado'] ?? '');
+            $nombre = trim(mainModel::clean_string($_POST['nombre_estado'] ?? ''));
+            $estado = mainModel::clean_string($_POST['estado'] ?? 'Activo');
 
-        if ($nombre == "") {
-            return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Indique el nombre del estado", "Tipo" => "warning"]);
+            if ($nombre === "") {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Indique el nombre del estado.", "Tipo" => "warning"], JSON_UNESCAPED_UNICODE);
+            }
+            if (!in_array($estado, ['Activo', 'Inactivo'], true)) {
+                $estado = 'Activo';
+            }
+
+            $chk = mainModel::conectar()->prepare("SELECT id_estado FROM estado WHERE LOWER(TRIM(nombre_estado)) = LOWER(TRIM(:Nombre)) LIMIT 1");
+            $chk->execute([":Nombre" => $nombre]);
+            if ($chk->fetchColumn()) {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Estado duplicado", "Texto" => "Ya existe un estado registrado con ese nombre.", "Tipo" => "warning"], JSON_UNESCAPED_UNICODE);
+            }
+
+            $guardar = estadoModel::add_estado_model([
+                "Codigo" => $codigo,
+                "Nombre" => $nombre,
+                "Estado" => $estado
+            ]);
+
+            if ($guardar->rowCount() == 1) {
+                return json_encode(["Alerta" => "recargar", "Titulo" => "Estado registrado", "Texto" => "El Estado se registró correctamente.", "Tipo" => "success"], JSON_UNESCAPED_UNICODE);
+            }
+            return json_encode(["Alerta" => "simple", "Titulo" => "Error", "Texto" => "No se pudo registrar el Estado.", "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            return json_encode(["Alerta" => "simple", "Titulo" => "Error de servidor", "Texto" => "Detalle: " . $e->getMessage(), "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
         }
-
-        $guardar = estadoModel::add_estado_model([
-            "Codigo" => $codigo,
-            "Nombre" => $nombre,
-            "Estado" => $estado
-        ]);
-
-        if ($guardar->rowCount() == 1) {
-            return json_encode(["Alerta" => "recargar", "Titulo" => "Estado registrado", "Texto" => "El Estado se registró correctamente", "Tipo" => "success"]);
-        }
-        return json_encode(["Alerta" => "simple", "Titulo" => "Error", "Texto" => "No se pudo registrar el Estado", "Tipo" => "error"]);
     }
 
     public function update_estado_controller() {
-        $id     = mainModel::clean_string($_POST['id_estado_up'] ?? '');
-        $codigo = '';
-        $nombre = mainModel::clean_string($_POST['nombre_estado_up'] ?? '');
-        $estado = mainModel::clean_string($_POST['estado_up'] ?? 'Activo');
+        try {
+            $id     = (int)mainModel::clean_string($_POST['id_estado_up'] ?? '0');
+            $codigo = '';
+            $nombre = trim(mainModel::clean_string($_POST['nombre_estado_up'] ?? ''));
+            $estado = mainModel::clean_string($_POST['estado_up'] ?? 'Activo');
 
-        $actualizar = estadoModel::update_estado_model([
-            "ID"     => $id,
-            "Codigo" => $codigo,
-            "Nombre" => $nombre,
-            "Estado" => $estado
-        ]);
+            if ($id <= 0 || $nombre === "") {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Campos vacíos", "Texto" => "Indique el nombre del estado.", "Tipo" => "warning"], JSON_UNESCAPED_UNICODE);
+            }
+            if (!in_array($estado, ['Activo', 'Inactivo'], true)) {
+                $estado = 'Activo';
+            }
 
-        if ($actualizar->rowCount() >= 0) {
-            return json_encode(["Alerta" => "recargar", "Titulo" => "Actualizado", "Texto" => "Datos del Estado actualizados", "Tipo" => "success"]);
+            $chk = mainModel::conectar()->prepare("SELECT id_estado FROM estado WHERE LOWER(TRIM(nombre_estado)) = LOWER(TRIM(:Nombre)) AND id_estado <> :ID LIMIT 1");
+            $chk->execute([":Nombre" => $nombre, ":ID" => $id]);
+            if ($chk->fetchColumn()) {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Estado duplicado", "Texto" => "Ya existe otro estado registrado con ese nombre.", "Tipo" => "warning"], JSON_UNESCAPED_UNICODE);
+            }
+
+            $actualizar = estadoModel::update_estado_model([
+                "ID"     => $id,
+                "Codigo" => $codigo,
+                "Nombre" => $nombre,
+                "Estado" => $estado
+            ]);
+
+            if ($actualizar->rowCount() >= 0) {
+                return json_encode(["Alerta" => "recargar", "Titulo" => "Actualizado", "Texto" => "Datos del Estado actualizados.", "Tipo" => "success"], JSON_UNESCAPED_UNICODE);
+            }
+            return json_encode(["Alerta" => "simple", "Titulo" => "Error", "Texto" => "No se pudo actualizar.", "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            return json_encode(["Alerta" => "simple", "Titulo" => "Error de servidor", "Texto" => "Detalle: " . $e->getMessage(), "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
         }
-        return json_encode(["Alerta" => "simple", "Titulo" => "Error", "Texto" => "No se pudo actualizar", "Tipo" => "error"]);
     }
 
     public function change_status_estado_controller() {
-        $id     = mainModel::clean_string($_POST['id_estado_status'] ?? '');
-        $actual = mainModel::clean_string($_POST['estado_actual'] ?? 'Activo');
-        $nuevo  = ($actual == 'Activo') ? 'Inactivo' : 'Activo';
+        try {
+            $id     = (int)mainModel::clean_string($_POST['id_estado_status'] ?? '0');
+            $actual = mainModel::clean_string($_POST['estado_actual'] ?? 'Activo');
+            if ($id <= 0) {
+                return json_encode(["Alerta" => "simple", "Titulo" => "Datos inválidos", "Texto" => "No se pudo identificar el estado.", "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
+            }
+            $nuevo  = ($actual == 'Activo') ? 'Inactivo' : 'Activo';
 
-        estadoModel::change_status_estado_model($id, $nuevo);
-        return json_encode(["Alerta" => "recargar", "Titulo" => "Estado cambiado", "Texto" => "Ahora se encuentra " . $nuevo, "Tipo" => "success"]);
+            estadoModel::change_status_estado_model($id, $nuevo);
+            return json_encode(["Alerta" => "recargar", "Titulo" => "Estado cambiado", "Texto" => "Ahora se encuentra " . $nuevo . ".", "Tipo" => "success"], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            return json_encode(["Alerta" => "simple", "Titulo" => "Error", "Texto" => "No se pudo cambiar el estado.", "Tipo" => "error"], JSON_UNESCAPED_UNICODE);
+        }
     }
 
     public function lista_estado_controller() {

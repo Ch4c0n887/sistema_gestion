@@ -1,16 +1,8 @@
 <?php
-    if(isset($peticionAjax) && $peticionAjax){
-        if(file_exists("../model/userModel.php")){
-            require_once "../model/userModel.php";
-        }else{
-            require_once "../models/userModel.php";
-        }
-    }else{
-        if(file_exists("./model/userModel.php")){
-            require_once "./model/userModel.php";
-        }else{
-            require_once "./models/userModel.php";
-        }
+    if (isset($peticionAjax) && $peticionAjax) {
+        require_once "../models/userModel.php";
+    } else {
+        require_once "./models/userModel.php";
     }
 
     class userController extends userModel {

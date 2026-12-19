@@ -5,11 +5,7 @@
     app_start_session();
 
     if(isset($_POST['token']) && isset($_POST['usuario'])){
-        if(file_exists("../controller/loginController.php")){
-            require_once "../controller/loginController.php";
-        }else{
-            require_once "../controllers/loginController.php";
-        }
+        require_once "../controllers/loginController.php";
 
         $ins_login = new loginController();
         $ins_login->log_out_controller();

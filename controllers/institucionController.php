@@ -23,6 +23,17 @@ class institucionController extends institucionModel {
                 ]);
             }
 
+            $chkInst = self::conectar()->prepare("SELECT id_institucion FROM institucion_educativa WHERE LOWER(TRIM(nombre_institucion)) = LOWER(TRIM(:Nombre)) LIMIT 1");
+            $chkInst->execute([":Nombre" => $nombre]);
+            if ($chkInst->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Institución duplicada",
+                    "Texto"  => "Ya existe una Institución Educativa registrada con ese nombre.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
             $guardar = $this->add_institucion_model([
                 "Codigo" => $codigo,
                 "Nombre" => $nombre,
@@ -70,6 +81,17 @@ class institucionController extends institucionModel {
                     "Texto"  => "Indique el nombre de la institución.",
                     "Tipo"   => "warning"
                 ]);
+            }
+
+            $chkInstUp = self::conectar()->prepare("SELECT id_institucion FROM institucion_educativa WHERE LOWER(TRIM(nombre_institucion)) = LOWER(TRIM(:Nombre)) AND id_institucion <> :ID LIMIT 1");
+            $chkInstUp->execute([":Nombre" => $nombre, ":ID" => (int)$id]);
+            if ($chkInstUp->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Institución duplicada",
+                    "Texto"  => "Ya existe otra Institución Educativa registrada con ese nombre.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             $this->update_institucion_model([

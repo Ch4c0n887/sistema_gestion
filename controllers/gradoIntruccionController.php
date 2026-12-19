@@ -21,6 +21,17 @@ class gradoInstruccionController extends gradoInstruccionModel {
                 ]);
             }
 
+            $chkGrd = self::conectar()->prepare("SELECT id_grado FROM grado_instruccion WHERE LOWER(TRIM(nombre_grado)) = LOWER(TRIM(:Nombre)) LIMIT 1");
+            $chkGrd->execute([":Nombre" => $nombre]);
+            if ($chkGrd->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Grado duplicado",
+                    "Texto"  => "Ya existe un Grado de Instrucción registrado con ese nombre.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
             $guardar = $this->add_grado_model([
                 "Nombre" => $nombre,
                 "Estado" => $estado
@@ -63,6 +74,17 @@ class gradoInstruccionController extends gradoInstruccionModel {
                     "Texto"  => "Indique el nombre del grado de instrucción.",
                     "Tipo"   => "warning"
                 ]);
+            }
+
+            $chkGrdUp = self::conectar()->prepare("SELECT id_grado FROM grado_instruccion WHERE LOWER(TRIM(nombre_grado)) = LOWER(TRIM(:Nombre)) AND id_grado <> :ID LIMIT 1");
+            $chkGrdUp->execute([":Nombre" => $nombre, ":ID" => (int)$id]);
+            if ($chkGrdUp->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Grado duplicado",
+                    "Texto"  => "Ya existe otro Grado de Instrucción registrado con ese nombre.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             $this->update_grado_model([

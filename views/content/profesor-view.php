@@ -1,15 +1,5 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
-      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
-  }
   require_once __DIR__ . "/../../models/profesorModel.php";
-
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
 
   $estados_act            = [];
   $municipios_act         = [];
@@ -19,53 +9,14 @@
   $director_activo_actual = null;
 
   try {
-      profesorModel::asegurar_estructura_profesor();
-      $director_activo_actual = profesorModel::existe_director_activo_model();
+      $datos_prof_vista       = profesorModel::listar_datos_vista_profesor_model();
+      $director_activo_actual = $datos_prof_vista['director_activo'];
+      $estados_act            = $datos_prof_vista['estados'];
+      $municipios_act         = $datos_prof_vista['municipios'];
+      $parroquias_act         = $datos_prof_vista['parroquias'];
+      $especialidades_act     = $datos_prof_vista['especialidades'];
+      $profesores_bd          = $datos_prof_vista['profesores'];
   } catch (Throwable $e) {}
-
-  if (class_exists('puenteSqlHelper')) {
-      $ins_hpr = new puenteSqlHelper();
-
-      try {
-          $estados_act = $ins_hpr->consultar("SELECT id_estado, codigo_estado, nombre_estado FROM estado WHERE estado = 'Activo' ORDER BY nombre_estado ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      try {
-          $municipios_act = $ins_hpr->consultar("SELECT id_municipio, codigo_municipio, nombre_municipio, id_estado FROM municipio WHERE estado = 'Activo' ORDER BY nombre_municipio ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      try {
-          $parroquias_act = $ins_hpr->consultar("SELECT id_parroquia, codigo_parroquia, nombre_parroquia, id_municipio FROM parroquia WHERE estado = 'Activo' ORDER BY nombre_parroquia ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      try {
-          $especialidades_act = $ins_hpr->consultar("
-              SELECT e.*, ac.nombre_area_conocimiento
-              FROM especialidad e
-              LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
-              WHERE e.estado = 'Activo'
-              ORDER BY e.descripcion ASC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-
-      try {
-          $profesores_bd = $ins_hpr->consultar("
-              SELECT p.*,
-                     est.nombre_estado,
-                     mun.nombre_municipio,
-                     par.nombre_parroquia,
-                     e.codigo AS cod_esp_txt, e.descripcion AS nombre_especialidad,
-                     ac.nombre_area_conocimiento
-              FROM profesor p
-              LEFT JOIN estado est ON p.id_estado = est.id_estado
-              LEFT JOIN municipio mun ON p.id_municipio = mun.id_municipio
-              LEFT JOIN parroquia par ON p.id_parroquia = par.id_parroquia
-              LEFT JOIN especialidad e ON p.codigo_especialidad = e.codigo_especialidad
-              LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
-              ORDER BY FIELD(p.cargo, 'Director', 'Administrativo', 'Docente'), p.apellidos ASC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
 ?>
 
 <div class="main-panel w-100">

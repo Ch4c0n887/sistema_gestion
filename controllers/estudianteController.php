@@ -71,7 +71,8 @@ class estudianteController extends estudianteModel {
                 ]);
             }
 
-            $check = self::ejecutar_consulta_simple("SELECT cedula FROM estudiante WHERE cedula = '$cedula'");
+            $check = self::conectar()->prepare("SELECT cedula FROM estudiante WHERE cedula = :Cedula LIMIT 1");
+            $check->execute([":Cedula" => $cedula]);
             if ($check->rowCount() > 0) {
                 return json_encode([
                     "Alerta" => "simple",

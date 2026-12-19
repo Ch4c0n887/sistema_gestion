@@ -1,38 +1,17 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) {
-          require_once "./models/mainModel.php";
-      } elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) {
-          require_once __DIR__ . "/../../models/mainModel.php";
-      }
-  }
-
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) {
-              return self::ejecutar_consulta_simple($sql);
-          }
-      }
-  }
+  require_once __DIR__ . '/../../models/estadoModel.php';
+  require_once __DIR__ . '/../../models/municipioModel.php';
 
   $lista_estados_mun   = [];
   $lista_municipios_bd = [];
 
-  if (class_exists('puenteSqlHelper')) {
-      $ins_h = new puenteSqlHelper();
-      try {
-          $lista_estados_mun = $ins_h->consultar("SELECT id_estado, codigo_estado, nombre_estado FROM estado WHERE estado = 'Activo' ORDER BY nombre_estado ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
+  try {
+      $lista_estados_mun = estadoModel::data_estado_model("Active", 0)->fetchAll(PDO::FETCH_ASSOC);
+  } catch (Throwable $e) {}
 
-      try {
-          $lista_municipios_bd = $ins_h->consultar("
-              SELECT m.*, e.nombre_estado, e.estado AS estado_padre
-              FROM municipio m 
-              LEFT JOIN estado e ON m.id_estado = e.id_estado 
-              ORDER BY m.id_municipio DESC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
+  try {
+      $lista_municipios_bd = municipioModel::data_municipio_model("All", 0)->fetchAll(PDO::FETCH_ASSOC);
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

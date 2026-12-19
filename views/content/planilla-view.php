@@ -1,14 +1,8 @@
 <?php
-  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) { require_once __DIR__ . '/../../models/lapsoModel.php'; lapsoModel::sincronizar_lapsos_por_fecha_model(); }
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
-      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
-  }
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
+  require_once __DIR__ . '/../../models/lapsoModel.php';
+  require_once __DIR__ . '/../../models/planillaModel.php';
+
+  lapsoModel::sincronizar_lapsos_por_fecha_model();
 
   $estudiantes_js = [];
   $motores_act    = [];
@@ -17,53 +11,15 @@
   $lapsos_act     = [];
   $planillas_bd   = [];
 
-  if (class_exists('puenteSqlHelper')) {
-      $ins_hp = new puenteSqlHelper();
-      try {
-          $cols = $ins_hp->consultar("SHOW COLUMNS FROM planilla")->fetchAll(PDO::FETCH_COLUMN);
-          if (!in_array('codigo_planilla', $cols)) $ins_hp->consultar("ALTER TABLE planilla ADD COLUMN codigo_planilla VARCHAR(30) DEFAULT NULL AFTER cod_planilla");
-          if (!in_array('cod_curso_2', $cols))     $ins_hp->consultar("ALTER TABLE planilla ADD COLUMN cod_curso_2 INT DEFAULT NULL AFTER cod_curso");
-          if (!in_array('turno_2', $cols))         $ins_hp->consultar("ALTER TABLE planilla ADD COLUMN turno_2 VARCHAR(50) DEFAULT NULL AFTER turno");
-          if (!in_array('codigo_lapso', $cols))    $ins_hp->consultar("ALTER TABLE planilla ADD COLUMN codigo_lapso INT DEFAULT NULL AFTER cod_estudiante");
-          if (!in_array('estado', $cols))          $ins_hp->consultar("ALTER TABLE planilla ADD COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'Activo'");
-      } catch (Throwable $e) {}
-
-      try {
-          $estudiantes_js = $ins_hp->consultar("SELECT cedula, nombres, apellidos, telefono FROM estudiante WHERE estado = 'Activo' AND COALESCE(archivado, 0) = 0")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-      try {
-          $motores_act = $ins_hp->consultar("SELECT codigo_motor, codigo, nombre, descripcion FROM motor_asociado WHERE estado = 'Activo' ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-      try {
-          $programas_js = $ins_hp->consultar("SELECT codigo_programa, nombre_programa, codigo_motor_asociado FROM programa WHERE estado = 'Activo' ORDER BY nombre_programa ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-      try {
-          $cursos_js = $ins_hp->consultar("SELECT codigo_curso, codigo, nombre_curso, seccion, codigo_programa, duracion, turno, modalidad, cupo_maximo FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC, seccion ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-      try {
-          $lapsos_act = $ins_hp->consultar("SELECT * FROM lapso WHERE estado = 'Activo' ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {
-          try {
-              $lapsos_act = $ins_hp->consultar("SELECT * FROM lapso ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
-          } catch (Throwable $e2) {}
-      }
-      try {
-          $planillas_bd = $ins_hp->consultar("
-              SELECT pl.*,
-                     e.nombres, e.apellidos,
-                     c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1,
-                     c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2,
-                     l.codigo AS cod_lapso_txt, l.descripcion_lapso
-              FROM planilla pl
-              LEFT JOIN estudiante e ON pl.cod_estudiante = e.cedula
-              LEFT JOIN cursos c1 ON pl.cod_curso = c1.codigo_curso
-              LEFT JOIN cursos c2 ON pl.cod_curso_2 = c2.codigo_curso
-              LEFT JOIN lapso l ON pl.codigo_lapso = l.codigo_lapso
-              WHERE COALESCE(pl.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
-              ORDER BY pl.cod_planilla DESC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
+  try {
+      $datos_planilla = planillaModel::listar_datos_vista_planilla_model();
+      $estudiantes_js = $datos_planilla['estudiantes'];
+      $motores_act    = $datos_planilla['motores'];
+      $programas_js   = $datos_planilla['programas'];
+      $cursos_js      = $datos_planilla['cursos'];
+      $lapsos_act     = $datos_planilla['lapsos'];
+      $planillas_bd   = $datos_planilla['planillas'];
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">
@@ -197,9 +153,12 @@
                 
                 <!-- CURSO 1 (PRINCIPAL) -->
                 <h6 class="font-weight-bold text-dark mb-3"><i class="mdi mdi-numeric-1-box text-warning mr-1"></i>Curso Principal (Obligatorio)</h6>
-                <div class="row mb-2">
+                <div class="row mb-2 align-items-end">
                   <div class="col-md-3 mb-2">
-                    <label class="font-weight-bold text-dark">Motor Asociado <span class="text-gold">*</span></label>
+                    <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                      <span>Motor <span class="text-gold">*</span></span>
+                      <a href="<?php echo APP_URL; ?>motor/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                    </label>
                     <select class="form-control dash-input" id="sel-motor-1" onchange="filtrarProgramasPlanilla(1)">
                       <option value="">— Seleccione Motor —</option>
                       <?php foreach ($motores_act as $m): ?>
@@ -208,19 +167,27 @@
                     </select>
                   </div>
                   <div class="col-md-3 mb-2">
-                    <label class="font-weight-bold text-dark">Programa <span class="text-gold">*</span></label>
+                    <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                      <span>Programa <span class="text-gold">*</span></span>
+                      <a href="<?php echo APP_URL; ?>programa/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                    </label>
                     <select class="form-control dash-input" id="sel-programa-1" onchange="filtrarCursosPlanilla(1)" disabled>
                       <option value="">— Seleccione Programa —</option>
                     </select>
                   </div>
                   <div class="col-md-3 mb-2">
-                    <label class="font-weight-bold text-dark">Curso 1 <span class="text-gold">*</span></label>
+                    <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                      <span>Curso 1 <span class="text-gold">*</span></span>
+                      <a href="<?php echo APP_URL; ?>curso/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                    </label>
                     <select class="form-control dash-input" id="sel-curso-1" name="cod_curso" onchange="seleccionarCursoDetalle(1)" disabled>
                       <option value="">— Seleccione Curso 1 —</option>
                     </select>
                   </div>
                   <div class="col-md-3 mb-2">
-                    <label class="font-weight-bold text-dark">Turno Curso 1 <span class="text-gold">*</span></label>
+                    <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                      <span>Turno Curso 1 <span class="text-gold">*</span></span>
+                    </label>
                     <select class="form-control dash-input" id="p-turno-1" name="turno" onchange="alCambiarTurnoCurso1()">
                       <option value="Mañana">Mañana</option>
                       <option value="Tarde">Tarde</option>
@@ -260,9 +227,12 @@
                     </small>
                   </div>
 
-                  <div class="row mb-2">
+                  <div class="row mb-2 align-items-end">
                     <div class="col-md-3 mb-2">
-                      <label class="font-weight-bold text-dark">Motor (Curso 2) <span class="text-gold">*</span></label>
+                      <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                        <span>Motor <span class="text-gold">*</span></span>
+                        <a href="<?php echo APP_URL; ?>motor/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                      </label>
                       <select class="form-control dash-input" id="sel-motor-2" onchange="filtrarProgramasPlanilla(2)">
                         <option value="">— Seleccione Motor —</option>
                         <?php foreach ($motores_act as $m): ?>
@@ -271,19 +241,27 @@
                       </select>
                     </div>
                     <div class="col-md-3 mb-2">
-                      <label class="font-weight-bold text-dark">Programa (Curso 2) <span class="text-gold">*</span></label>
+                      <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                        <span>Programa <span class="text-gold">*</span></span>
+                        <a href="<?php echo APP_URL; ?>programa/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                      </label>
                       <select class="form-control dash-input" id="sel-programa-2" onchange="filtrarCursosPlanilla(2)" disabled>
                         <option value="">— Seleccione Programa —</option>
                       </select>
                     </div>
                     <div class="col-md-3 mb-2">
-                      <label class="font-weight-bold text-dark">Curso 2 <span class="text-gold">*</span></label>
+                      <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1">
+                        <span>Curso 2 <span class="text-gold">*</span></span>
+                        <a href="<?php echo APP_URL; ?>curso/?return_to=planilla" class="dash-link-sm text-nowrap" data-save-form-draft="planilla" data-draft-form="#form-planilla-inscripcion"><i class="mdi mdi-view-dashboard"></i> Gestionar</a>
+                      </label>
                       <select class="form-control dash-input" id="sel-curso-2" name="cod_curso_2" onchange="seleccionarCursoDetalle(2)" disabled>
                         <option value="">— Seleccione Curso 2 —</option>
                       </select>
                     </div>
                     <div class="col-md-3 mb-2">
-                      <label class="font-weight-bold text-dark">Turno Curso 2 (Automático) <span class="text-gold">*</span></label>
+                      <label class="font-weight-bold text-dark d-flex align-items-center justify-content-between mb-1" title="Turno automático">
+                        <span>Turno Curso 2 <span class="text-gold">*</span></span>
+                      </label>
                       <select class="form-control dash-input" id="p-turno-2" name="turno_2" readonly style="pointer-events: none; background-color: #e9ecef;">
                         <option value="Tarde" selected>Tarde</option>
                         <option value="Mañana">Mañana</option>
@@ -1150,6 +1128,9 @@ window.addEventListener('formdraft:restored', function (event) {
       document.getElementById('sel-curso-2').value = values['sel-curso-2'] || '';
       seleccionarCursoDetalle(2);
     }
+  }
+  if (typeof window.syncSearchableSelects === 'function') {
+    window.syncSearchableSelects();
   }
 });
 

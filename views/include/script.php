@@ -14,8 +14,6 @@
     <script src="<?php echo APP_URL; ?>views/assets/vendors/jquery-circle-progress/js/circle-progress.min.js"></script>
     <!-- End plugin js for this page -->
     <!-- inject:js -->
-    <script src="<?php echo APP_URL; ?>views/assets/js/db.js"></script>
-    <script src="<?php echo APP_URL; ?>views/assets/js/catalogo.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/off-canvas.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/hoverable-collapse.js"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/misc.js"></script>

@@ -29,11 +29,7 @@
         (isset($_POST['Nombres_reg']) && isset($_POST['Password_reg']))
     ){
         try {
-            if(file_exists("../controller/userController.php")){
-                require_once "../controller/userController.php";
-            }else{
-                require_once "../controllers/userController.php";
-            }
+            require_once "../controllers/userController.php";
 
             $ins_user = new userController();
 

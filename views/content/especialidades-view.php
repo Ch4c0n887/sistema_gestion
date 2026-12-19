@@ -1,32 +1,17 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) require_once "./models/mainModel.php";
-      elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) require_once __DIR__ . "/../../models/mainModel.php";
-  }
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
+  require_once __DIR__ . '/../../models/areaConocimientoModel.php';
+  require_once __DIR__ . '/../../models/especialidadModel.php';
 
   $areas_conocimiento_act = [];
   $especialidades_bd      = [];
 
-  if (class_exists('puenteSqlHelper')) {
-      $ins_he = new puenteSqlHelper();
-      try {
-          $areas_conocimiento_act = $ins_he->consultar("SELECT * FROM area_conocimiento WHERE estado = 'Activo' ORDER BY nombre_area_conocimiento ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
+  try {
+      $areas_conocimiento_act = areaConocimientoModel::data_area_conocimiento_model("Active", 0)->fetchAll(PDO::FETCH_ASSOC);
+  } catch (Throwable $e) {}
 
-      try {
-          $especialidades_bd = $ins_he->consultar("
-              SELECT e.*, ac.nombre_area_conocimiento, ac.estado AS estado_ac
-              FROM especialidad e
-              LEFT JOIN area_conocimiento ac ON e.id_area_conocimiento = ac.id_area_conocimiento
-              ORDER BY e.codigo_especialidad DESC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
+  try {
+      $especialidades_bd = especialidadModel::data_especialidad_model("All", 0)->fetchAll(PDO::FETCH_ASSOC);
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

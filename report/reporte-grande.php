@@ -7,6 +7,11 @@ if (!defined('APP_URL')) {
 }
 require_once __DIR__ . '/../config/session.php';
 app_require_authenticated_session();
+if (!app_refresh_current_role()) {
+    $loginUrl = defined('APP_URL') ? APP_URL . 'login/' : '../';
+    header('Location: ' . $loginUrl, true, 303);
+    exit();
+}
 
 if (!class_exists('mainModel')) {
     $ruta_main = __DIR__ . '/../models/mainModel.php';
@@ -136,6 +141,13 @@ class reporteMatriculaInicialModel extends mainModel {
         $conexion = self::conectar();
         $filtroArchEst = self::tiene_columna($conexion, 'estudiante', 'archivado') ? " AND COALESCE(e.archivado, 0) = 0 " : "";
         $filtroArchPl  = self::tiene_columna($conexion, 'planilla', 'archivado') ? " AND COALESCE(p.archivado, 0) = 0 " : "";
+        $turnoTrim     = trim((string)$turno);
+
+        if ($turnoTrim !== '') {
+            $condicionCurso = "((p.cod_curso = :cod_curso_1 AND LOWER(TRIM(COALESCE(p.turno, ''))) = LOWER(:turno_1)) OR (p.cod_curso_2 = :cod_curso_2 AND LOWER(TRIM(COALESCE(p.turno_2, ''))) = LOWER(:turno_2)))";
+        } else {
+            $condicionCurso = "(p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)";
+        }
 
         $sql = $conexion->prepare("
             SELECT DISTINCT
@@ -147,7 +159,7 @@ class reporteMatriculaInicialModel extends mainModel {
                    e.lugar_nacimiento
             FROM planilla p
             INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
-            WHERE (p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)
+            WHERE {$condicionCurso}
               AND (:codigo_lapso_todos = 0 OR p.codigo_lapso = :codigo_lapso_filtro)
               AND e.estado = 'Activo'
               AND p.estado = 'Activo'
@@ -160,11 +172,15 @@ class reporteMatriculaInicialModel extends mainModel {
         $sql->bindValue(':cod_curso_2', (int)$cod_curso, PDO::PARAM_INT);
         $sql->bindValue(':codigo_lapso_todos', (int)$codigo_lapso, PDO::PARAM_INT);
         $sql->bindValue(':codigo_lapso_filtro', (int)$codigo_lapso, PDO::PARAM_INT);
+        if ($turnoTrim !== '') {
+            $sql->bindValue(':turno_1', $turnoTrim, PDO::PARAM_STR);
+            $sql->bindValue(':turno_2', $turnoTrim, PDO::PARAM_STR);
+        }
         $sql->execute();
         return $sql->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    protected static function contar_estudiantes_matricula_model($cod_curso = 0, $codigo_lapso = 0) {
+    protected static function contar_estudiantes_matricula_model($cod_curso = 0, $codigo_lapso = 0, $turno = '') {
         if ((int)$cod_curso <= 0) {
             return 0;
         }
@@ -172,12 +188,19 @@ class reporteMatriculaInicialModel extends mainModel {
         $conexion = self::conectar();
         $filtroArchEst = self::tiene_columna($conexion, 'estudiante', 'archivado') ? " AND COALESCE(e.archivado, 0) = 0 " : "";
         $filtroArchPl  = self::tiene_columna($conexion, 'planilla', 'archivado') ? " AND COALESCE(p.archivado, 0) = 0 " : "";
+        $turnoTrim     = trim((string)$turno);
+
+        if ($turnoTrim !== '') {
+            $condicionCurso = "((p.cod_curso = :cod_curso_1 AND LOWER(TRIM(COALESCE(p.turno, ''))) = LOWER(:turno_1)) OR (p.cod_curso_2 = :cod_curso_2 AND LOWER(TRIM(COALESCE(p.turno_2, ''))) = LOWER(:turno_2)))";
+        } else {
+            $condicionCurso = "(p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)";
+        }
 
         $sql = $conexion->prepare("
             SELECT COUNT(DISTINCT p.cod_estudiante)
             FROM planilla p
             INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
-            WHERE (p.cod_curso = :cod_curso_1 OR p.cod_curso_2 = :cod_curso_2)
+            WHERE {$condicionCurso}
               AND (:codigo_lapso_todos = 0 OR p.codigo_lapso = :codigo_lapso_filtro)
               AND e.estado = 'Activo'
               AND p.estado = 'Activo'
@@ -188,6 +211,10 @@ class reporteMatriculaInicialModel extends mainModel {
         $sql->bindValue(':cod_curso_2', (int)$cod_curso, PDO::PARAM_INT);
         $sql->bindValue(':codigo_lapso_todos', (int)$codigo_lapso, PDO::PARAM_INT);
         $sql->bindValue(':codigo_lapso_filtro', (int)$codigo_lapso, PDO::PARAM_INT);
+        if ($turnoTrim !== '') {
+            $sql->bindValue(':turno_1', $turnoTrim, PDO::PARAM_STR);
+            $sql->bindValue(':turno_2', $turnoTrim, PDO::PARAM_STR);
+        }
         $sql->execute();
         return (int)$sql->fetchColumn();
     }
@@ -201,7 +228,7 @@ class reporteMatriculaInicialController extends reporteMatriculaInicialModel {
     public function preparar_datos_matricula_controller($cod_curso = 0, $codigo_lapso = 0, $turno = '', $postData = []) {
         $info_curso      = self::obtener_datos_curso_lapso_model($cod_curso, $codigo_lapso);
         $inscritos       = self::obtener_estudiantes_matricula_model($cod_curso, $codigo_lapso, $turno);
-        $total_inscritos = self::contar_estudiantes_matricula_model($cod_curso, $codigo_lapso);
+        $total_inscritos = self::contar_estudiantes_matricula_model($cod_curso, $codigo_lapso, $turno);
         $director_activo = self::obtener_director_activo_model();
         $docente_curso   = self::obtener_docente_curso_model($cod_curso);
         $anio_actual     = (int)date('Y');
@@ -273,7 +300,7 @@ class reporteMatriculaInicialController extends reporteMatriculaInicialModel {
             'mes_anio'                => '',
             'inst_linea_extra'        => '',
             'inst_codigo'             => 'ON11941814',
-            'inst_denominacion'       => 'ESCUELA PARA EL EMPRENDIMIENTO AMALIAMORANDI',
+            'inst_denominacion'       => 'ESCUELA PARA EL EMPRENDIMIENTO AMALIA MORANDI',
             'inst_direccion'          => 'AVENIDA 3 ESQUINA CALLE 6 SECTOR CENTRO I',
             'inst_telefono'           => '02563211521',
             'inst_municipio'          => 'TUREN',
@@ -868,7 +895,9 @@ endif;
    ========================================================================== */
 require_once __DIR__ . '/tfpdf/tfpdf.php';
 
-foreach (glob(__DIR__ . '/tfpdf/font/unifont/*.mtx.php') as $archivo_mtx) {
+$archivos_mtx = glob(__DIR__ . '/tfpdf/font/unifont/*.mtx.php') ?: [];
+foreach ($archivos_mtx as $archivo_mtx) {
+    unset($ttffile);
     include($archivo_mtx);
     if (isset($ttffile) && !file_exists($ttffile)) {
         @unlink($archivo_mtx);
@@ -1210,5 +1239,8 @@ $pdf->Cell(89, 7.0, $d['docente_nombre'], 1, 0, 'L');
 $pdf->Cell(45, 7.0, $d['docente_ci'], 1, 0, 'C');
 $pdf->Cell(52, 7.0, $d['docente_firma'], 1, 1, 'L');
 
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
 $pdf->Output('I', 'Matricula_Inicial_RR-DEA-07-04.pdf');
 ?>

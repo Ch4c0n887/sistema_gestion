@@ -7,11 +7,7 @@
   $es_admin_hist = function_exists('app_is_administrator') && app_is_administrator();
 
   $peticionAjax = false;
-  if(file_exists("./controller/userController.php")){
-      require_once "./controller/userController.php";
-  }else{
-      require_once "./controllers/userController.php";
-  }
+  require_once "./controllers/userController.php";
   $ins_usuario = new userController();
   $movimientos = $ins_usuario->obtener_historial_movimientos_controller(0);
 

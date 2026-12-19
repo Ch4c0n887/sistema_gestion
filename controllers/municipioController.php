@@ -32,7 +32,8 @@ class municipioController extends municipioModel {
                 ]);
             }
 
-            $checkNom = self::ejecutar_consulta_simple("SELECT id_municipio FROM municipio WHERE nombre_municipio = '$nombre' AND id_estado = '" . (int)$id_estado . "'");
+            $checkNom = self::conectar()->prepare("SELECT id_municipio FROM municipio WHERE nombre_municipio = :Nombre AND id_estado = :IdEstado LIMIT 1");
+            $checkNom->execute([":Nombre" => $nombre, ":IdEstado" => (int)$id_estado]);
             if ($checkNom->rowCount() > 0) {
                 return json_encode([
                     "Alerta" => "simple",
@@ -98,6 +99,17 @@ class municipioController extends municipioModel {
                     "Texto"  => "El nombre del municipio solo puede contener letras.",
                     "Tipo"   => "error"
                 ]);
+            }
+
+            $chkDupMun = self::conectar()->prepare("SELECT id_municipio FROM municipio WHERE LOWER(TRIM(nombre_municipio)) = LOWER(TRIM(:Nombre)) AND id_estado = :IdEstado AND id_municipio <> :ID LIMIT 1");
+            $chkDupMun->execute([":Nombre" => $nombre, ":IdEstado" => (int)$id_estado, ":ID" => (int)$id]);
+            if ($chkDupMun->fetchColumn()) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Municipio duplicado",
+                    "Texto"  => "Ya existe otro municipio con ese nombre en el Estado seleccionado.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
             }
 
             self::update_municipio_model([

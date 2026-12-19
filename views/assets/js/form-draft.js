@@ -38,7 +38,7 @@
 
     const source = params.get('draft_source');
     const formId = params.get('draft_form');
-    if (!source || !formId || !/^[a-z0-9-]+$/.test(source) || !/^[a-z0-9-]+$/.test(formId)) return;
+    if (!source || !formId || !/^[a-z0-9-]+$/.test(source) || !/^[a-zA-Z0-9_-]+$/.test(formId)) return;
 
     const storageKey = storagePrefix + source;
     const rawDraft = sessionStorage.getItem(storageKey);
@@ -79,6 +79,14 @@
     window.dispatchEvent(new CustomEvent('formdraft:restored', {
       detail: { source: source, values: draft.values }
     }));
+    if (typeof window.syncSearchableSelects === 'function') {
+      window.syncSearchableSelects();
+      setTimeout(function () {
+        if (typeof window.syncSearchableSelects === 'function') {
+          window.syncSearchableSelects();
+        }
+      }, 60);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {

@@ -16,8 +16,14 @@
       header("Location: " . $loginUrl, true, 303);
       exit();
     }
-    if(in_array($view, ["./views/content/user-add-view.php", "./views/content/user-list-view.php"], true)){
+    if(in_array($view, [
+      "./views/content/user-add-view.php",
+      "./views/content/user-list-view.php",
+      "./views/content/user-inactive-view.php"
+    ], true)){
       app_require_administrator();
+    } elseif ($view === "./views/content/user-history-view.php") {
+      app_require_history_access();
     }
   }
 ?>
@@ -26,10 +32,6 @@
 <?php include_once './views/include/head.php'; ?>
 <body>
   <?php
-  require_once "./controllers/viewController.php";
-  // Instancia a controlador de vistas
-  $ins_view = new viewController();
-  $view = $ins_view->get_view_controller();
 
     if ($view == "login" || $view == "recovery" || $view == "404") :
       require_once "./views/content/" . $view . "-view.php";
@@ -54,7 +56,7 @@
             ],
             'planilla' => [
               'label' => 'planilla de inscripción',
-              'catalogs' => ['lapso'],
+              'catalogs' => ['lapso', 'motor', 'programa', 'curso'],
               'form' => 'form-planilla-inscripcion'
             ],
             'profesor' => [

@@ -7,6 +7,11 @@ if (!defined('APP_URL')) {
 }
 require_once __DIR__ . '/../config/session.php';
 app_require_authenticated_session();
+if (!app_refresh_current_role()) {
+    $loginUrl = defined('APP_URL') ? APP_URL . 'login/' : '../';
+    header('Location: ' . $loginUrl, true, 303);
+    exit();
+}
 
 if (!class_exists('mainModel')) {
     $ruta_main = __DIR__ . '/../models/mainModel.php';
@@ -27,7 +32,8 @@ class reporteEstudianteModel extends mainModel {
             $sql = $conexion->prepare("
                 SELECT p.*,
                        e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
-                       e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
+                       e.lugar_nacimiento, mun.nombre_municipio AS municipio_nacimiento,
+                       e.telefono, e.direccion_habitacion, e.correo,
                        e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
                        e.religion, e.estudia, e.institucion, e.grado_instruccion,
                        c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.turno AS turno_curso_1,
@@ -35,6 +41,7 @@ class reporteEstudianteModel extends mainModel {
                        l.codigo AS codigo_lapso_str, l.descripcion_lapso
                 FROM planilla p
                 INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
+                LEFT JOIN municipio mun ON e.id_municipio = mun.id_municipio
                 INNER JOIN cursos c1 ON p.cod_curso = c1.codigo_curso
                 LEFT JOIN cursos c2 ON p.cod_curso_2 = c2.codigo_curso
                 LEFT JOIN lapso l ON p.codigo_lapso = l.codigo_lapso
@@ -46,13 +53,15 @@ class reporteEstudianteModel extends mainModel {
             $sql = $conexion->prepare("
                 SELECT p.*,
                        e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
-                       e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
+                       e.lugar_nacimiento, mun.nombre_municipio AS municipio_nacimiento,
+                       e.telefono, e.direccion_habitacion, e.correo,
                        e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
                        e.religion, e.estudia, e.institucion, e.grado_instruccion,
                        c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.turno AS turno_curso_1,
                        c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.turno AS turno_curso_2,
                        l.codigo AS codigo_lapso_str, l.descripcion_lapso
                 FROM estudiante e
+                LEFT JOIN municipio mun ON e.id_municipio = mun.id_municipio
                 LEFT JOIN planilla p ON p.cod_estudiante = e.cedula
                 LEFT JOIN cursos c1 ON p.cod_curso = c1.codigo_curso
                 LEFT JOIN cursos c2 ON p.cod_curso_2 = c2.codigo_curso
@@ -117,7 +126,24 @@ class reporteEstudianteController extends reporteEstudianteModel {
             'cedula'               => $db['cedula'] ?? '',
             'apellidos'            => $apellidos_db,
             'nombres'              => $nombres_db,
-            'lugar_nacimiento'     => $db['lugar_nacimiento'] ?? '',
+            'lugar_nacimiento'     => (function ($dbRow) {
+                $mun = trim((string)($dbRow['municipio_nacimiento'] ?? ''));
+                if ($mun !== '') {
+                    return $mun;
+                }
+                $raw = trim((string)($dbRow['lugar_nacimiento'] ?? ''));
+                if ($raw === '') {
+                    return '';
+                }
+                $partes = array_values(array_filter(array_map('trim', explode(',', $raw)), 'strlen'));
+                if (count($partes) >= 3) {
+                    return $partes[1];
+                }
+                if (count($partes) === 2) {
+                    return $partes[0];
+                }
+                return $raw;
+            })($db),
             'fecha_nacimiento'     => $fecha_nac_fmt,
             'edad'                 => $edad_actual,
             'sexo'                 => strtoupper($db['sexo'] ?? ''),
@@ -603,7 +629,9 @@ endif;
    ========================================================================== */
 require_once __DIR__ . '/tfpdf/tfpdf.php';
 
-foreach (glob(__DIR__ . '/tfpdf/font/unifont/*.mtx.php') as $archivo_mtx) {
+$archivos_mtx = glob(__DIR__ . '/tfpdf/font/unifont/*.mtx.php') ?: [];
+foreach ($archivos_mtx as $archivo_mtx) {
+    unset($ttffile);
     include($archivo_mtx);
     if (isset($ttffile) && !file_exists($ttffile)) {
         @unlink($archivo_mtx);
@@ -636,7 +664,9 @@ $logo_path = __DIR__ . '/../views/assets/images/brand_icons/logo-educacion-minis
 $pdf->SetFont('DejaVu', 'B', 6.5);
 $y_cintillo = $pdf->GetY();
 
-$pdf->Image($logo_path, 12, $y_cintillo + 1, 52);
+if (file_exists($logo_path)) {
+    $pdf->Image($logo_path, 12, $y_cintillo + 1, 52);
+}
 $pdf->SetXY(12 + 52, $y_cintillo);
 
 $pdf->MultiCell(46, 4.5, "ZONA EDUCATIVA\nESTADO PORTUGUESA", 'L', 'L');
@@ -778,5 +808,13 @@ $pdf->Cell(162, 5.5, $d['observacion_1'], 'B', 1, 'L');
 $pdf->Cell(186, 5.5, $d['observacion_2'], 'B', 1, 'L');
 $pdf->Cell(186, 5.5, $d['observacion_3'], 'B', 1, 'L');
 
-$pdf->Output('I', 'Ficha_Inscripcion_' . ($d['cedula'] ?: 'Estudiante') . '_Curso' . $d['num_curso'] . '.pdf');
+$cedula_archivo = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($d['cedula'] ?: 'Estudiante'));
+if ($cedula_archivo === '') {
+    $cedula_archivo = 'Estudiante';
+}
+$num_curso_archivo = (int)($d['num_curso'] ?? 1);
+while (ob_get_level() > 0) {
+    ob_end_clean();
+}
+$pdf->Output('I', 'Ficha_Inscripcion_' . $cedula_archivo . '_Curso' . $num_curso_archivo . '.pdf');
 ?>

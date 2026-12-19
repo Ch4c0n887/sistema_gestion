@@ -7,7 +7,7 @@ const DB="sistema_gestion"; //nombre de base datos
 const USER="root"; // Nombre del usuario
 const PASS=""; // contraseña del usuario mysql
 
-const SGBD="mysql:host".SERVER.";dbname=".DB;
+const SGBD="mysql:host=".SERVER.";dbname=".DB;
 
 
 // datos de encriptacion fija (no modificar)

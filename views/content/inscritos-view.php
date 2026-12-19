@@ -1,13 +1,8 @@
 <?php
-  if (is_file(__DIR__ . '/../../models/lapsoModel.php')) { require_once __DIR__ . '/../../models/lapsoModel.php'; lapsoModel::sincronizar_lapsos_por_fecha_model(); }
-  if (!class_exists('mainModel')) {
-      require_once "./models/mainModel.php";
-  }
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) { return self::ejecutar_consulta_simple($sql); }
-      }
-  }
+  require_once __DIR__ . '/../../models/lapsoModel.php';
+  require_once __DIR__ . '/../../models/planillaModel.php';
+
+  lapsoModel::sincronizar_lapsos_por_fecha_model();
 
   $lapsos_filtro    = [];
   $motores_filtro   = [];
@@ -15,72 +10,14 @@
   $cursos_filtro    = [];
   $planillas_lista  = [];
 
-  if (class_exists('puenteSqlHelper')) {
-      $ins_hi = new puenteSqlHelper();
-      try {
-          $lapsos_filtro    = $ins_hi->consultar("SELECT * FROM lapso ORDER BY codigo_lapso DESC")->fetchAll(PDO::FETCH_ASSOC);
-          $motores_filtro   = $ins_hi->consultar("SELECT * FROM motor_asociado WHERE estado = 'Activo' ORDER BY nombre ASC")->fetchAll(PDO::FETCH_ASSOC);
-          $programas_filtro = $ins_hi->consultar("SELECT * FROM programa WHERE estado = 'Activo' ORDER BY nombre_programa ASC")->fetchAll(PDO::FETCH_ASSOC);
-          $cursos_filtro    = $ins_hi->consultar("SELECT * FROM cursos WHERE estado = 'Activo' ORDER BY nombre_curso ASC")->fetchAll(PDO::FETCH_ASSOC);
-
-          $planillas_raw = $ins_hi->consultar("
-              SELECT p.*,
-                     e.cedula, e.nombres, e.apellidos, e.fecha_nacimiento, e.sexo,
-                     e.lugar_nacimiento, e.telefono, e.direccion_habitacion, e.correo,
-                     e.profesion_oficio, e.trabaja, e.lugar_trabajo, e.carga_familiar,
-                     e.religion, e.estudia, e.institucion, e.grado_instruccion,
-                     c1.codigo_curso AS cod_curso_1, c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1, c1.modalidad AS modalidad_1,
-                     pr1.codigo_programa AS cod_programa_1, pr1.nombre_programa AS nombre_programa_1,
-                     m1.codigo_motor AS cod_motor_1, m1.nombre AS nombre_motor_1,
-                     c2.codigo_curso AS cod_curso_2_id, c2.nombre_curso AS nombre_curso_2, c2.seccion AS seccion_curso_2, c2.modalidad AS modalidad_2,
-                     pr2.codigo_programa AS cod_programa_2, pr2.nombre_programa AS nombre_programa_2,
-                     m2.codigo_motor AS cod_motor_2, m2.nombre AS nombre_motor_2,
-                     l.codigo AS codigo_lapso_str, l.descripcion_lapso
-              FROM planilla p
-              INNER JOIN estudiante e ON p.cod_estudiante = e.cedula
-              INNER JOIN cursos c1 ON p.cod_curso = c1.codigo_curso
-              LEFT JOIN programa pr1 ON c1.codigo_programa = pr1.codigo_programa
-              LEFT JOIN motor_asociado m1 ON pr1.codigo_motor_asociado = m1.codigo_motor
-              LEFT JOIN cursos c2 ON p.cod_curso_2 = c2.codigo_curso
-              LEFT JOIN programa pr2 ON c2.codigo_programa = pr2.codigo_programa
-              LEFT JOIN motor_asociado m2 ON pr2.codigo_motor_asociado = m2.codigo_motor
-              LEFT JOIN lapso l ON p.codigo_lapso = l.codigo_lapso
-              WHERE COALESCE(p.archivado, 0) = 0 AND COALESCE(e.archivado, 0) = 0
-              ORDER BY p.cod_planilla DESC
-          ")->fetchAll(PDO::FETCH_ASSOC);
-
-          // Desglosar Curso 1 y Curso 2 para que ambos puedan filtrarse e imprimirse por separado
-          foreach ($planillas_raw as $row) {
-              // Registro para el Curso 1
-              $item1 = $row;
-              $item1['num_curso']       = 1;
-              $item1['codigo_curso']    = $row['cod_curso_1'];
-              $item1['nombre_curso']    = $row['nombre_curso_1'];
-              $item1['seccion_curso']   = $row['seccion_curso_1'];
-              $item1['turno_actual']    = $row['turno'] ?: 'Mañana';
-              $item1['codigo_programa'] = $row['cod_programa_1'];
-              $item1['nombre_programa'] = $row['nombre_programa_1'];
-              $item1['codigo_motor']    = $row['cod_motor_1'];
-              $item1['nombre_motor']    = $row['nombre_motor_1'];
-              $planillas_lista[]        = $item1;
-
-              // Si el estudiante inscribió un 2do curso (turno opuesto), agregar su fila filtrable e imprimible
-              if (!empty($row['cod_curso_2']) && !empty($row['cod_curso_2_id'])) {
-                  $item2 = $row;
-                  $item2['num_curso']       = 2;
-                  $item2['codigo_curso']    = $row['cod_curso_2_id'];
-                  $item2['nombre_curso']    = $row['nombre_curso_2'];
-                  $item2['seccion_curso']   = $row['seccion_curso_2'];
-                  $item2['turno_actual']    = $row['turno_2'] ?: 'Tarde';
-                  $item2['codigo_programa'] = $row['cod_programa_2'];
-                  $item2['nombre_programa'] = $row['nombre_programa_2'];
-                  $item2['codigo_motor']    = $row['cod_motor_2'];
-                  $item2['nombre_motor']    = $row['nombre_motor_2'];
-                  $planillas_lista[]        = $item2;
-              }
-          }
-      } catch (Throwable $e) {}
-  }
+  try {
+      $datos_inscritos  = planillaModel::listar_datos_vista_inscritos_model();
+      $lapsos_filtro    = $datos_inscritos['lapsos'];
+      $motores_filtro   = $datos_inscritos['motores'];
+      $programas_filtro = $datos_inscritos['programas'];
+      $cursos_filtro    = $datos_inscritos['cursos'];
+      $planillas_lista  = $datos_inscritos['planillas_lista'];
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

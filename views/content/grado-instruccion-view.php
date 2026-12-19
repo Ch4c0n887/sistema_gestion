@@ -1,27 +1,11 @@
 <?php
-  if (!class_exists('mainModel')) {
-      if (file_exists("./models/mainModel.php")) {
-          require_once "./models/mainModel.php";
-      } elseif (file_exists(__DIR__ . "/../../models/mainModel.php")) {
-          require_once __DIR__ . "/../../models/mainModel.php";
-      }
-  }
-
-  if (!class_exists('puenteSqlHelper') && class_exists('mainModel')) {
-      class puenteSqlHelper extends mainModel {
-          public function consultar($sql) {
-              return self::ejecutar_consulta_simple($sql);
-          }
-      }
-  }
+  require_once __DIR__ . '/../../models/gradoInstruccionModel.php';
 
   $lista_grados_bd = [];
-  if (class_exists('puenteSqlHelper')) {
-      $ins_hg = new puenteSqlHelper();
-      try {
-          $lista_grados_bd = $ins_hg->consultar("SELECT * FROM grado_instruccion ORDER BY id_grado ASC")->fetchAll(PDO::FETCH_ASSOC);
-      } catch (Throwable $e) {}
-  }
+  try {
+      $ins_grado_vista = new gradoInstruccionModel();
+      $lista_grados_bd = $ins_grado_vista->data_grado_model("All", 0)->fetchAll(PDO::FETCH_ASSOC);
+  } catch (Throwable $e) {}
 ?>
 
 <div class="main-panel w-100">

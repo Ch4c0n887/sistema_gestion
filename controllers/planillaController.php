@@ -78,6 +78,18 @@ class planillaController extends planillaModel {
                 ], JSON_UNESCAPED_UNICODE);
             }
 
+            $chkLapso = $pdo->prepare("SELECT codigo_lapso, descripcion_lapso, estado FROM lapso WHERE codigo_lapso = :Lapso LIMIT 1");
+            $chkLapso->execute([":Lapso" => $lapso]);
+            $infoLapso = $chkLapso->fetch(PDO::FETCH_ASSOC);
+            if (!$infoLapso || ($infoLapso['estado'] ?? '') !== 'Activo') {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Lapso no disponible",
+                    "Texto"  => "El Lapso Académico seleccionado no existe o no se encuentra Activo.",
+                    "Tipo"   => "warning"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
             if (!$curso1) {
                 return json_encode([
                     "Alerta" => "simple",
@@ -420,6 +432,130 @@ class planillaController extends planillaModel {
             } else {
                 $turno1 = $turnoCatalogo1;
                 $turno2 = null;
+            }
+
+            if (!in_array($estado, ['Activo', 'Inactivo'], true)) {
+                $estado = 'Activo';
+            }
+
+            $pdoUp = self::conectar();
+            $chkPlActual = $pdoUp->prepare("
+                SELECT p.cod_planilla, p.cod_estudiante, p.codigo_lapso, COALESCE(p.archivado, 0) AS archivado,
+                       e.estado AS estado_estudiante, COALESCE(e.archivado, 0) AS estudiante_archivado
+                FROM planilla p
+                INNER JOIN estudiante e ON e.cedula = p.cod_estudiante
+                WHERE p.cod_planilla = :ID
+                LIMIT 1
+            ");
+            $chkPlActual->execute([":ID" => $id]);
+            $plActual = $chkPlActual->fetch(PDO::FETCH_ASSOC);
+            if (!$plActual) {
+                return json_encode([
+                    "Alerta" => "simple",
+                    "Titulo" => "Planilla no encontrada",
+                    "Texto"  => "No se encontró la planilla que intenta modificar.",
+                    "Tipo"   => "error"
+                ], JSON_UNESCAPED_UNICODE);
+            }
+
+            if ($estado === 'Activo') {
+                if ((int)$plActual['archivado'] === 1 || (int)$plActual['estudiante_archivado'] === 1 || ($plActual['estado_estudiante'] ?? 'Activo') !== 'Activo') {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Estudiante no activo",
+                        "Texto"  => "No se puede mantener o activar esta planilla porque el estudiante está inactivo o archivado.",
+                        "Tipo"   => "warning"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                $chkLapsoUp = $pdoUp->prepare("SELECT codigo_lapso, estado FROM lapso WHERE codigo_lapso = :Lapso LIMIT 1");
+                $chkLapsoUp->execute([":Lapso" => $lapso]);
+                $infoLapsoUp = $chkLapsoUp->fetch(PDO::FETCH_ASSOC);
+                if (!$infoLapsoUp || ($infoLapsoUp['estado'] ?? '') !== 'Activo') {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Lapso no disponible",
+                        "Texto"  => "El Lapso Académico seleccionado no existe o no se encuentra Activo.",
+                        "Tipo"   => "warning"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                $qOtras = $pdoUp->prepare("
+                    SELECT cod_planilla, cod_curso, cod_curso_2, turno, turno_2
+                    FROM planilla
+                    WHERE cod_estudiante = :Estudiante
+                      AND codigo_lapso = :Lapso
+                      AND estado = 'Activo'
+                      AND COALESCE(archivado, 0) = 0
+                      AND cod_planilla <> :IdActual
+                ");
+                $qOtras->execute([
+                    ":Estudiante" => $plActual['cod_estudiante'],
+                    ":Lapso"      => $lapso,
+                    ":IdActual"   => $id
+                ]);
+
+                $totalOtrosCursos = 0;
+                $otrosCursosIds   = [];
+                $otrosTurnos      = [];
+                foreach ($qOtras->fetchAll(PDO::FETCH_ASSOC) as $plOtra) {
+                    if (!empty($plOtra['cod_curso'])) {
+                        $totalOtrosCursos++;
+                        $otrosCursosIds[] = (int)$plOtra['cod_curso'];
+                        if (!empty($plOtra['turno'])) $otrosTurnos[] = $this->normalizar_turno_planilla($plOtra['turno']);
+                    }
+                    if (!empty($plOtra['cod_curso_2'])) {
+                        $totalOtrosCursos++;
+                        $otrosCursosIds[] = (int)$plOtra['cod_curso_2'];
+                        if (!empty($plOtra['turno_2'])) $otrosTurnos[] = $this->normalizar_turno_planilla($plOtra['turno_2']);
+                    }
+                }
+
+                $cantidadActual = ($curso2 !== null) ? 2 : 1;
+                if (($totalOtrosCursos + $cantidadActual) > 2) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Límite de 2 cursos alcanzado",
+                        "Texto"  => "El estudiante ya tiene $totalOtrosCursos curso(s) activo(s) en otra planilla de este lapso. El máximo permitido es de 2 cursos por lapso.",
+                        "Tipo"   => "error"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                if (in_array($curso1, $otrosCursosIds, true)) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Curso 1 ya inscrito",
+                        "Texto"  => "El estudiante ya tiene inscrito el curso '" . $infoCurso1['nombre_curso'] . "' en otra planilla de este lapso.",
+                        "Tipo"   => "error"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                if ($curso2 !== null && in_array($curso2, $otrosCursosIds, true)) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "Curso 2 ya inscrito",
+                        "Texto"  => "El estudiante ya tiene inscrito el curso '" . $infoCurso2['nombre_curso'] . "' en otra planilla de este lapso.",
+                        "Tipo"   => "error"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                if ($modo_cursos !== 2 && in_array($this->normalizar_turno_planilla($turno1), $otrosTurnos, true)) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "¡Choque de Horario con otra Planilla!",
+                        "Texto"  => "El estudiante ya cursa otra formación en el turno '$turno1' durante este lapso.",
+                        "Tipo"   => "error"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
+
+                if ($modo_cursos !== 2 && $turno2 !== null && in_array($this->normalizar_turno_planilla($turno2), $otrosTurnos, true)) {
+                    return json_encode([
+                        "Alerta" => "simple",
+                        "Titulo" => "¡Choque de Horario en Segundo Curso!",
+                        "Texto"  => "El estudiante ya tiene ocupado el turno '$turno2' en otra planilla de este lapso.",
+                        "Tipo"   => "error"
+                    ], JSON_UNESCAPED_UNICODE);
+                }
             }
 
             $this->update_planilla_model([

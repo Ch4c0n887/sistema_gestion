@@ -165,7 +165,7 @@
 
     <!-- Configuración / Páginas de Usuario (colapsable; perfil solo en navbar) -->
     <?php if($es_administrador_nav || $puede_ver_historial_nav): ?>
-      <?php $en_usuarios = in_array($uri_actual, ['user-add', 'user-list', 'user-inactive', 'user-history']); ?>
+      <?php $en_usuarios = in_array($uri_actual, ['user-add', 'user-list', 'user-inactive', 'user-history', 'configuracion']); ?>
       <li class="nav-item nav-category">Configuración</li>
       <li class="nav-item <?php echo $en_usuarios ? 'active' : ''; ?>">
         <a class="nav-link" data-toggle="collapse" href="javascript:void(0)" data-target="#menu-auth" aria-expanded="<?php echo $en_usuarios ? 'true' : 'false'; ?>" aria-controls="menu-auth">
@@ -191,6 +191,9 @@
                 <a class="nav-link <?php echo ($uri_actual == 'user-history') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>user-history">Historial de movimientos</a>
               </li>
             <?php endif; ?>
+            <li class="nav-item">
+              <a class="nav-link <?php echo ($uri_actual == 'configuracion') ? 'active' : ''; ?>" href="<?php echo APP_URL; ?>configuracion">Configuración</a>
+            </li>
           </ul>
         </div>
       </li>

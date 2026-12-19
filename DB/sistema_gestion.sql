@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: localhost:3306
--- Tiempo de generación: 18-12-2026 a las 02:50:07
+-- Tiempo de generación: 19-12-2026 a las 14:54:36
 -- Versión del servidor: 8.0.30
 -- Versión de PHP: 8.4.15
 
@@ -91,7 +91,7 @@ CREATE TABLE `cursos` (
 INSERT INTO `cursos` (`codigo_curso`, `codigo`, `nombre_curso`, `seccion`, `codigo_programa`, `duracion`, `modalidad`, `turno`, `cupo_maximo`, `estado`) VALUES
 (1, 'CUR-001', 'Cocina Básica', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
 (2, 'CUR-002', 'Cocina Nacional', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
-(3, 'CUR-003', 'Cocina Internacional', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
+(3, 'CUR-003', 'Cocina Internacional', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Activo'),
 (4, 'CUR-004', 'Cocina Alternativa', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
 (5, 'CUR-005', 'Cocina Vegetariana', 'Única', 1, 'Anual', 'Presencial', 'Tarde', 25, 'Inactivo'),
 (6, 'CUR-006', 'Dulcería Criolla', 'Única', 1, 'Anual', 'Presencial', 'Mañana', 25, 'Inactivo'),
@@ -370,7 +370,8 @@ INSERT INTO `especialidad` (`codigo_especialidad`, `codigo`, `descripcion`, `id_
 (72, 'ESP-072', 'Jardinería, Floristería y Viverismo', 12, 'Activo'),
 (73, '73', 'INGENIERO EN AGROECOLOGIA', 6, 'Activo'),
 (74, '74', 'INGENIERO', 1, 'Activo'),
-(75, '75', 'AGRONOMO', 9, 'Activo');
+(75, '75', 'AGRONOMO', 9, 'Activo'),
+(76, '76', 'INGENIERO CIVIL', 9, 'Activo');
 
 --
 -- Disparadores `especialidad`
@@ -488,7 +489,7 @@ CREATE TABLE `estudiante` (
 --
 
 INSERT INTO `estudiante` (`cedula`, `nombres`, `apellidos`, `fecha_nacimiento`, `sexo`, `lugar_nacimiento`, `telefono`, `direccion_habitacion`, `correo`, `profesion_oficio`, `trabaja`, `lugar_trabajo`, `carga_familiar`, `religion`, `estudia`, `institucion`, `grado_instruccion`, `edad`, `lateralidad`, `peso`, `talla`, `talla_camisa`, `talla_pantalon`, `talla_zapatos`, `id_estado`, `id_municipio`, `id_parroquia`, `id_lugar_trabajo`, `id_institucion`, `id_grado`, `estado`, `archivado`, `fecha_archivado`, `lapso_archivado`) VALUES
-('32818208', 'MARIANGEL ANDREA', 'RAMIREZ CHACON', '2007-09-14', 'F', 'LA CRUZ ROJA, SAN CRISTÓBAL, TÁCHIRA', '04125242782', 'EL 2', 'mariangelandrear@gmail.com', 'NADA', 0, 'No aplica', 1, 'CATOLICA', 0, 'Ninguna', 'SECUNDARIA COMPLETA BACHILLER', 19, 'D', 66.00, 1.00, 'M', '32', '38', 21, 274, 223, NULL, NULL, NULL, 'Activo', 0, NULL, NULL);
+('32818208', 'MARIANGEL ANDREA', 'RAMIREZ CHACON', '2007-09-14', 'F', 'LA CRUZ ROJA, SAN CRISTÓBAL, TÁCHIRA', '04125242782', 'EL 2', 'mariangelandrear@gmail.com', 'NADA', 0, 'No aplica', 1, 'CATOLICA', 0, 'Ninguna', 'SECUNDARIA COMPLETA BACHILLER', 19, 'D', 66.00, 1.00, 'M', '32', '38', 21, 274, 223, NULL, NULL, NULL, 'Inactivo', 1, '2026-12-19 09:39:37', 2);
 
 -- --------------------------------------------------------
 
@@ -616,7 +617,56 @@ INSERT INTO `historial_movimientos` (`id_movimiento`, `usuario_id`, `usuario_use
 (66, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-17 22:46:15'),
 (67, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 22:46:43'),
 (68, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '::1', '2026-12-17 22:47:08'),
-(69, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:47:34');
+(69, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-17 22:47:34'),
+(70, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 23:55:42'),
+(71, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 23:55:53'),
+(72, NULL, 'ROSI2', 'ROSI2', 'Seguridad', 'Cuenta bloqueada', 'ROSI2', 'La cuenta \'ROSI2\' fue bloqueada tras alcanzar el límite de intentos fallidos.', '::1', '2026-12-17 23:56:10'),
+(73, 3, 'Usuario #3', 'Recuperación por preguntas', 'Recuperación', 'Restablecer contraseña', '3', 'Se restableció la contraseña mediante 2 preguntas de seguridad aleatorias (usuario #3).', '::1', '2026-12-17 23:56:44'),
+(74, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 23:56:56'),
+(75, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 23:57:07'),
+(76, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 23:57:21'),
+(77, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-17 23:57:34'),
+(78, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-17 23:57:49'),
+(79, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-18 00:12:39'),
+(80, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-18 00:13:27'),
+(81, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Cursos', 'Habilitar', '3', 'Se cambió el estado del curso \'Cocina Internacional\' (Sección Única, #3) de Inactivo a Activo.', '::1', '2026-12-18 00:22:03'),
+(82, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-18 19:39:46'),
+(83, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '26.248.6.230', '2026-12-18 21:20:58'),
+(84, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '26.248.6.230', '2026-12-18 21:21:19'),
+(85, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '::1', '2026-12-18 21:55:26'),
+(86, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Deshabilitar', '2', 'Se cambió el estado del lapso \'SEGUNDO MOMENTO ACADEMICO\' (#2) de Activo a Inactivo.', '::1', '2026-12-18 22:05:06'),
+(87, 1, 'Sistema', 'Control automático de lapsos', 'Lapsos', 'Activación automática', '3', 'Se activó automáticamente el lapso \'TERCER MOMENTO ACADEMICO\' (#3, vigente del 2026-12-17 al 2027-02-17).', '::1', '2026-12-18 22:05:11'),
+(88, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Lapsos', 'Habilitar', '2', 'Se cambió el estado del lapso \'SEGUNDO MOMENTO ACADEMICO\' (#2) de Inactivo a Activo.', '::1', '2026-12-18 22:05:18'),
+(89, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 1).', '::1', '2026-12-18 22:08:22'),
+(90, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Archivados', 'Reactivar estudiante', '32818208', 'Se habilitó desde Archivados al estudiante C.I: 32818208 (planilla #1, reactivadas: 1) asignándolo al lapso actual \'SEGUNDO MOMENTO ACADEMICO\' (#2).', '::1', '2026-12-18 22:14:54'),
+(91, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Especialidades', 'Registrar', '9', 'Especialidad registrada: La especialidad se guardó en la base de datos. [Descripcion: INGENIERO CIVIL | Id area conocimiento: 9 | Estado: Activo]', '::1', '2026-12-18 22:26:26'),
+(92, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '::1', '2026-12-18 22:28:35'),
+(93, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-18 22:28:44'),
+(94, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-18 22:29:09'),
+(95, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '::1', '2026-12-18 22:32:17'),
+(96, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '::1', '2026-12-18 22:32:47'),
+(97, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Inicio de sesión', '3', 'El usuario \'ROSI2\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 09:28:43'),
+(98, 3, 'ROSI2', 'ROSI MARTINEZ', 'Sesión', 'Cierre de sesión', '3', 'El usuario \'ROSI2\' cerró sesión.', '26.248.6.230', '2026-12-19 09:33:09'),
+(99, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 09:33:16'),
+(100, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Usuarios', 'Modificar', '2', 'Se actualizaron los datos del usuario \'ROMMER1\' (ROMMER JESUS CHACON, estado: Activo).', '26.248.6.230', '2026-12-19 09:33:44'),
+(101, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '26.248.6.230', '2026-12-19 09:33:48'),
+(102, 2, 'ROMMER1', 'ROMMER JESUS CHACON', 'Sesión', 'Inicio de sesión', '2', 'El usuario \'ROMMER1\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 09:33:56'),
+(103, 2, 'ROMMER1', 'ROMMER JESUS CHACON', 'Planillas', 'Registrar', '32818208', 'Se registró planilla para MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208) en: Elaboración de Rejas (Tarde).', '26.248.6.230', '2026-12-19 09:39:23'),
+(104, 2, 'ROMMER1', 'ROMMER JESUS CHACON', 'Archivados', 'Archivar estudiante', '32818208', 'Se archivó desde Inscritos por Lapso a MARIANGEL ANDREA RAMIREZ CHACON (C.I: 32818208, planillas archivadas: 2).', '26.248.6.230', '2026-12-19 09:39:37'),
+(105, 2, 'ROMMER1', 'ROMMER JESUS CHACON', 'Sesión', 'Cierre de sesión', '2', 'El usuario \'ROMMER1\' cerró sesión.', '26.248.6.230', '2026-12-19 09:53:24'),
+(106, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 09:55:15'),
+(107, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '26.248.6.230', '2026-12-19 10:02:19'),
+(108, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 10:04:07'),
+(109, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Usuarios', 'Registrar', '4', 'Se creó el usuario \'BJ1\' (BRAIBER PEREIRA) con rol Administrativo.', '26.248.6.230', '2026-12-19 10:05:53'),
+(110, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Configuración', 'Descargar manual', 'Manual_de_Usuario_Sistema_Gestion.pdf', 'Se descargó el Manual de Usuario en formato PDF.', '26.248.6.230', '2026-12-19 10:06:40'),
+(111, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Configuración', 'Descargar manual', 'Manual_Tecnico_Sistema_Gestion.pdf', 'Se descargó el Manual Técnico en formato PDF.', '26.248.6.230', '2026-12-19 10:07:00'),
+(112, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '26.248.6.230', '2026-12-19 10:19:12'),
+(113, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 10:48:22'),
+(114, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Usuarios', 'Modificar', '4', 'Se actualizaron los datos del usuario \'BRAIBER1\' (BRAIBER PEREIRA, estado: Activo).', '26.248.6.230', '2026-12-19 10:49:42'),
+(115, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Cierre de sesión', '1', 'El usuario \'ADMIN\' cerró sesión.', '26.248.6.230', '2026-12-19 10:50:04'),
+(116, 4, 'BRAIBER1', 'BRAIBER PEREIRA', 'Sesión', 'Inicio de sesión', '4', 'El usuario \'BRAIBER1\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 10:50:15'),
+(117, 4, 'BRAIBER1', 'BRAIBER PEREIRA', 'Sesión', 'Cierre de sesión', '4', 'El usuario \'BRAIBER1\' cerró sesión.', '26.248.6.230', '2026-12-19 10:50:19'),
+(118, 1, 'ADMIN', 'ADMINISTRADOR SISTEMA', 'Sesión', 'Inicio de sesión', '1', 'El usuario \'ADMIN\' inició sesión en el sistema.', '26.248.6.230', '2026-12-19 10:50:51');
 
 -- --------------------------------------------------------
 
@@ -1276,7 +1326,8 @@ CREATE TABLE `planilla` (
 --
 
 INSERT INTO `planilla` (`cod_planilla`, `codigo_planilla`, `fecha_inscripcion`, `turno`, `turno_2`, `cancelacion_ficha`, `cod_curso`, `cod_curso_2`, `cod_estudiante`, `codigo_lapso`, `estado`, `archivado`, `fecha_archivado`, `lapso_origen_archivo`) VALUES
-(1, '1', '2026-12-11', 'Mañana', NULL, 0, 3, NULL, '32818208', 2, 'Activo', 0, NULL, NULL);
+(1, '1', '2026-12-11', 'Mañana', NULL, 0, 3, NULL, '32818208', 2, 'Inactivo', 1, '2026-12-19 09:39:37', 2),
+(2, '2', '2026-12-19', 'Tarde', NULL, 0, 120, NULL, '32818208', 2, 'Inactivo', 1, '2026-12-19 09:39:37', 2);
 
 --
 -- Disparadores `planilla`
@@ -1455,8 +1506,9 @@ CREATE TABLE `usuario` (
 
 INSERT INTO `usuario` (`usuario_id`, `usuario_nombre`, `usuario_apellido`, `usuario_email`, `usuario_telefono`, `usuario_rol`, `usuario_username`, `usuario_password`, `usuario_estatus`, `usuario_intentos_fallidos`, `usuario_bloqueado`, `usuario_foto`) VALUES
 (1, 'ADMINISTRADOR', 'SISTEMA', 'admin@sistema.local', '0000000000', 1, 'ADMIN', 'NTNaQWQreGV6eHBDOEVJZHZ2ZEh1dz09', 1, 0, 0, 'views/assets/images/profiles/user_1_9c6dfa280c189578.jpg'),
-(2, 'ROMMER JESUS', 'CHACON', 'chaconrommer12@gmail.com', '04127421421', 1, 'ROMMER1', 'dVFkdEh3bis3cDdoMXZCU2ZhTTg5UT09', 1, 0, 0, NULL),
-(3, 'ROSI', 'MARTINEZ', 'chaconrommer@gmail.com', '04127421585', 5, 'ROSI2', 'dVFkdEh3bis3cDdoMXZCU2ZhTTg5UT09', 1, 0, 0, 'views/assets/images/profiles/user_3_14b5f87d1dca82bc.jpg');
+(2, 'ROMMER JESUS', 'CHACON', 'chaconrommer12@gmail.com', '04127421421', 1, 'ROMMER1', 'NTNaQWQreGV6eHBDOEVJZHZ2ZEh1dz09', 1, 0, 0, NULL),
+(3, 'ROSI', 'MARTINEZ', 'chaconrommer@gmail.com', '04127421585', 5, 'ROSI2', 'NTNaQWQreGV6eHBDOEVJZHZ2ZEh1dz09', 1, 0, 0, 'views/assets/images/profiles/user_3_14b5f87d1dca82bc.jpg'),
+(4, 'BRAIBER', 'PEREIRA', 'braiberuptp@gmail.com', '04128574963', 6, 'BRAIBER1', 'ZTdYNkRKRFk1blpqNHdMTmxjSmN3dz09', 1, 1, 0, NULL);
 
 -- --------------------------------------------------------
 
@@ -1482,7 +1534,8 @@ CREATE TABLE `usuario_preguntas_seguridad` (
 INSERT INTO `usuario_preguntas_seguridad` (`usuario_id`, `pregunta_1`, `respuesta_1_hash`, `pregunta_2`, `respuesta_2_hash`, `pregunta_3`, `respuesta_3_hash`, `updated_at`) VALUES
 (1, 1, '$2y$12$SxCcRJaXGumxpZtdqqL9wukxmHvyqLqDcG7M4tzpJetC1KSuEd6sm', 2, '$2y$12$V8S8haTnC7E6fOQjvno.BuBruN6QINUiS.hHQX9u33qw4/18kNT.K', 3, '$2y$12$6kRLLGQNCEnR14UwT3lbr.d9xiG09G0Sj673apSGkf8en744KdC16', '2026-12-10 02:54:38'),
 (2, 3, '$2y$12$mW/WgKOsYPXitEZ47xF6peSJEE.d3/p9MdIsZhXsa4sgI5kiuINwy', 4, '$2y$12$Z7o9ypNoAEKGkkTMb2Zpc.jxzCK02m3iQbXG/gu3fRsR8nvGbGfH2', 5, '$2y$12$qsrAFcjmG/e8Uf1u5j263ebzKfe82/jlTtTXJl/aHYGwEesB8Pjd6', '2026-12-14 03:13:28'),
-(3, 1, '$2y$12$HDlesXv0cK5It1Whs32khuv7Cv3QFzk4eDScVC/mCHwKLFEM4useG', 2, '$2y$12$Tjq0XtXJzJ.AUfIxBGK4n..b8ZRJc6Iqk2nbzzJGGfAbnHmthVNWa', 3, '$2y$12$bpTGYTKgKdv1pzZIrs1p6eJ32CyZTlOoaTn4SiBq6hiGkjh6KGo4C', '2026-12-14 14:33:58');
+(3, 1, '$2y$12$HDlesXv0cK5It1Whs32khuv7Cv3QFzk4eDScVC/mCHwKLFEM4useG', 2, '$2y$12$Tjq0XtXJzJ.AUfIxBGK4n..b8ZRJc6Iqk2nbzzJGGfAbnHmthVNWa', 3, '$2y$12$bpTGYTKgKdv1pzZIrs1p6eJ32CyZTlOoaTn4SiBq6hiGkjh6KGo4C', '2026-12-14 14:33:58'),
+(4, 1, '$2y$12$FFNL28EMxsmT8yAkQcAJuOqoPKcKkypZQLgotaDd8a6h6w8SWRUW6', 2, '$2y$12$tdnZyiUP7gmBnUcUhWhdNe1F.QjgzqhbPNUbiFnz5ulkT9fo3l4yG', 3, '$2y$12$Bz0wb3H3YTcR9SOLhCvvpOcbiTNiIWrzcl2F5xHIoxQKtOwfXZrXO', '2026-12-19 14:05:53');
 
 --
 -- Índices para tablas volcadas
@@ -1705,7 +1758,7 @@ ALTER TABLE `grado_instruccion`
 -- AUTO_INCREMENT de la tabla `historial_movimientos`
 --
 ALTER TABLE `historial_movimientos`
-  MODIFY `id_movimiento` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=70;
+  MODIFY `id_movimiento` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=119;
 
 --
 -- AUTO_INCREMENT de la tabla `institucion_educativa`
@@ -1747,7 +1800,7 @@ ALTER TABLE `parroquia`
 -- AUTO_INCREMENT de la tabla `planilla`
 --
 ALTER TABLE `planilla`
-  MODIFY `cod_planilla` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `cod_planilla` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `profesor_curso`
@@ -1777,7 +1830,7 @@ ALTER TABLE `rol`
 -- AUTO_INCREMENT de la tabla `usuario`
 --
 ALTER TABLE `usuario`
-  MODIFY `usuario_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `usuario_id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- Restricciones para tablas volcadas
@@ -1821,12 +1874,6 @@ ALTER TABLE `planilla`
   ADD CONSTRAINT `planilla_ibfk_2` FOREIGN KEY (`cod_estudiante`) REFERENCES `estudiante` (`cedula`),
   ADD CONSTRAINT `planilla_ibfk_3` FOREIGN KEY (`codigo_lapso`) REFERENCES `lapso` (`codigo_lapso`) ON DELETE SET NULL,
   ADD CONSTRAINT `planilla_ibfk_4` FOREIGN KEY (`cod_curso_2`) REFERENCES `cursos` (`codigo_curso`) ON DELETE SET NULL;
-
---
--- Filtros para la tabla `profesor`
---
-ALTER TABLE `profesor`
-  ADD CONSTRAINT `profesor_ibfk_1` FOREIGN KEY (`codigo_area_formacion`) REFERENCES `area_de_formacion` (`codigo_area_formacion`) ON DELETE SET NULL;
 
 --
 -- Filtros para la tabla `profesor_curso`

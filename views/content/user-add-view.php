@@ -5,11 +5,7 @@
   app_require_administrator();
 
   $peticionAjax = false;
-  if(file_exists("./controller/userController.php")){
-      require_once "./controller/userController.php";
-  }else{
-      require_once "./controllers/userController.php";
-  }
+  require_once "./controllers/userController.php";
   $ins_usuario = new userController();
 
   $lista_roles_activos = $ins_usuario->obtener_roles_controller();

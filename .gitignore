@@ -1,1 +1,15 @@
 /vendor/
+
+# Configuracion local SMTP (credenciales)
+config/MAIL.local.php
+config/MAIL.local.env.php
+
+# Fotos subidas por usuarios (se conserva solo el .htaccess)
+views/assets/images/profiles/*
+!views/assets/images/profiles/.htaccess
+
+# Respaldos y exportaciones temporales
+*.bak
+*.bak_*
+*.log
+codigo_sistema_gestion.txt

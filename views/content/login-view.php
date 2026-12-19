@@ -62,11 +62,7 @@
 </div>
 <?php
     if(isset($_POST['username_login']) && isset($_POST['password_login'])) {
-        if(file_exists('./controller/loginController.php')){
-            require_once './controller/loginController.php';
-        }else{
-            require_once './controllers/loginController.php';
-        }
+        require_once './controllers/loginController.php';
         $ins_login = new loginController();
         $ins_login->log_in_controller();
     }
