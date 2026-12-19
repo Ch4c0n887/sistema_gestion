@@ -13,7 +13,7 @@ $sgAssetVer = function ($relPath) {
     <!-- End plugin js for this page -->
     <!-- inject:js -->
     <script src="<?php echo APP_URL; ?>views/assets/js/off-canvas.js"></script>
-    <script src="<?php echo APP_URL; ?>views/assets/js/hoverable-collapse.js"></script>
+    <script src="<?php echo APP_URL; ?>views/assets/js/hoverable-collapse.js?v=<?php echo $sgAssetVer('js/hoverable-collapse.js'); ?>"></script>
     <script src="<?php echo APP_URL; ?>views/assets/js/misc.js?v=<?php echo $sgAssetVer('js/misc.js'); ?>"></script>
     <!-- endinject -->
     <!-- Custom js for this page -->

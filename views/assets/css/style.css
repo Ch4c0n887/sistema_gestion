@@ -16125,3 +16125,384 @@ input[type="text"],
 textarea {
     text-transform: uppercase;
 }
+
+/* === INICIO ESTILOS CONSOLIDADOS EN STYLE.CSS === */
+/* --- Tema SweetAlert2 del Sistema (antes en alertas.js) --- */
+.swal2-popup {
+  background: #FCF8EE !important;
+  color: #2c3e50 !important;
+  border: 1px solid #E6DEC8 !important;
+  border-top: 4px solid #f6c23e !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 30px rgba(44, 62, 80, 0.16) !important;
+  padding: 1.5rem 1.4rem 1.4rem !important;
+}
+.swal2-title {
+  color: #2c3e50 !important;
+  font-weight: 700 !important;
+  font-size: 1.3rem !important;
+}
+.swal2-html-container {
+  color: #5c6570 !important;
+  font-size: 0.94rem !important;
+  line-height: 1.45 !important;
+}
+.swal2-actions {
+  gap: 10px !important;
+}
+.swal2-styled.swal2-confirm {
+  background-color: #f6c23e !important;
+  color: #1f2d3d !important;
+  font-weight: 700 !important;
+  border: 1px solid #e0ad2b !important;
+  border-radius: 8px !important;
+  padding: 9px 22px !important;
+  box-shadow: 0 2px 6px rgba(209, 154, 34, 0.28) !important;
+}
+.swal2-styled.swal2-confirm:hover {
+  background-color: #e6b12e !important;
+}
+.swal2-styled.swal2-confirm:focus {
+  box-shadow: 0 0 0 3px rgba(246, 194, 62, 0.35) !important;
+}
+.swal2-styled.swal2-cancel {
+  background-color: #F3EAD3 !important;
+  color: #2c3e50 !important;
+  font-weight: 600 !important;
+  border: 1px solid #DFD6BE !important;
+  border-radius: 8px !important;
+  padding: 9px 22px !important;
+}
+.swal2-styled.swal2-cancel:hover {
+  background-color: #EAE0C5 !important;
+}
+.swal2-icon.swal2-question {
+  border-color: #d19a22 !important;
+  color: #d19a22 !important;
+}
+.swal2-icon.swal2-warning {
+  border-color: #e0a800 !important;
+  color: #d19a22 !important;
+}
+.swal2-input {
+  background-color: #F9F3E3 !important;
+  border: 1.5px solid #DFD6BE !important;
+  border-radius: 8px !important;
+  color: #2c3e50 !important;
+}
+.swal2-input:focus {
+  background-color: #FFFFFF !important;
+  border-color: #f6c23e !important;
+  box-shadow: 0 0 0 3px rgba(246, 194, 62, 0.22) !important;
+}
+.swal2-validation-message {
+  background: #F9EED2 !important;
+  color: #8a5a00 !important;
+  border-radius: 6px !important;
+}
+.swal2-popup select.swal2-select[style*="display: none"] + *,
+.swal2-popup .searchable-select,
+.swal2-popup .searchable-select-wrapper,
+.swal2-popup .custom-select-search,
+.swal2-popup .select2-container {
+  display: none !important;
+}
+
+/* --- Flujo Dinámico e Imágenes Naturales (antes en flujo-dinamico.js) --- */
+@keyframes sgFadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.content-wrapper > .main-panel,
+.content-wrapper > .dash-wrapper,
+.dash-wrapper > .welcome-banner,
+.dash-wrapper > .dash-card,
+.dash-wrapper > .row {
+  animation: sgFadeSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+img.sg-img-pending {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+img.sg-img-ready {
+  opacity: 1;
+  transition: opacity 260ms ease;
+}
+.tab-content > .tab-pane.active {
+  animation: sgFadeSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sg-btn-saving {
+  opacity: 0.72 !important;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .content-wrapper > .main-panel,
+  .content-wrapper > .dash-wrapper,
+  .dash-wrapper > .welcome-banner,
+  .dash-wrapper > .dash-card,
+  .dash-wrapper > .row,
+  .tab-content > .tab-pane.active {
+    animation: none !important;
+  }
+  img.sg-img-pending,
+  img.sg-img-ready {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+}
+
+/* --- Integrado desde views/assets/css/sidebar-compact-fix.css --- */
+/* ==========================================================================
+   FIX SIDEBAR (EXPANDIDO Y COMPACTO) - TEMA CREMA / DORADO
+   Elimina fondos oscuros/grises heredados de la plantilla en hover y clic
+   ========================================================================== */
+
+/* 1. Quitar fondos grises/oscuros heredados en CUALQUIER estado del sidebar */
+html body #sidebar .nav > .nav-item,
+html body #sidebar .nav > .nav-item:hover,
+html body #sidebar .nav > .nav-item:focus,
+html body #sidebar .nav > .nav-item:focus-within,
+html body #sidebar .nav > .nav-item.active,
+html body #sidebar .nav > .nav-item.hover-open,
+html body #sidebar .nav > .nav-item.click-open,
+html body #sidebar .nav:not(.sub-menu) > .nav-item:hover:not(.nav-category):not(.nav-profile),
+html body #sidebar .nav:not(.sub-menu) > .nav-item.active:not(.nav-category):not(.nav-profile),
+html body #sidebar .nav:not(.sub-menu) > .nav-item.hover-open:not(.nav-category):not(.nav-profile),
+html body #sidebar .nav:not(.sub-menu) > .nav-item.click-open:not(.nav-category):not(.nav-profile) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html body #sidebar .nav:not(.sub-menu) > .nav-item > .nav-link[aria-expanded="true"],
+html body #sidebar .nav:not(.sub-menu) > .nav-item:hover:not(.nav-category):not(.nav-profile) > .nav-link,
+html body #sidebar .nav:not(.sub-menu) > .nav-item.hover-open:not(.nav-category):not(.nav-profile) > .nav-link,
+html body #sidebar .nav:not(.sub-menu) > .nav-item.click-open:not(.nav-category):not(.nav-profile) > .nav-link {
+  background: #FFFDF7 !important;
+  background-color: #FFFDF7 !important;
+  color: #b88214 !important;
+}
+
+/* Submenú en modo expandido: siempre fondo limpio (nunca gris ni negro) */
+html body:not(.sidebar-icon-only) #sidebar .nav > .nav-item > .collapse,
+html body:not(.sidebar-icon-only) #sidebar .nav > .nav-item > .collapsing,
+html body:not(.sidebar-icon-only) #sidebar .nav.sub-menu {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 2. Modo colapsado (solo íconos): estructura e íconos centrados */
+html body.sidebar-icon-only #sidebar {
+  width: 70px !important;
+  overflow: visible !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav {
+  overflow: visible !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item {
+  position: relative !important;
+  padding: 0 !important;
+  margin: 4px 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item > .nav-link,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions .sidebar-user-menu > .nav-link {
+  position: static !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 52px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions .sidebar-user-menu {
+  position: static !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item > .nav-link .icon-bg,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions .nav-link .icon-bg {
+  margin: 0 !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item > .nav-link i.menu-arrow {
+  display: none !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item.active > .nav-link,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .nav-link,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .nav-link,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.hover-open .sidebar-user-menu > .nav-link,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.click-open .sidebar-user-menu > .nav-link {
+  background: #FFFDF7 !important;
+  background-color: #FFFDF7 !important;
+  border: 1px solid #E7D4A3 !important;
+  border-left: 3px solid #f6c23e !important;
+  box-shadow: 0 4px 12px rgba(209, 154, 34, 0.15) !important;
+}
+
+/* Ocultar cualquier submenú que no esté abierto por hover o clic */
+html body.sidebar-icon-only #sidebar .nav > .nav-item:not(.hover-open):not(.click-open) > .collapse,
+html body.sidebar-icon-only #sidebar .nav > .nav-item:not(.hover-open):not(.click-open) > .collapsing {
+  display: none !important;
+}
+
+/* 3. Cabecera flotante (.menu-title) en modo compacto (hover o clic) */
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.hover-open .sidebar-user-menu > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.click-open .sidebar-user-menu > .nav-link .menu-title {
+  display: flex !important;
+  align-items: center !important;
+  position: absolute !important;
+  left: 70px !important;
+  top: 0 !important;
+  width: 256px !important;
+  min-width: 256px !important;
+  height: 46px !important;
+  padding: 0 18px !important;
+  margin: 0 !important;
+  background: #FCF7E8 !important;
+  background-color: #FCF7E8 !important;
+  color: #b88214 !important;
+  font-weight: 700 !important;
+  font-size: 0.92rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  border: 1px solid #E5D9BC !important;
+  border-left: 3px solid #f6c23e !important;
+  border-bottom: 1px solid #EFE5CD !important;
+  border-radius: 0 10px 0 0 !important;
+  box-shadow: 6px 4px 18px rgba(44, 62, 80, 0.10) !important;
+  box-sizing: border-box !important;
+  z-index: 1050 !important;
+}
+
+/* Ítems sin submenú (Menú de Inicio, Salir del Sistema) */
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open:not(:has(> .collapse)):not(:has(> .collapsing)) > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open:not(:has(> .collapse)):not(:has(> .collapsing)) > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.hover-open .sidebar-user-menu > .nav-link .menu-title,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.sidebar-user-actions.click-open .sidebar-user-menu > .nav-link .menu-title {
+  border-bottom: 1px solid #E5D9BC !important;
+  border-radius: 0 10px 10px 0 !important;
+}
+
+/* 4. Panel flotante del submenú (.collapse y .collapsing) con tema crema/dorado */
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .collapse,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .collapsing,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .collapse,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .collapsing {
+  display: block !important;
+  position: absolute !important;
+  left: 70px !important;
+  top: 46px !important;
+  height: auto !important;
+  width: 256px !important;
+  min-width: 256px !important;
+  max-width: 276px !important;
+  background: #FFFDF7 !important;
+  background-color: #FFFDF7 !important;
+  border: 1px solid #E5D9BC !important;
+  border-top: none !important;
+  border-left: 3px solid #f6c23e !important;
+  border-radius: 0 0 10px 0 !important;
+  box-shadow: 8px 12px 24px rgba(44, 62, 80, 0.13) !important;
+  padding: 8px 10px 10px 12px !important;
+  box-sizing: border-box !important;
+  z-index: 1049 !important;
+  overflow: visible !important;
+  transition: none !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .collapse .sub-menu,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.hover-open > .collapsing .sub-menu,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .collapse .sub-menu,
+html body.sidebar-icon-only #sidebar .nav > .nav-item.click-open > .collapsing .sub-menu {
+  background: transparent !important;
+  background-color: transparent !important;
+  margin: 0 !important;
+  padding: 2px 0 2px 10px !important;
+  border-left: 1.5px solid #E8DEC5 !important;
+  list-style: none !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu::before,
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item::before {
+  display: none !important;
+  content: none !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item {
+  position: static !important;
+  margin: 2px 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 34px !important;
+  padding: 7px 12px !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #3c4858 !important;
+  font-size: 0.87rem !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+  justify-content: flex-start !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, color 150ms ease !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link::before {
+  content: "" !important;
+  display: inline-block !important;
+  flex: 0 0 6px !important;
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: #CFC2A3 !important;
+  margin-right: 10px !important;
+  position: static !important;
+  transform: none !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link:hover,
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link.active {
+  background: #F6EED9 !important;
+  background-color: #F6EED9 !important;
+  color: #9c6b08 !important;
+  font-weight: 600 !important;
+}
+
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link:hover::before,
+html body.sidebar-icon-only #sidebar .nav > .nav-item .sub-menu .nav-item .nav-link.active::before {
+  background: #d19a22 !important;
+}
+
+/* === FIN ESTILOS CONSOLIDADOS EN STYLE.CSS === */

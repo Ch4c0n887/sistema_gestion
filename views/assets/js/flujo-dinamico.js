@@ -15,43 +15,7 @@
   // --------------------------------------------------------------------------
   // 1. Estilos de carga fluida inicial e imágenes naturales (sin saltos)
   // --------------------------------------------------------------------------
-  (function inyectarEstilosFlujo() {
-    if (document.getElementById('sg-flujo-dinamico-style')) return;
-    var style = document.createElement('style');
-    style.id = 'sg-flujo-dinamico-style';
-    style.textContent = [
-      '@keyframes sgFadeSlideIn {',
-      '  from { opacity: 0; transform: translateY(6px); }',
-      '  to   { opacity: 1; transform: translateY(0); }',
-      '}',
-      '.content-wrapper > .main-panel, .content-wrapper > .dash-wrapper, .dash-wrapper > .welcome-banner, .dash-wrapper > .dash-card, .dash-wrapper > .row {',
-      '  animation: sgFadeSlideIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;',
-      '}',
-      'img.sg-img-pending {',
-      '  opacity: 0;',
-      '  transition: opacity 260ms ease;',
-      '}',
-      'img.sg-img-ready {',
-      '  opacity: 1;',
-      '  transition: opacity 260ms ease;',
-      '}',
-      '.tab-content > .tab-pane.active {',
-      '  animation: sgFadeSlideIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;',
-      '}',
-      '.sg-btn-saving {',
-      '  opacity: 0.72 !important;',
-      '  pointer-events: none;',
-      '  transition: opacity 120ms ease;',
-      '}',
-      '@media (prefers-reduced-motion: reduce) {',
-      '  .content-wrapper > .main-panel, .content-wrapper > .dash-wrapper, .dash-wrapper > .welcome-banner, .dash-wrapper > .dash-card, .dash-wrapper > .row, .tab-content > .tab-pane.active {',
-      '    animation: none !important;',
-      '  }',
-      '  img.sg-img-pending, img.sg-img-ready { opacity: 1 !important; transition: none !important; }',
-      '}'
-    ].join('\n');
-    document.head.appendChild(style);
-  })();
+  /* Estilos de flujo dinámico consolidados en views/assets/css/style.css */
 
   // --------------------------------------------------------------------------
   // 2. Carga natural de imágenes (las que ya están en caché nunca se ocultan)

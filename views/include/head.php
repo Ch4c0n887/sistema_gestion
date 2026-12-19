@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="<?php echo APP_URL; ?>views/assets/vendors/datatables/dataTables.bootstrap4.min.css">
   <!-- End plugin css for this page -->
   <!-- Layout styles -->
-  <link rel="stylesheet" href="<?php echo APP_URL; ?>views/assets/css/style.css?v=<?php echo time(); ?>">
+  <link rel="stylesheet" href="<?php echo APP_URL; ?>views/assets/css/style.css?v=<?php echo is_file(dirname(__DIR__) . '/assets/css/style.css') ? filemtime(dirname(__DIR__) . '/assets/css/style.css') : (is_file(__DIR__ . '/assets/css/style.css') ? filemtime(__DIR__ . '/assets/css/style.css') : '1'); ?>">
   <!-- End layout styles -->
   <link rel="shortcut icon" href="<?php echo APP_URL; ?>views/assets/images/favicon.png" />
 
@@ -280,4 +280,5 @@
     color: #ffffff !important;
   }
 </style>
+
 </head>
