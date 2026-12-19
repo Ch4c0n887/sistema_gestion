@@ -89,12 +89,19 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[data-save-form-draft]').forEach(link => {
-      link.addEventListener('click', function () {
-        saveDraft(link);
-      });
-    });
-    restoreDraft();
+  window.saveFormDraftFromLink = saveDraft;
+  window.restoreFormDraft = restoreDraft;
+
+  document.addEventListener('click', function (event) {
+    var link = event.target && event.target.closest ? event.target.closest('[data-save-form-draft]') : null;
+    if (link) {
+      saveDraft(link);
+    }
   });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', restoreDraft, { once: true });
+  } else {
+    restoreDraft();
+  }
 })();

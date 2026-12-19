@@ -121,8 +121,15 @@ display: none !important;
 
     if (typeof Swal === 'undefined') {
       alert(titulo + (texto ? '\n\n' + texto : ''));
-      if (tipoAlerta === 'recargar') window.location.reload();
-      else if (tipoAlerta === 'redireccionar' && alerta.URL) window.location.href = alerta.URL;
+      if (tipoAlerta === 'recargar') {
+        if (typeof window.sgRefrescarEnSitio === 'function') {
+          window.sgRefrescarEnSitio(form);
+        } else {
+          window.location.reload();
+        }
+      } else if (tipoAlerta === 'redireccionar' && alerta.URL) {
+        window.location.href = alerta.URL;
+      }
       return;
     }
 
@@ -134,15 +141,25 @@ display: none !important;
         confirmButtonText: 'Aceptar'
       }));
     } else if (tipoAlerta === 'recargar') {
+      const esBackup = !!(form && form.querySelector && form.querySelector('input[name="importarBackup"]'));
+      if (!esBackup && typeof window.sgRefrescarEnSitio === 'function') {
+        window.sgRefrescarEnSitio(form);
+      }
+
       Swal.fire(crearConfigSwalSistema({
         title: titulo,
         text: texto,
         icon: icono,
         confirmButtonText: 'Aceptar'
       })).then(function () {
-        window.location.reload();
+        if (esBackup || typeof window.sgRefrescarEnSitio !== 'function') {
+          window.location.reload();
+        }
       });
     } else if (tipoAlerta === 'limpiar') {
+      if (typeof window.sgRefrescarEnSitio === 'function') {
+        window.sgRefrescarEnSitio(form);
+      }
       Swal.fire(crearConfigSwalSistema({
         title: titulo,
         text: texto,
@@ -198,7 +215,10 @@ display: none !important;
     }
 
     reactivados.forEach(function (sel) { sel.disabled = true; });
-    if (btnSubmit) btnSubmit.disabled = true;
+    if (btnSubmit) {
+      btnSubmit.disabled = true;
+      btnSubmit.classList.add('sg-btn-saving');
+    }
 
     fetch(action, {
       method: method,
@@ -237,7 +257,10 @@ display: none !important;
         }, form);
       })
       .finally(function () {
-        if (btnSubmit) btnSubmit.disabled = false;
+        if (btnSubmit) {
+          btnSubmit.disabled = false;
+          btnSubmit.classList.remove('sg-btn-saving');
+        }
       });
   }
 

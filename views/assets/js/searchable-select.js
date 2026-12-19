@@ -329,7 +329,14 @@
     return api;
   }
 
+  function pruneDetachedInstances() {
+    allInstances = allInstances.filter(function (inst) {
+      return inst && inst.select && document.body.contains(inst.select);
+    });
+  }
+
   function initAllSearchableSelects(root) {
+    pruneDetachedInstances();
     var scope = root || document;
     scope.querySelectorAll('select').forEach(function (sel) {
       createSearchableSelect(sel);
@@ -337,6 +344,7 @@
   }
 
   function syncAllSearchableSelects() {
+    pruneDetachedInstances();
     allInstances.forEach(function (inst) {
       inst.sync();
     });

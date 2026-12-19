@@ -54,9 +54,11 @@
     });
   }
 
-  function applyToAllForms() {
-    Array.prototype.forEach.call(document.forms, applyRules);
+  function applyToAllForms(root) {
+    var forms = root && root.querySelectorAll ? root.querySelectorAll("form") : document.forms;
+    Array.prototype.forEach.call(forms, applyRules);
   }
+  window.applyInputRulesToForms = applyToAllForms;
 
   document.addEventListener("input", function (event) {
     var field = event.target;

@@ -374,6 +374,12 @@ class lapsoModel extends mainModel {
                 ]);
                 $archivadosPlanillas = $stmtArchPl->rowCount();
 
+                $stmtCheckRest = $pdo->prepare("
+                    SELECT COUNT(*)
+                    FROM planilla
+                    WHERE TRIM(cod_estudiante) = :Cedula
+                      AND COALESCE(archivado, 0) = 0
+                ");
                 $stmtArchEst = $pdo->prepare("
                     UPDATE estudiante
                     SET archivado = 1,
@@ -383,11 +389,14 @@ class lapsoModel extends mainModel {
                     WHERE cedula = :Cedula
                 ");
                 foreach ($cedulasArchivar as $ced) {
-                    $stmtArchEst->execute([
-                        ":Origen" => (int)$origen,
-                        ":Cedula" => $ced
-                    ]);
-                    $archivadosEstudiantes++;
+                    $stmtCheckRest->execute([":Cedula" => trim((string)$ced)]);
+                    if ((int)$stmtCheckRest->fetchColumn() === 0) {
+                        $stmtArchEst->execute([
+                            ":Origen" => (int)$origen,
+                            ":Cedula" => $ced
+                        ]);
+                        $archivadosEstudiantes++;
+                    }
                 }
             }
 
@@ -416,6 +425,7 @@ class lapsoModel extends mainModel {
                    e.archivado AS estudiante_archivado,
                    COALESCE(p.fecha_archivado, e.fecha_archivado) AS fecha_archivado,
                    p.cod_planilla, p.codigo_planilla, p.fecha_inscripcion,
+                   p.cod_curso, p.cod_curso_2,
                    p.turno, p.turno_2, p.cancelacion_ficha, p.estado AS estado_planilla,
                    COALESCE(p.lapso_origen_archivo, p.codigo_lapso, e.lapso_archivado) AS id_lapso_origen,
                    c1.nombre_curso AS nombre_curso_1, c1.seccion AS seccion_curso_1,
@@ -433,40 +443,196 @@ class lapsoModel extends mainModel {
         return $sql->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public static function reactivar_archivado_model($cedula, $codPlanilla, $lapsoDestino) {
+    private static function insertar_planilla_dividida_model($pdo, $baseRow, $codCurso, $turno, $lapsoId, $archivado, $lapsoOrigenArchivo) {
+        $estado = $archivado ? 'Inactivo' : 'Activo';
+        $sql = $pdo->prepare("
+            INSERT INTO planilla (
+                codigo_planilla, fecha_inscripcion, turno, turno_2,
+                cancelacion_ficha, cod_curso, cod_curso_2, cod_estudiante, codigo_lapso,
+                estado, archivado, fecha_archivado, lapso_origen_archivo
+            ) VALUES (
+                '', :Fecha, :Turno, NULL,
+                :Ficha, :Curso, NULL, :Estudiante, :Lapso,
+                :Estado, :Archivado, " . ($archivado ? 'NOW()' : 'NULL') . ", :LapsoOrigen
+            )
+        ");
+        $fecha = !empty($baseRow['fecha_inscripcion']) ? $baseRow['fecha_inscripcion'] : date('Y-m-d');
+        $sql->bindValue(':Fecha', $fecha, PDO::PARAM_STR);
+        $sql->bindValue(':Turno', (string)($turno ?: 'Mañana'), PDO::PARAM_STR);
+        $sql->bindValue(':Ficha', (int)($baseRow['cancelacion_ficha'] ?? 0), PDO::PARAM_INT);
+        $sql->bindValue(':Curso', (int)$codCurso, PDO::PARAM_INT);
+        $sql->bindValue(':Estudiante', (string)$baseRow['cod_estudiante'], PDO::PARAM_STR);
+        $sql->bindValue(':Lapso', (int)$lapsoId, PDO::PARAM_INT);
+        $sql->bindValue(':Estado', $estado, PDO::PARAM_STR);
+        $sql->bindValue(':Archivado', $archivado ? 1 : 0, PDO::PARAM_INT);
+        if ($archivado && $lapsoOrigenArchivo !== null && (int)$lapsoOrigenArchivo > 0) {
+            $sql->bindValue(':LapsoOrigen', (int)$lapsoOrigenArchivo, PDO::PARAM_INT);
+        } else {
+            $sql->bindValue(':LapsoOrigen', null, PDO::PARAM_NULL);
+        }
+        $sql->execute();
+        $nuevoId = (int)$pdo->lastInsertId();
+        self::guardar_codigo_autoincremental($pdo, 'planilla', 'codigo_planilla', 'cod_planilla', $nuevoId);
+        return $nuevoId;
+    }
+
+    public static function reactivar_archivado_model($cedula, $codPlanilla, $lapsoDestino, $incluirOtra = false, $modoCursos = 'ambos') {
         $pdo = self::conectar();
         self::asegurar_estructura_archivados($pdo);
 
+        $cedula       = trim((string)$cedula);
+        $codPlanilla  = (int)$codPlanilla;
+        $lapsoDestino = (int)$lapsoDestino;
+        $incluirOtra  = (bool)$incluirOtra;
+        $modoCursos   = in_array($modoCursos, ['ambos', 'solo_1', 'solo_2'], true) ? $modoCursos : 'ambos';
+
         $pdo->beginTransaction();
         try {
+            $planillasAReactivar = [];
+            if ($codPlanilla > 0 && !$incluirOtra) {
+                $st = $pdo->prepare("
+                    SELECT * FROM planilla
+                    WHERE cod_planilla = :CodPlanilla
+                      AND TRIM(cod_estudiante) = :Cedula
+                      AND COALESCE(archivado, 0) = 1
+                    LIMIT 1
+                ");
+                $st->execute([":CodPlanilla" => $codPlanilla, ":Cedula" => $cedula]);
+                $r = $st->fetch(PDO::FETCH_ASSOC);
+                if ($r) {
+                    $planillasAReactivar[] = $r;
+                }
+            } else {
+                $st = $pdo->prepare("
+                    SELECT * FROM planilla
+                    WHERE TRIM(cod_estudiante) = :Cedula
+                      AND COALESCE(archivado, 0) = 1
+                    ORDER BY cod_planilla ASC
+                ");
+                $st->execute([":Cedula" => $cedula]);
+                $planillasAReactivar = $st->fetchAll(PDO::FETCH_ASSOC);
+            }
+
+            $stAct = $pdo->prepare("
+                SELECT cod_curso, cod_curso_2
+                FROM planilla
+                WHERE TRIM(cod_estudiante) = :Cedula
+                  AND codigo_lapso = :LapsoDestino
+                  AND estado = 'Activo'
+                  AND COALESCE(archivado, 0) = 0
+            ");
+            $stAct->execute([":Cedula" => $cedula, ":LapsoDestino" => $lapsoDestino]);
+            $cursosActivosIds = [];
+            foreach ($stAct->fetchAll(PDO::FETCH_ASSOC) as $aRow) {
+                if (!empty($aRow['cod_curso']))   $cursosActivosIds[] = (int)$aRow['cod_curso'];
+                if (!empty($aRow['cod_curso_2'])) $cursosActivosIds[] = (int)$aRow['cod_curso_2'];
+            }
+
+            $cursosEntrantes = [];
+            foreach ($planillasAReactivar as $plR) {
+                $tiene2 = !empty($plR['cod_curso_2']);
+                if (!$incluirOtra && $tiene2 && $modoCursos === 'solo_1') {
+                    if (!empty($plR['cod_curso'])) $cursosEntrantes[] = (int)$plR['cod_curso'];
+                } elseif (!$incluirOtra && $tiene2 && $modoCursos === 'solo_2') {
+                    if (!empty($plR['cod_curso_2'])) $cursosEntrantes[] = (int)$plR['cod_curso_2'];
+                } else {
+                    if (!empty($plR['cod_curso']))   $cursosEntrantes[] = (int)$plR['cod_curso'];
+                    if (!empty($plR['cod_curso_2'])) $cursosEntrantes[] = (int)$plR['cod_curso_2'];
+                }
+            }
+
+            foreach ($cursosEntrantes as $cEnt) {
+                if (in_array($cEnt, $cursosActivosIds, true)) {
+                    throw new RuntimeException("El estudiante ya tiene inscrito uno de estos cursos como Activo en el lapso seleccionado.");
+                }
+            }
+            if ((count($cursosActivosIds) + count($cursosEntrantes)) > 2) {
+                throw new RuntimeException(
+                    "El estudiante ya tiene " . count($cursosActivosIds) . " curso(s) activo(s) en este lapso y se intentan habilitar "
+                    . count($cursosEntrantes) . " más. El máximo permitido es de 2 cursos por lapso."
+                );
+            }
+
             $stmtEst = $pdo->prepare("
                 UPDATE estudiante
                 SET estado = 'Activo',
                     archivado = 0,
                     fecha_archivado = NULL,
                     lapso_archivado = NULL
-                WHERE cedula = :Cedula
+                WHERE TRIM(cedula) = :Cedula
             ");
             $stmtEst->execute([":Cedula" => $cedula]);
 
             $planillasReactivadas = 0;
-            if ((int)$codPlanilla > 0) {
-                $stmtPl = $pdo->prepare("
-                    UPDATE planilla
-                    SET estado = 'Activo',
-                        archivado = 0,
-                        fecha_archivado = NULL,
-                        lapso_origen_archivo = NULL,
-                        codigo_lapso = :LapsoDestino
-                    WHERE cod_planilla = :CodPlanilla
-                      AND cod_estudiante = :Cedula
-                ");
-                $stmtPl->execute([
-                    ":LapsoDestino" => (int)$lapsoDestino,
-                    ":CodPlanilla"  => (int)$codPlanilla,
-                    ":Cedula"       => $cedula
-                ]);
-                $planillasReactivadas = $stmtPl->rowCount();
+            $cursosReactivados    = 0;
+
+            if ($codPlanilla > 0 && !$incluirOtra && count($planillasAReactivar) === 1) {
+                $plTarget = $planillasAReactivar[0];
+                $tiene2   = !empty($plTarget['cod_curso_2']);
+
+                if ($tiene2 && ($modoCursos === 'solo_1' || $modoCursos === 'solo_2')) {
+                    if ($modoCursos === 'solo_1') {
+                        $stKeep = $pdo->prepare("
+                            UPDATE planilla
+                            SET cod_curso = :Curso2,
+                                turno = :Turno2,
+                                cod_curso_2 = NULL,
+                                turno_2 = NULL
+                            WHERE cod_planilla = :CodPlanilla
+                        ");
+                        $stKeep->execute([
+                            ":Curso2"      => (int)$plTarget['cod_curso_2'],
+                            ":Turno2"      => (string)($plTarget['turno_2'] ?: 'Tarde'),
+                            ":CodPlanilla" => (int)$plTarget['cod_planilla']
+                        ]);
+                        self::insertar_planilla_dividida_model(
+                            $pdo,
+                            $plTarget,
+                            (int)$plTarget['cod_curso'],
+                            $plTarget['turno'] ?: 'Mañana',
+                            $lapsoDestino,
+                            false,
+                            null
+                        );
+                    } else {
+                        $stKeep = $pdo->prepare("
+                            UPDATE planilla
+                            SET cod_curso_2 = NULL,
+                                turno_2 = NULL
+                            WHERE cod_planilla = :CodPlanilla
+                        ");
+                        $stKeep->execute([":CodPlanilla" => (int)$plTarget['cod_planilla']]);
+                        self::insertar_planilla_dividida_model(
+                            $pdo,
+                            $plTarget,
+                            (int)$plTarget['cod_curso_2'],
+                            $plTarget['turno_2'] ?: 'Tarde',
+                            $lapsoDestino,
+                            false,
+                            null
+                        );
+                    }
+                    $planillasReactivadas = 1;
+                    $cursosReactivados    = 1;
+                } else {
+                    $stmtPl = $pdo->prepare("
+                        UPDATE planilla
+                        SET estado = 'Activo',
+                            archivado = 0,
+                            fecha_archivado = NULL,
+                            lapso_origen_archivo = NULL,
+                            codigo_lapso = :LapsoDestino
+                        WHERE cod_planilla = :CodPlanilla
+                          AND TRIM(cod_estudiante) = :Cedula
+                    ");
+                    $stmtPl->execute([
+                        ":LapsoDestino" => $lapsoDestino,
+                        ":CodPlanilla"  => $codPlanilla,
+                        ":Cedula"       => $cedula
+                    ]);
+                    $planillasReactivadas = $stmtPl->rowCount();
+                    $cursosReactivados    = count($cursosEntrantes);
+                }
             } else {
                 $stmtPlAll = $pdo->prepare("
                     UPDATE planilla
@@ -475,20 +641,27 @@ class lapsoModel extends mainModel {
                         fecha_archivado = NULL,
                         lapso_origen_archivo = NULL,
                         codigo_lapso = :LapsoDestino
-                    WHERE cod_estudiante = :Cedula
+                    WHERE TRIM(cod_estudiante) = :Cedula
                       AND COALESCE(archivado, 0) = 1
                 ");
                 $stmtPlAll->execute([
-                    ":LapsoDestino" => (int)$lapsoDestino,
+                    ":LapsoDestino" => $lapsoDestino,
                     ":Cedula"       => $cedula
                 ]);
                 $planillasReactivadas = $stmtPlAll->rowCount();
+                $cursosReactivados    = count($cursosEntrantes);
             }
+
+            $stPend = $pdo->prepare("SELECT COUNT(*) FROM planilla WHERE TRIM(cod_estudiante) = :Cedula AND COALESCE(archivado, 0) = 1");
+            $stPend->execute([":Cedula" => $cedula]);
+            $archivadasRestantes = (int)$stPend->fetchColumn();
 
             $pdo->commit();
             return [
                 "estudiante_actualizado" => $stmtEst->rowCount(),
-                "planillas_reactivadas"  => $planillasReactivadas
+                "planillas_reactivadas"  => $planillasReactivadas,
+                "cursos_reactivados"     => $cursosReactivados,
+                "archivadas_restantes"   => $archivadasRestantes
             ];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -498,15 +671,16 @@ class lapsoModel extends mainModel {
         }
     }
 
-    public static function archivar_estudiante_planilla_model($cedula, $codPlanilla = 0, $lapsoOrigen = 0) {
+    public static function archivar_estudiante_planilla_model($cedula, $codPlanilla = 0, $lapsoOrigen = 0, $numCurso = 1, $incluirOtra = false) {
         $pdo = self::conectar();
         self::asegurar_estructura_archivados($pdo);
 
         $cedula      = trim((string)$cedula);
         $codPlanilla = (int)$codPlanilla;
         $lapsoOrigen = (int)$lapsoOrigen;
+        $numCurso    = ((int)$numCurso === 2) ? 2 : 1;
+        $incluirOtra = (bool)$incluirOtra;
 
-        // Si no llegó la cédula pero sí la planilla, resolver la cédula desde planilla
         if ($cedula === '' && $codPlanilla > 0) {
             $stRes = $pdo->prepare("SELECT cod_estudiante, codigo_lapso FROM planilla WHERE cod_planilla = :CodPlanilla LIMIT 1");
             $stRes->execute([":CodPlanilla" => $codPlanilla]);
@@ -533,11 +707,23 @@ class lapsoModel extends mainModel {
             }
             $cedulaExacta = (string)$estRow['cedula'];
 
-            if ($lapsoOrigen <= 0 && $codPlanilla > 0) {
-                $stLap = $pdo->prepare("SELECT codigo_lapso FROM planilla WHERE cod_planilla = :CodPlanilla LIMIT 1");
-                $stLap->execute([":CodPlanilla" => $codPlanilla]);
-                $lapsoOrigen = (int)$stLap->fetchColumn();
+            $plRow = null;
+            if ($codPlanilla > 0) {
+                $stPl = $pdo->prepare("
+                    SELECT *
+                    FROM planilla
+                    WHERE cod_planilla = :CodPlanilla
+                      AND TRIM(cod_estudiante) = :Cedula
+                      AND COALESCE(archivado, 0) = 0
+                    LIMIT 1
+                ");
+                $stPl->execute([":CodPlanilla" => $codPlanilla, ":Cedula" => $cedula]);
+                $plRow = $stPl->fetch(PDO::FETCH_ASSOC);
+                if ($plRow && $lapsoOrigen <= 0) {
+                    $lapsoOrigen = (int)($plRow['codigo_lapso'] ?? 0);
+                }
             }
+
             if ($lapsoOrigen <= 0) {
                 $stLap2 = $pdo->prepare("SELECT codigo_lapso FROM planilla WHERE TRIM(cod_estudiante) = :Cedula AND COALESCE(archivado, 0) = 0 ORDER BY cod_planilla DESC LIMIT 1");
                 $stLap2->execute([":Cedula" => $cedula]);
@@ -545,48 +731,133 @@ class lapsoModel extends mainModel {
             }
 
             $lapsoParam = $lapsoOrigen > 0 ? $lapsoOrigen : null;
+            $planillasArchivadas = 0;
 
-            $stmtPl = $pdo->prepare("
-                UPDATE planilla
-                SET archivado = 1,
-                    estado = 'Inactivo',
-                    fecha_archivado = NOW(),
-                    lapso_origen_archivo = COALESCE(codigo_lapso, :LapsoOrigen)
-                WHERE (TRIM(cod_estudiante) = :Cedula OR (:CodPlanilla > 0 AND cod_planilla = :CodPlanilla2))
+            if ($incluirOtra || $codPlanilla <= 0) {
+                $stmtPl = $pdo->prepare("
+                    UPDATE planilla
+                    SET archivado = 1,
+                        estado = 'Inactivo',
+                        fecha_archivado = NOW(),
+                        lapso_origen_archivo = COALESCE(codigo_lapso, :LapsoOrigen)
+                    WHERE TRIM(cod_estudiante) = :Cedula
+                      AND COALESCE(archivado, 0) = 0
+                ");
+                if ($lapsoParam !== null) {
+                    $stmtPl->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
+                } else {
+                    $stmtPl->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+                }
+                $stmtPl->bindValue(":Cedula", $cedula, PDO::PARAM_STR);
+                $stmtPl->execute();
+                $planillasArchivadas = $stmtPl->rowCount();
+            } else {
+                if (!$plRow) {
+                    throw new RuntimeException("La planilla seleccionada ya fue archivada o no se encontró.");
+                }
+
+                $tieneSegundoCurso = !empty($plRow['cod_curso_2']);
+
+                if ($tieneSegundoCurso) {
+                    if ($numCurso === 2) {
+                        $cursoArch = (int)$plRow['cod_curso_2'];
+                        $turnoArch = (string)($plRow['turno_2'] ?: 'Tarde');
+
+                        $stUp = $pdo->prepare("
+                            UPDATE planilla
+                            SET cod_curso_2 = NULL,
+                                turno_2 = NULL
+                            WHERE cod_planilla = :ID
+                        ");
+                        $stUp->execute([":ID" => $codPlanilla]);
+                    } else {
+                        $cursoArch = (int)$plRow['cod_curso'];
+                        $turnoArch = (string)($plRow['turno'] ?: 'Mañana');
+
+                        $stUp = $pdo->prepare("
+                            UPDATE planilla
+                            SET cod_curso = :Curso2,
+                                turno = :Turno2,
+                                cod_curso_2 = NULL,
+                                turno_2 = NULL
+                            WHERE cod_planilla = :ID
+                        ");
+                        $stUp->execute([
+                            ":Curso2" => (int)$plRow['cod_curso_2'],
+                            ":Turno2" => (string)($plRow['turno_2'] ?: 'Tarde'),
+                            ":ID"     => $codPlanilla
+                        ]);
+                    }
+
+                    self::insertar_planilla_dividida_model(
+                        $pdo,
+                        $plRow,
+                        $cursoArch,
+                        $turnoArch,
+                        (int)($plRow['codigo_lapso'] ?: $lapsoOrigen),
+                        true,
+                        $lapsoParam
+                    );
+                    $planillasArchivadas = 1;
+                } else {
+                    $stmtOne = $pdo->prepare("
+                        UPDATE planilla
+                        SET archivado = 1,
+                            estado = 'Inactivo',
+                            fecha_archivado = NOW(),
+                            lapso_origen_archivo = COALESCE(codigo_lapso, :LapsoOrigen)
+                        WHERE cod_planilla = :CodPlanilla
+                          AND TRIM(cod_estudiante) = :Cedula
+                          AND COALESCE(archivado, 0) = 0
+                    ");
+                    if ($lapsoParam !== null) {
+                        $stmtOne->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
+                    } else {
+                        $stmtOne->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+                    }
+                    $stmtOne->bindValue(":CodPlanilla", $codPlanilla, PDO::PARAM_INT);
+                    $stmtOne->bindValue(":Cedula", $cedula, PDO::PARAM_STR);
+                    $stmtOne->execute();
+                    $planillasArchivadas = $stmtOne->rowCount();
+                }
+            }
+
+            $stRest = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM planilla
+                WHERE TRIM(cod_estudiante) = :Cedula
                   AND COALESCE(archivado, 0) = 0
             ");
-            if ($lapsoParam !== null) {
-                $stmtPl->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
-            } else {
-                $stmtPl->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
-            }
-            $stmtPl->bindValue(":Cedula", $cedula, PDO::PARAM_STR);
-            $stmtPl->bindValue(":CodPlanilla", $codPlanilla, PDO::PARAM_INT);
-            $stmtPl->bindValue(":CodPlanilla2", $codPlanilla, PDO::PARAM_INT);
-            $stmtPl->execute();
-            $planillasArchivadas = $stmtPl->rowCount();
+            $stRest->execute([":Cedula" => $cedula]);
+            $planillasRestantes = (int)$stRest->fetchColumn();
 
-            $stmtEst = $pdo->prepare("
-                UPDATE estudiante
-                SET archivado = 1,
-                    estado = 'Inactivo',
-                    fecha_archivado = NOW(),
-                    lapso_archivado = :LapsoOrigen
-                WHERE cedula = :CedulaExacta
-            ");
-            if ($lapsoParam !== null) {
-                $stmtEst->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
-            } else {
-                $stmtEst->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+            $estudianteArchivado = false;
+            if ($planillasRestantes === 0) {
+                $stmtEst = $pdo->prepare("
+                    UPDATE estudiante
+                    SET archivado = 1,
+                        estado = 'Inactivo',
+                        fecha_archivado = NOW(),
+                        lapso_archivado = :LapsoOrigen
+                    WHERE cedula = :CedulaExacta
+                ");
+                if ($lapsoParam !== null) {
+                    $stmtEst->bindValue(":LapsoOrigen", $lapsoParam, PDO::PARAM_INT);
+                } else {
+                    $stmtEst->bindValue(":LapsoOrigen", null, PDO::PARAM_NULL);
+                }
+                $stmtEst->bindValue(":CedulaExacta", $cedulaExacta, PDO::PARAM_STR);
+                $stmtEst->execute();
+                $estudianteArchivado = true;
             }
-            $stmtEst->bindValue(":CedulaExacta", $cedulaExacta, PDO::PARAM_STR);
-            $stmtEst->execute();
 
             $pdo->commit();
             return [
                 "cedula"               => $cedulaExacta,
                 "estudiante"           => trim(($estRow['nombres'] ?? '') . ' ' . ($estRow['apellidos'] ?? '')),
                 "planillas_archivadas" => $planillasArchivadas,
+                "planillas_restantes"  => $planillasRestantes,
+                "estudiante_archivado" => $estudianteArchivado,
                 "lapso_origen"         => $lapsoParam
             ];
         } catch (Throwable $e) {

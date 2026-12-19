@@ -13,6 +13,24 @@
   } catch (Throwable $e) {
       $error_archivados = $e->getMessage();
   }
+
+  // Agrupar planillas archivadas por estudiante para detectar si tiene otra planilla archivada
+  $archivadas_por_cedula = [];
+  foreach ($archivados_lista as $arItem) {
+      $cedKey = trim((string)($arItem['cedula'] ?? ''));
+      $codPlItem = (int)($arItem['cod_planilla'] ?? 0);
+      if ($cedKey === '' || $codPlItem <= 0) continue;
+      $c1Desc = !empty($arItem['nombre_curso_1'])
+          ? ($arItem['nombre_curso_1'] . ' (SEC. ' . ($arItem['seccion_curso_1'] ?? 'ÚNICA') . ', ' . ($arItem['turno'] ?? 'MAÑANA') . ')')
+          : 'PLANILLA #' . $codPlItem;
+      $c2Desc = !empty($arItem['nombre_curso_2'])
+          ? (' + ' . $arItem['nombre_curso_2'] . ' (SEC. ' . ($arItem['seccion_curso_2'] ?? 'ÚNICA') . ', ' . ($arItem['turno_2'] ?? 'TARDE') . ')')
+          : '';
+      $archivadas_por_cedula[$cedKey][] = [
+          'cod_planilla' => $codPlItem,
+          'desc'         => $c1Desc . $c2Desc
+      ];
+  }
 ?>
 
 <div class="main-panel w-100">
@@ -78,7 +96,7 @@
           <h5 class="font-weight-bold mb-1 text-dark">
             <i class="mdi mdi-folder-account text-warning mr-1"></i> Expedientes y Planillas en Archivo
           </h5>
-          <p class="text-muted small mb-0">Al habilitar un registro, el estudiante y su planilla regresan como Activos dentro del lapso actual.</p>
+          <p class="text-muted small mb-0">Al habilitar un registro, puedes mudar solo la planilla seleccionada o incluir también la otra si el estudiante tiene dos.</p>
         </div>
         <span id="total-archivados" class="badge dash-badge-pill mt-2 mt-md-0 flex-shrink-0 text-uppercase">
           <?php echo count($archivados_lista); ?> archivados
@@ -109,7 +127,8 @@
           <tbody id="tbody-archivados">
             <?php if (!empty($archivados_lista)): ?>
               <?php foreach ($archivados_lista as $row):
-                $cedEsc  = htmlspecialchars($row['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
+                $cedRaw  = trim((string)($row['cedula'] ?? ''));
+                $cedEsc  = htmlspecialchars($cedRaw, ENT_QUOTES, 'UTF-8');
                 $nomComp = trim(($row['apellidos'] ?? '') . ' ' . ($row['nombres'] ?? ''));
                 $nomEsc  = htmlspecialchars($nomComp, ENT_QUOTES, 'UTF-8');
                 $codPl   = (int)($row['cod_planilla'] ?? 0);
@@ -121,8 +140,15 @@
                     : '';
                 $lapOrig = htmlspecialchars($row['lapso_origen_nombre'] ?? 'SIN LAPSO', ENT_QUOTES, 'UTF-8');
                 $fecArch = htmlspecialchars($row['fecha_archivado'] ?? '—', ENT_QUOTES, 'UTF-8');
+
+                $otrasArchDesc = [];
+                foreach ($archivadas_por_cedula[$cedRaw] ?? [] as $oItem) {
+                    if ($oItem['cod_planilla'] === $codPl) continue;
+                    $otrasArchDesc[] = $oItem['desc'];
+                }
+
                 $jsonArc = htmlspecialchars(json_encode([
-                    'cedula'            => $row['cedula'] ?? '',
+                    'cedula'            => $cedRaw,
                     'nombre_completo'   => $nomComp,
                     'telefono'          => $row['telefono'] ?? '—',
                     'correo'            => $row['correo'] ?? '—',
@@ -135,6 +161,19 @@
                     'curso_2'           => $cur2 ?: 'NO APLICA',
                     'lapso_origen'      => $row['lapso_origen_nombre'] ?? 'SIN LAPSO',
                     'fecha_archivado'   => $row['fecha_archivado'] ?? '—'
+                ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+
+                $jsonReac = htmlspecialchars(json_encode([
+                    'cedula'          => $cedRaw,
+                    'nombre'          => $nomComp,
+                    'cod_planilla'    => $codPl,
+                    'curso_1'         => $cur1,
+                    'curso_2'         => $cur2,
+                    'cursos_txt'      => $cur1 . ($cur2 ? ' | ' . $cur2 : ''),
+                    'lapso_origen'    => $row['lapso_origen_nombre'] ?? 'SIN LAPSO',
+                    'tiene_otra_pl'   => !empty($otrasArchDesc),
+                    'otras_pl_desc'   => implode(' | ', $otrasArchDesc),
+                    'tiene_2_cursos'  => ($cur2 !== '')
                 ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
               ?>
                 <tr class="fila-archivado text-uppercase">
@@ -163,14 +202,10 @@
                         <i class="mdi mdi-eye"></i>
                       </button>
                       <button type="button" class="btn btn-accion-estado btn-accion-inactivo"
-                              data-cedula="<?php echo $cedEsc; ?>"
-                              data-nombre="<?php echo $nomEsc; ?>"
-                              data-planilla="<?php echo $codPl; ?>"
-                              data-cursos="<?php echo htmlspecialchars($cur1 . ($cur2 ? ' | ' . $cur2 : ''), ENT_QUOTES, 'UTF-8'); ?>"
-                              data-lapso-origen="<?php echo $lapOrig; ?>"
+                              data-reactivar="<?php echo $jsonReac; ?>"
                               data-toggle="modal" data-target="#ModalReactivarArchivado"
                               onclick="prepararReactivacionArchivado(this)"
-                              title="Habilitar en Lapso Actual"
+                              title="Habilitar / Mudar al Lapso Actual"
                               <?php echo !$lapso_actual ? 'disabled' : ''; ?>>
                         <i class="mdi mdi-backup-restore"></i>
                       </button>
@@ -264,6 +299,33 @@
             <strong>Lapso donde fue archivado:</strong><br>
             <span id="ra-lapso-origen" class="text-muted"></span>
           </div>
+
+          <!-- Opción cuando el estudiante tiene otra planilla archivada separada -->
+          <div id="ra-bloque-otra-planilla" class="alert dash-preview-box p-3 mb-3" style="display: none;">
+            <div class="mb-2">
+              <strong class="text-dark"><i class="mdi mdi-information-outline text-warning mr-1"></i>Otra planilla archivada del estudiante:</strong>
+              <div id="ra-otras-pl-desc" class="small text-muted text-uppercase mt-1"></div>
+            </div>
+            <div class="custom-control custom-checkbox mt-2">
+              <input type="checkbox" class="custom-control-input" id="ra-incluir-otra" name="incluir_otra_planilla" value="1">
+              <label class="custom-control-label font-weight-bold text-dark" for="ra-incluir-otra">
+                También habilitar la otra planilla archivada al lapso actual
+              </label>
+            </div>
+            <small class="d-block text-muted mt-1">Si lo dejas desmarcado, solo se habilitara la planilla seleccionada.</small>
+          </div>
+
+          <!-- Opción cuando esta planilla archivada contiene 2 cursos -->
+          <div id="ra-bloque-dos-cursos" class="form-group mb-3" style="display: none;">
+            <label class="font-weight-bold text-dark">¿Qué curso(s) deseas reincoporar al lapso actual?</label>
+            <select class="form-control dash-input" name="modo_cursos_reactivar" id="ra-modo-cursos" data-no-search="1">
+              <option value="ambos">Ambos cursos de esta planilla</option>
+              <option value="solo_1" id="ra-opt-solo-1">Solo 1° Curso</option>
+              <option value="solo_2" id="ra-opt-solo-2">Solo 2° Curso</option>
+            </select>
+            <small class="text-muted d-block mt-1">Si eliges solo uno, el otro curso permanecerá guardado en Archivados.</small>
+          </div>
+
           <div class="form-group mb-0">
             <label class="font-weight-bold text-dark">Asignar al Lapso Actual <span class="text-gold">*</span></label>
             <select class="form-control dash-input text-uppercase" name="codigo_lapso_actual" id="ra-lapso-actual" required>
@@ -277,7 +339,7 @@
                 <option value="">NO HAY LAPSOS ACTIVOS DISPONIBLES</option>
               <?php endif; ?>
             </select>
-            <small class="text-muted d-block mt-1">Al confirmar, el estudiante y su planilla pasarán a estado Activo en el lapso seleccionado.</small>
+            <small class="text-muted d-block mt-1">Al confirmar, el estudiante y la(s) inscripción(es) elegida(s) pasarán a estado Activo en el lapso seleccionado.</small>
           </div>
         </div>
         <div class="modal-footer">
@@ -309,13 +371,40 @@ function verDetalleArchivado(btn) {
 }
 
 function prepararReactivacionArchivado(btn) {
-    const cedula = btn.getAttribute('data-cedula') || '';
-    document.getElementById('ra-cedula').value            = cedula;
-    document.getElementById('ra-planilla').value          = btn.getAttribute('data-planilla') || '0';
-    document.getElementById('ra-cedula-txt').textContent  = cedula;
-    document.getElementById('ra-nombre').textContent      = btn.getAttribute('data-nombre') || '—';
-    document.getElementById('ra-cursos').textContent      = btn.getAttribute('data-cursos') || '—';
-    document.getElementById('ra-lapso-origen').textContent = btn.getAttribute('data-lapso-origen') || '—';
+    const d = JSON.parse(btn.getAttribute('data-reactivar') || '{}');
+    document.getElementById('ra-cedula').value              = d.cedula || '';
+    document.getElementById('ra-planilla').value            = d.cod_planilla || '0';
+    document.getElementById('ra-cedula-txt').textContent    = d.cedula || '—';
+    document.getElementById('ra-nombre').textContent        = d.nombre || '—';
+    document.getElementById('ra-cursos').textContent        = d.cursos_txt || '—';
+    document.getElementById('ra-lapso-origen').textContent  = d.lapso_origen || '—';
+
+    const chkOtra    = document.getElementById('ra-incluir-otra');
+    const bloqueOtra = document.getElementById('ra-bloque-otra-planilla');
+    const descOtra   = document.getElementById('ra-otras-pl-desc');
+    const bloque2Cur = document.getElementById('ra-bloque-dos-cursos');
+    const selModo    = document.getElementById('ra-modo-cursos');
+    const optSolo1   = document.getElementById('ra-opt-solo-1');
+    const optSolo2   = document.getElementById('ra-opt-solo-2');
+
+    if (chkOtra) chkOtra.checked = false;
+    if (selModo) selModo.value = 'ambos';
+
+    if (d.tiene_otra_pl) {
+        if (descOtra) descOtra.textContent = d.otras_pl_desc || '';
+        if (bloqueOtra) bloqueOtra.style.display = 'block';
+    } else {
+        if (bloqueOtra) bloqueOtra.style.display = 'none';
+    }
+
+    if (d.tiene_2_cursos && !d.tiene_otra_pl) {
+        if (optSolo1) optSolo1.textContent = 'Solo 1° Curso: ' + (d.curso_1 || '');
+        if (optSolo2) optSolo2.textContent = 'Solo 2° Curso: ' + (d.curso_2 || '');
+        if (bloque2Cur) bloque2Cur.style.display = 'block';
+    } else {
+        if (bloque2Cur) bloque2Cur.style.display = 'none';
+    }
+
     if (typeof window.syncSearchableSelects === 'function') {
         window.syncSearchableSelects();
     }

@@ -44,7 +44,7 @@
     <?php include_once './views/include/sidebar.php'; ?>
 
     <div class="main-panel">
-      <div class="content-wrapper<?php echo basename($view) === 'dashboard-view.php' ? ' dashboard-content-wrapper' : ''; ?>">
+      <div id="app-pjax-container" class="content-wrapper<?php echo basename($view) === 'dashboard-view.php' ? ' dashboard-content-wrapper' : ''; ?>">
 
         <?php
           $requestedRoute = isset($_GET['views']) ? explode('/', $_GET['views'])[0] : '';

@@ -390,6 +390,8 @@ class lapsoController extends lapsoModel {
             $cedula       = self::clean_string($_POST['cedula_arch'] ?? '');
             $codPlanilla  = (int)($_POST['cod_planilla_arch'] ?? 0);
             $lapsoDestino = (int)($_POST['codigo_lapso_actual'] ?? 0);
+            $incluirOtra  = !empty($_POST['incluir_otra_planilla']) && (string)$_POST['incluir_otra_planilla'] === '1';
+            $modoCursos   = trim(self::clean_string($_POST['modo_cursos_reactivar'] ?? 'ambos'));
 
             if ($cedula === "") {
                 return json_encode([
@@ -424,27 +426,36 @@ class lapsoController extends lapsoModel {
                 ], JSON_UNESCAPED_UNICODE);
             }
 
-            $res = self::reactivar_archivado_model($cedula, $codPlanilla, $lapsoDestino);
+            $res = self::reactivar_archivado_model($cedula, $codPlanilla, $lapsoDestino, $incluirOtra, $modoCursos);
+
+            $detalleAlcance = $incluirOtra
+                ? 'todas sus planillas archivadas'
+                : ('planilla #' . ($codPlanilla ?: 'todas') . ($modoCursos !== 'ambos' ? " ($modoCursos)" : ''));
 
             self::registrar_movimiento_model(
                 'Archivados',
                 'Reactivar estudiante',
-                "Se habilitó desde Archivados al estudiante C.I: $cedula (planilla #" . ($codPlanilla ?: 'todas') . ", reactivadas: " . $res['planillas_reactivadas'] . ") asignándolo al lapso actual '" . $lapsoObj['descripcion_lapso'] . "' (#$lapsoDestino).",
+                "Se habilitó desde Archivados al estudiante C.I: $cedula ($detalleAlcance, reactivadas: " . $res['planillas_reactivadas'] . ") asignándolo al lapso actual '" . $lapsoObj['descripcion_lapso'] . "' (#$lapsoDestino).",
                 $cedula
             );
 
+            $textoResp = $incluirOtra
+                ? "Se habilitaron todas las planillas archivadas del estudiante (C.I: $cedula) en el lapso actual '" . $lapsoObj['descripcion_lapso'] . "'."
+                : ("Se habilitó la inscripción seleccionada del estudiante (C.I: $cedula) en el lapso actual '" . $lapsoObj['descripcion_lapso'] . "'."
+                    . (!empty($res['archivadas_restantes']) ? " La otra inscripción permanece en Archivados." : ""));
+
             return json_encode([
                 "Alerta" => "recargar",
-                "Titulo" => "Estudiante habilitado",
-                "Texto"  => "El estudiante (C.I: $cedula) y su planilla fueron habilitados nuevamente y asignados al lapso actual '" . $lapsoObj['descripcion_lapso'] . "'.",
+                "Titulo" => "Inscripción habilitada",
+                "Texto"  => $textoResp,
                 "Tipo"   => "success"
             ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {
             return json_encode([
                 "Alerta" => "simple",
-                "Titulo" => "Error al reactivar",
+                "Titulo" => "No se pudo habilitar",
                 "Texto"  => $e->getMessage(),
-                "Tipo"   => "error"
+                "Tipo"   => "warning"
             ], JSON_UNESCAPED_UNICODE);
         }
     }
@@ -457,7 +468,9 @@ class lapsoController extends lapsoModel {
 
             $cedula      = trim(self::clean_string($_POST['cedula_arch'] ?? ''));
             $codPlanilla = (int)($_POST['cod_planilla_arch'] ?? 0);
+            $numCurso    = ((int)($_POST['num_curso_arch'] ?? 1) === 2) ? 2 : 1;
             $lapsoOrigen = (int)($_POST['lapso_origen_arch'] ?? 0);
+            $incluirOtra = !empty($_POST['incluir_otra_planilla']) && (string)$_POST['incluir_otra_planilla'] === '1';
 
             if ($cedula === '' && $codPlanilla <= 0) {
                 return json_encode([
@@ -468,20 +481,35 @@ class lapsoController extends lapsoModel {
                 ], JSON_UNESCAPED_UNICODE);
             }
 
-            $res = self::archivar_estudiante_planilla_model($cedula, $codPlanilla, $lapsoOrigen);
+            $res = self::archivar_estudiante_planilla_model($cedula, $codPlanilla, $lapsoOrigen, $numCurso, $incluirOtra);
             $cedFinal = $res['cedula'] ?? $cedula;
+
+            $alcanceLog = $incluirOtra
+                ? 'todas sus inscripciones'
+                : ('solo la inscripción seleccionada (planilla #' . $codPlanilla . ', curso ' . $numCurso . ')');
 
             self::registrar_movimiento_model(
                 'Archivados',
-                'Archivar estudiante',
-                "Se archivó desde Inscritos por Lapso a " . $res['estudiante'] . " (C.I: $cedFinal, planillas archivadas: " . $res['planillas_archivadas'] . ").",
+                'Archivar inscripción',
+                "Se archivó desde Inscritos por Lapso a " . $res['estudiante'] . " (C.I: $cedFinal, $alcanceLog, archivadas: " . $res['planillas_archivadas'] . ", restantes activas: " . $res['planillas_restantes'] . ").",
                 $cedFinal
             );
 
+            if (!empty($res['estudiante_archivado'])) {
+                $tituloResp = $incluirOtra ? "Inscripciones archivadas" : "Estudiante archivado";
+                $textoResp  = $res['estudiante'] . " (C.I: $cedFinal) y "
+                    . ($incluirOtra ? "ambas inscripciones fueron enviadas" : "su inscripción fueron enviados")
+                    . " a Estudiantes Archivados.";
+            } else {
+                $tituloResp = "Planilla archivada";
+                $textoResp  = "Se archivó únicamente la inscripción seleccionada de " . $res['estudiante']
+                    . " (C.I: $cedFinal). Su otra inscripción y su expediente permanecen activos.";
+            }
+
             return json_encode([
                 "Alerta" => "recargar",
-                "Titulo" => "Estudiante archivado",
-                "Texto"  => $res['estudiante'] . " (C.I: $cedFinal) y su planilla (" . $res['planillas_archivadas'] . ") fueron enviados a Estudiantes Archivados.",
+                "Titulo" => $tituloResp,
+                "Texto"  => $textoResp,
                 "Tipo"   => "success"
             ], JSON_UNESCAPED_UNICODE);
         } catch (Throwable $e) {

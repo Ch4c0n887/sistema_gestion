@@ -18,6 +18,20 @@
       $cursos_filtro    = $datos_inscritos['cursos'];
       $planillas_lista  = $datos_inscritos['planillas_lista'];
   } catch (Throwable $e) {}
+
+  // Agrupar inscripciones activas/no archivadas por estudiante para detectar si tiene otra planilla/curso
+  $inscripciones_por_cedula = [];
+  foreach ($planillas_lista as $itemPl) {
+      $cedKey = trim((string)($itemPl['cedula'] ?? $itemPl['cod_estudiante'] ?? ''));
+      if ($cedKey === '') continue;
+      $inscripciones_por_cedula[$cedKey][] = [
+          'cod_planilla' => (int)($itemPl['cod_planilla'] ?? 0),
+          'num_curso'    => (int)($itemPl['num_curso'] ?? 1),
+          'curso'        => ($itemPl['nombre_curso'] ?? 'N/A') . ' (Sección ' . ($itemPl['seccion_curso'] ?? 'Única') . ')',
+          'turno'        => (string)($itemPl['turno_actual'] ?? 'Mañana'),
+          'lapso'        => (string)($itemPl['descripcion_lapso'] ?? 'Sin lapso')
+      ];
+  }
 ?>
 
 <div class="main-panel w-100">
@@ -153,14 +167,17 @@
                 <?php if (!empty($planillas_lista)): ?>
                   <?php foreach ($planillas_lista as $pl):
                     $numCurso = (int)($pl['num_curso'] ?? 1);
+                    $codPlanillaActual = (int)($pl['cod_planilla'] ?? 0);
                     $fechaNacimiento = (string)($pl['fecha_nacimiento'] ?? '');
                     $nacimiento = DateTime::createFromFormat('!Y-m-d', $fechaNacimiento);
                     $hoy = new DateTime('today');
                     $edadActual = ($fechaNacimiento !== '' && $fechaNacimiento !== '0000-00-00' && $nacimiento && $nacimiento->format('Y-m-d') === $fechaNacimiento && $nacimiento <= $hoy)
                       ? (int)$nacimiento->diff($hoy)->y
                       : '';
-                    $cedSt    = htmlspecialchars($pl['cedula'] ?? '', ENT_QUOTES, 'UTF-8');
-                    $nomSt    = htmlspecialchars(($pl['apellidos'] ?? '') . ' ' . ($pl['nombres'] ?? ''), ENT_QUOTES, 'UTF-8');
+                    $cedRaw   = trim((string)($pl['cedula'] ?? $pl['cod_estudiante'] ?? ''));
+                    $cedSt    = htmlspecialchars($cedRaw, ENT_QUOTES, 'UTF-8');
+                    $nomRaw   = trim(($pl['apellidos'] ?? '') . ' ' . ($pl['nombres'] ?? ''));
+                    $nomSt    = htmlspecialchars($nomRaw, ENT_QUOTES, 'UTF-8');
                     $nomMo    = htmlspecialchars($pl['nombre_motor'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
                     $nomPr    = htmlspecialchars($pl['nombre_programa'] ?? 'N/A', ENT_QUOTES, 'UTF-8');
                     $nombreCursoCompleto = ($pl['nombre_curso'] ?? 'N/A') . ' (Sección ' . ($pl['seccion_curso'] ?? 'Única') . ')';
@@ -169,11 +186,31 @@
                     $turPl    = htmlspecialchars($pl['turno_actual'] ?? 'Mañana', ENT_QUOTES, 'UTF-8');
                     $estPl    = htmlspecialchars($pl['estado'] ?? 'Activo', ENT_QUOTES, 'UTF-8');
 
+                    $otrasDescList = [];
+                    foreach ($inscripciones_por_cedula[$cedRaw] ?? [] as $otraIns) {
+                        if ($otraIns['cod_planilla'] === $codPlanillaActual && $otraIns['num_curso'] === $numCurso) {
+                            continue;
+                        }
+                        $otrasDescList[] = $otraIns['curso'] . ' — ' . $otraIns['turno'] . ' (' . $otraIns['lapso'] . ')';
+                    }
+
+                    $jsonArchivar = htmlspecialchars(json_encode([
+                        'cedula'       => $cedRaw,
+                        'estudiante'   => $nomRaw,
+                        'cod_planilla' => $codPlanillaActual,
+                        'num_curso'    => $numCurso,
+                        'lapso_origen' => (int)($pl['codigo_lapso'] ?? 0),
+                        'lapso_nombre' => $pl['descripcion_lapso'] ?? 'Sin lapso',
+                        'curso_actual' => $nombreCursoCompleto . ' — ' . ($pl['turno_actual'] ?? 'Mañana'),
+                        'tiene_otra'   => !empty($otrasDescList),
+                        'otras_desc'   => implode(' | ', $otrasDescList)
+                    ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+
                     $jsonDetalle = htmlspecialchars(json_encode([
-                        'cod_planilla'         => $pl['cod_planilla'],
+                        'cod_planilla'         => $codPlanillaActual,
                         'num_curso'            => $numCurso,
                         'fecha_inscripcion'    => $pl['fecha_inscripcion'] ?? '',
-                        'cedula'               => $pl['cedula'] ?? '',
+                        'cedula'               => $cedRaw,
                         'nombres'              => $pl['nombres'] ?? '',
                         'apellidos'            => $pl['apellidos'] ?? '',
                         'fecha_nacimiento'     => $pl['fecha_nacimiento'] ?? '',
@@ -227,20 +264,19 @@
                                   onclick="verDetalleInscrito(this)" title="Visualizar Planilla">
                             <i class="mdi mdi-eye"></i>
                           </button>
-                          <!-- Imprimir / Editar Planilla PDF con este curso específico (num_curso=1 o num_curso=2) -->
-                          <a href="<?php echo APP_URL; ?>router/requestReporteEstudiante.php?cod_planilla=<?php echo (int)$pl['cod_planilla']; ?>&num_curso=<?php echo $numCurso; ?>&modo=editar"
+                          <!-- Imprimir / Editar Planilla PDF con este curso específico -->
+                          <a href="<?php echo APP_URL; ?>router/requestReporteEstudiante.php?cod_planilla=<?php echo $codPlanillaActual; ?>&num_curso=<?php echo $numCurso; ?>&modo=editar"
                              target="_blank" class="btn btn-accion-editar" title="Imprimir Planilla de <?php echo $nomCu; ?> (<?php echo $turPl; ?>)">
                             <i class="mdi mdi-printer"></i>
                           </a>
-                        <form class="FormularioAjax d-inline" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update">
-                          <input type="hidden" name="archivarInscrito" value="1">
-                          <input type="hidden" name="cedula_arch" value="<?php echo htmlspecialchars((string)($pl['cedula'] ?? $pl['cod_estudiante'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
-                          <input type="hidden" name="cod_planilla_arch" value="<?php echo (int)($pl['cod_planilla'] ?? 0); ?>">
-                          <input type="hidden" name="lapso_origen_arch" value="<?php echo (int)($pl['codigo_lapso'] ?? 0); ?>">
-                          <button type="submit" class="btn btn-accion-estado btn-accion-archivar" title="Archivar estudiante y planilla">
+                          <!-- Archivar inscripción (solo esta o ambas si tiene otra) -->
+                          <button type="button" class="btn btn-accion-estado btn-accion-archivar"
+                                  data-archivar="<?php echo $jsonArchivar; ?>"
+                                  data-toggle="modal" data-target="#ModalArchivarInscrito"
+                                  onclick="prepararArchivadoInscrito(this)"
+                                  title="Archivar esta inscripción">
                             <i class="mdi mdi-archive"></i>
                           </button>
-                        </form>
                         </div>
                       </td>
                     </tr>
@@ -256,6 +292,70 @@
 
     </div>
 
+  </div>
+</div>
+
+<!-- Modal Archivar Inscripción (Individual o Ambas) -->
+<div class="modal fade dash-modal" id="ModalArchivarInscrito" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-weight-bold"><i class="mdi mdi-archive text-warning mr-1"></i> Archivar Inscripción</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form class="FormularioAjax dash-form" action="<?php echo APP_URL; ?>router/requestLapso.php" method="POST" data-form="update" autocomplete="off">
+        <div class="modal-body p-4">
+          <input type="hidden" name="archivarInscrito" value="1">
+          <input type="hidden" name="cedula_arch" id="ai-cedula">
+          <input type="hidden" name="cod_planilla_arch" id="ai-cod-planilla">
+          <input type="hidden" name="num_curso_arch" id="ai-num-curso" value="1">
+          <input type="hidden" name="lapso_origen_arch" id="ai-lapso-origen">
+
+          <div class="mb-3">
+            <strong>Estudiante:</strong><br>
+            <span id="ai-estudiante" class="text-dark font-weight-bold"></span>
+            <small class="d-block text-muted">C.I: <span id="ai-cedula-txt"></span></small>
+          </div>
+
+          <div class="mb-3">
+            <strong>Inscripción seleccionada:</strong><br>
+            <span id="ai-curso-actual" class="text-dark font-weight-bold"></span>
+            <small class="d-block text-muted">Lapso: <span id="ai-lapso-nombre"></span></small>
+          </div>
+
+          <!-- Bloque visible solo si el estudiante tiene otra inscripción/planilla -->
+          <div id="ai-bloque-otra" class="alert dash-preview-box p-3 mb-0" style="display: none;">
+            <div class="mb-2">
+              <strong class="text-dark"><i class="mdi mdi-information-outline text-warning mr-1"></i>Otra inscripción activa detectada:</strong>
+              <div id="ai-otras-desc" class="small text-muted mt-1"></div>
+            </div>
+            <div class="custom-control custom-checkbox mt-2">
+              <input type="checkbox" class="custom-control-input" id="ai-incluir-otra" name="incluir_otra_planilla" value="1" onchange="actualizarResumenArchivado()">
+              <label class="custom-control-label font-weight-bold text-dark" for="ai-incluir-otra">
+                También archivar la otra planilla (enviar ambas a Archivados)
+              </label>
+            </div>
+            <small id="ai-resumen-texto" class="d-block text-muted mt-2">
+              Solo se archivará la inscripción seleccionada. La otra planilla y el estudiante permanecerán activos.
+            </small>
+          </div>
+
+          <!-- Nota cuando es su única inscripción -->
+          <div id="ai-bloque-unica" class="alert alert-light border py-2 px-3 mb-0 small text-muted" style="display: none;">
+            <i class="mdi mdi-information-outline text-warning mr-1"></i>
+            Esta es la única inscripción activa del estudiante. Al archivarla, tanto la planilla como el expediente pasarán a <strong>Estudiantes Archivados</strong>.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" id="ai-btn-confirmar" class="btn btn-dash-primary">
+            <i class="mdi mdi-archive mr-1"></i> Archivar Solo Esta
+          </button>
+          <button type="button" class="btn btn-dash-light" data-dismiss="modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -326,6 +426,59 @@
 </div>
 
 <script>
+function prepararArchivadoInscrito(btn) {
+    const d = JSON.parse(btn.getAttribute('data-archivar') || '{}');
+    document.getElementById('ai-cedula').value            = d.cedula || '';
+    document.getElementById('ai-cod-planilla').value      = d.cod_planilla || '0';
+    document.getElementById('ai-num-curso').value         = d.num_curso || '1';
+    document.getElementById('ai-lapso-origen').value      = d.lapso_origen || '0';
+
+    document.getElementById('ai-estudiante').textContent  = d.estudiante || '—';
+    document.getElementById('ai-cedula-txt').textContent  = d.cedula || '—';
+    document.getElementById('ai-curso-actual').textContent = d.curso_actual || '—';
+    document.getElementById('ai-lapso-nombre').textContent = d.lapso_nombre || 'Sin lapso';
+
+    const chk = document.getElementById('ai-incluir-otra');
+    const bloqueOtra = document.getElementById('ai-bloque-otra');
+    const bloqueUnica = document.getElementById('ai-bloque-unica');
+    const otrasDesc = document.getElementById('ai-otras-desc');
+
+    if (chk) chk.checked = false;
+
+    if (d.tiene_otra) {
+        if (otrasDesc) otrasDesc.textContent = d.otras_desc || '';
+        if (bloqueOtra) bloqueOtra.style.display = 'block';
+        if (bloqueUnica) bloqueUnica.style.display = 'none';
+    } else {
+        if (bloqueOtra) bloqueOtra.style.display = 'none';
+        if (bloqueUnica) bloqueUnica.style.display = 'block';
+    }
+    actualizarResumenArchivado(!!d.tiene_otra);
+}
+
+function actualizarResumenArchivado(forzarTieneOtra) {
+    const chk = document.getElementById('ai-incluir-otra');
+    const bloqueOtra = document.getElementById('ai-bloque-otra');
+    const resumen = document.getElementById('ai-resumen-texto');
+    const btn = document.getElementById('ai-btn-confirmar');
+    const tieneOtra = (typeof forzarTieneOtra === 'boolean')
+        ? forzarTieneOtra
+        : (bloqueOtra && bloqueOtra.style.display !== 'none');
+
+    if (!tieneOtra) {
+        if (btn) btn.innerHTML = '<i class="mdi mdi-archive mr-1"></i> Archivar Inscripción';
+        return;
+    }
+
+    if (chk && chk.checked) {
+        if (resumen) resumen.textContent = 'Se archivarán ambas inscripciones y el estudiante pasará completo a Estudiantes Archivados.';
+        if (btn) btn.innerHTML = '<i class="mdi mdi-archive mr-1"></i> Archivar Ambas';
+    } else {
+        if (resumen) resumen.textContent = 'Solo se archivará la inscripción seleccionada. La otra planilla y el estudiante permanecerán activos.';
+        if (btn) btn.innerHTML = '<i class="mdi mdi-archive mr-1"></i> Archivar Solo Esta';
+    }
+}
+
 function cascadaMotorInscritos() {
     const idMotor = document.getElementById('f-motor').value;
     const selProg = document.getElementById('f-programa');
