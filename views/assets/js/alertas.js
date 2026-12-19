@@ -75,6 +75,13 @@ background: #F9EED2 !important;
 color: #8a5a00 !important;
 border-radius: 6px !important;
 }
+.swal2-popup select.swal2-select[style*="display: none"] + *,
+.swal2-popup .searchable-select,
+.swal2-popup .searchable-select-wrapper,
+.swal2-popup .custom-select-search,
+.swal2-popup .select2-container {
+display: none !important;
+}
 `;
 document.head.appendChild(style);
 })();
