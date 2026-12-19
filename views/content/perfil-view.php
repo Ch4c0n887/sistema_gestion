@@ -15,7 +15,7 @@
   $tieneFotoCustom = ($fotoAbs !== '' && is_file($fotoAbs));
   $fotoUrl = $tieneFotoCustom
       ? APP_URL . $fotoRel . '?v=' . filemtime($fotoAbs)
-      : APP_URL . 'views/assets/images/faces/face28.png';
+      : APP_URL . 'views/assets/images/profiles/avatar-default.svg';
 ?>
 
 <div class="main-panel w-100">
@@ -50,7 +50,7 @@
                   <img id="preview-foto-perfil"
                        src="<?php echo htmlspecialchars($fotoUrl, ENT_QUOTES, 'UTF-8'); ?>"
                        alt="Foto de perfil actual"
-                       style="width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid #f6c23e;box-shadow:0 4px 12px rgba(0,0,0,0.12);">
+                       style="width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid #f6c23e;box-shadow:0 4px 12px rgba(0,0,0,0.12);" onerror="this.onerror=null;this.src='<?php echo APP_URL; ?>views/assets/images/profiles/avatar-default.svg';">
                 </div>
                 <h6 class="font-weight-bold text-dark mb-0">
                   <?php echo htmlspecialchars(trim(($perfil['usuario_nombre'] ?? '') . ' ' . ($perfil['usuario_apellido'] ?? '')), ENT_QUOTES, 'UTF-8'); ?>

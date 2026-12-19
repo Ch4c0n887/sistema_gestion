@@ -492,3 +492,40 @@
     prepararImagenesNaturales(document);
   }
 })();
+
+/* === Respaldo automático para fotos de perfil sin imagen === */
+(function sgAvatarDefaultFallback() {
+  var DEFAULT_AVATAR = '/sistema_gestion/views/assets/images/profiles/avatar-default.svg';
+  var SEL = '#perfil-avatar-preview, .perfil-avatar-img, .nav-profile-img img, img[alt*="Foto de perfil" i]';
+
+  function asegurarAvatar(img) {
+    if (!img || img.tagName !== 'IMG') return;
+    var srcAttr = (img.getAttribute('src') || '').trim();
+    if (!srcAttr) {
+      img.src = DEFAULT_AVATAR;
+      return;
+    }
+    if (img.dataset.sgAvatarErrBound !== '1') {
+      img.dataset.sgAvatarErrBound = '1';
+      img.addEventListener('error', function () {
+        if (img.getAttribute('src') !== DEFAULT_AVATAR) {
+          img.src = DEFAULT_AVATAR;
+        }
+      });
+    }
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src') !== DEFAULT_AVATAR) {
+      img.src = DEFAULT_AVATAR;
+    }
+  }
+
+  function revisarAvatares() {
+    document.querySelectorAll(SEL).forEach(asegurarAvatar);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', revisarAvatares, { once: true });
+  } else {
+    revisarAvatares();
+  }
+  window.addEventListener('load', revisarAvatares);
+})();

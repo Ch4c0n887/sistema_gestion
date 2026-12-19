@@ -32,7 +32,7 @@ $fotoAbsNav = ($fotoRelNav !== '' && strpos($fotoRelNav, 'views/assets/images/pr
     : '';
 $fotoUrlNav = ($fotoAbsNav !== '' && is_file($fotoAbsNav))
     ? APP_URL . $fotoRelNav . '?v=' . filemtime($fotoAbsNav)
-    : APP_URL . 'views/assets/images/faces/face28.png';
+    : APP_URL . 'views/assets/images/profiles/avatar-default.svg';
 
 if (!isset($prefix)) {
     $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_FILENAME']));
@@ -74,7 +74,7 @@ if (!isset($prefix)) {
       <li class="nav-item nav-profile dropdown">
         <a class="nav-link dropdown-toggle" id="profileDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
           <div class="nav-profile-img">
-            <img src="<?php echo htmlspecialchars($fotoUrlNav, ENT_QUOTES, 'UTF-8'); ?>" alt="Foto de perfil" style="width:32px;height:32px;object-fit:cover;border-radius:50%;">
+            <img src="<?php echo htmlspecialchars($fotoUrlNav, ENT_QUOTES, 'UTF-8'); ?>" alt="Foto de perfil" style="width:32px;height:32px;object-fit:cover;border-radius:50%;" onerror="this.onerror=null;this.src='<?php echo APP_URL; ?>views/assets/images/profiles/avatar-default.svg';">
           </div>
           <div class="nav-profile-text">
             <p class="mb-0 text-black font-weight-bold" style="line-height: 1.1;">
@@ -87,7 +87,7 @@ if (!isset($prefix)) {
         </a>
         <div class="dropdown-menu navbar-dropdown dropdown-menu-right p-0 border-0 font-size-sm" aria-labelledby="profileDropdown" data-x-placement="bottom-end">
           <div class="p-3 text-center bg-primary">
-            <img class="img-avatar img-avatar48 img-avatar-thumb" src="<?php echo htmlspecialchars($fotoUrlNav, ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar" style="width:54px;height:54px;object-fit:cover;border-radius:50%;">
+            <img class="img-avatar img-avatar48 img-avatar-thumb" src="<?php echo htmlspecialchars($fotoUrlNav, ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar" style="width:54px;height:54px;object-fit:cover;border-radius:50%;" onerror="this.onerror=null;this.src='<?php echo APP_URL; ?>views/assets/images/profiles/avatar-default.svg';">
             <div class="mt-2 font-weight-bold text-dark" style="font-size: 0.9rem;">
               <?php echo htmlspecialchars($nombre_usuario_nav, ENT_QUOTES, 'UTF-8'); ?>
             </div>
